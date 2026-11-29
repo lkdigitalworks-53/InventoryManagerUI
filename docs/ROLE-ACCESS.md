@@ -1,9 +1,8 @@
 # Role access (as built, 2026-11-29)
 
-Status: **AS-IS, read from source, never run.** Owner ruling 2026-11-30: manager may restock (target differs from the Restock row below). Rows marked WARN are gaps or mismatches; they are listed in
-`docs/superpowers/specs/2026-11-29-role-access-audit-design.md` (RA-F1..F8). Once the owner approves the design this
-file becomes the TARGET matrix and RA1 makes the code match it. Where this file and the code disagree, the code is the
-bug.
+Status: **client side matches this table as of RA1a (2026-11-30), read from source and Node-tested, not yet seen on a device.** The one table in code is `qml/helper/RolePolicy.js` (Skill 194); a parity test pins it to the server and rules. WARN rows are gaps still open (server enforcement is slice RA2). Rows marked WARN are gaps; they are listed in
+`docs/superpowers/specs/2026-11-29-role-access-audit-design.md` (RA-F1..F8). This is the TARGET matrix the owner approved. Where this file and the code disagree, the code is the
+bug; change the table in `RolePolicy.js`, this file and the server/rules together.
 
 Roles (the only four; `functions/index.js` VALID_ROLES, `firestore.rules` roleIsValid, `AccessState.js`):
 `owner`, `admin`, `manager`, `staff`. A member must also be `status == active`.
@@ -13,8 +12,8 @@ Who enforces what: **UI** = `AuthStore` flags bound in `Main.qml`; **Client** = 
 
 | Capability | owner | admin | manager | staff | Enforced by |
 |---|---|---|---|---|---|
-| See Orders list | all | all | all | **own only** (`staffId` = linked staff record) | UI only |
-| Create order | yes | yes | yes | yes, attributed to self (staff picker locked) | UI only |
+| See Orders list | all | all | all | **own only** (`staffId` = linked staff record). A staff login with NO linked record sees a notice, an empty list, and cannot place an order | UI only |
+| Create order | yes | yes | yes | yes if linked, attributed to self (picker locked); no name-guess any more | UI only |
 | Approve a PENDING order | all | all | all | own | UI only |
 | Bulk approve all | yes | yes | yes | no | UI only |
 | Delete order | yes | yes | yes | no | UI + Client; WARN not Server |
@@ -22,7 +21,8 @@ Who enforces what: **UI** = `AuthStore` flags bound in `Main.qml`; **Client** = 
 | Open order detail | yes | yes | yes | own only | UI only |
 | See Stock list | yes | yes | yes | yes, no cost, no supplier | UI only |
 | Open product detail / edit dialog | yes | yes | yes | no | UI only |
-| Add / edit / restock / delete product | yes | yes | no | no | UI + Client; WARN not Server (photo cascade delete: owner/admin on Server) |
+| Add / edit / delete product | yes | yes | no | no | UI + Client; WARN not Server (photo cascade delete: owner/admin on Server) |
+| Restock a product | yes | yes | **yes** (owner ruling 2026-11-30) | no | UI + Client (card button, dialog check, DataModel); WARN not Server |
 | Dashboard | yes | yes | yes | yes, no financial KPIs | UI only |
 | Analysis (Sales) tab | yes | yes | yes | own sales only, no financials, no suppliers | UI only |
 | Financial views (Value, Purchased, Revenue, Profit, cost) | yes | yes | yes | no | UI only |
@@ -47,3 +47,8 @@ to manager?), restock dialog entry points, Activity feed rows, notification rout
 - Creating a non-owner login is **not possible yet**: `Gateway.provisioningAvailable = false` (`Gateway.qml` L42). See the design.
 - `users/{uid}` has ONE active `tenantId` plus `tenants[]`; there is no workspace switcher. Adding an existing account to a second
   shop adds it to `tenants[]` only, so that membership is unreachable. Target decision: Q-MT-1 in the design.
+
+## Rules of the table
+- Fail closed: an empty, unknown or misspelled role has NO capability. (Before RA1a an empty role saw financial, supplier and product-detail data.)
+- The orders a staff member "owns" are the ones whose `staffId` is the staff record linked to their login (`appUid`). Nothing else links them.
+- Client rows say "UI only" because a modified client can ignore the UI. Slice RA2 moves writes to the server; **reads** (orders, cost batches, staff) stay open to every active member by the owner's ruling of 2026-11-30 and are listed in `SECURITY.md`.

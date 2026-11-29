@@ -12,7 +12,7 @@ re-entrancy/double-submit bug class — started 2026-09-15, cross-check any new 
 work against it).
 
 **Role access:** `docs/ROLE-ACCESS.md` is the per-role matrix (as built, with gaps marked); design and findings in
-`docs/superpowers/specs/2026-11-29-role-access-audit-design.md`. Change a role gate => update the matrix in the same PR.
+`docs/superpowers/specs/2026-11-29-role-access-audit-design.md`. Change a role gate => change the table in `qml/helper/RolePolicy.js` (Skill 194), the matrix, and any server/rules mirror in the same PR; `functions/test/rolePolicy.test.js` pins them.
 
 ---
 

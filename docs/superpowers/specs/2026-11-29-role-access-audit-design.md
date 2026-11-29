@@ -1,4 +1,4 @@
-# Role access audit and role logins - design (v2, 2026-11-30; Q-RA-1..4 ruled, Q-MT/Q-RA-5 open)
+# Role access audit and role logins - design (v3, 2026-11-30; every question ruled; RA1a built)
 
 Date 2026-11-29. Branch `feat/2026-11-29-role-access-audit`. Target matrix: `docs/ROLE-ACCESS.md`.
 Evidence below is from reading source; nothing was built or run (owner rule). Confirm each finding on a device or in
@@ -23,6 +23,15 @@ Its non-goal "multi-tenant switching UI" is what this doc now challenges (sectio
 - Q-RA-2: server enforcement IN (= slice L2). RULED yes.
 - Q-RA-3: keep the staff-record link, guarantee it, show a visible unlinked notice, delete the name-match fallback. RULED yes.
 - Q-RA-4: manager may restock; may not add, edit or delete products. RULED yes.
+- Q-MT-1: ONE workspace per login for now (option a). RULED. Multi-workspace stays a separate future design.
+- Q-RA-5: A3. A staff login must be tied to a staff profile at invite time (pick an unlinked one or create one), plus a one-time "Link to profile" action. RULED.
+- Q-RA-6: server enforcement covers WRITES; reads stay open and are documented as a known limit. RULED ("go with limit").
+
+## Status (2026-11-30)
+- RA0 done. **RA1a built** (plan `plans/2026-11-30-ra1a-role-policy-staff-link.md`, test plan `test-plans/2026-11-30-ra1a-role-policy-test-plan.md`, Skill 194): one role table, manager restock, unlinked-staff notice and refusal, name-match deleted, fail-closed empty role.
+- **RA1b next:** A3 (invite/add dialog picks or creates the staff profile; "Link to profile" for existing logins), wording when provisioning is unavailable.
+- RA2 writes-only enforcement, RA3 logins + the one-workspace refusal (`already-in-another-workspace`, leave and cleanup fixes), RA4 rest of the button pass.
+- Correction to RA-F8: the "Staff added" message does say login access is not enabled yet (`_provisionErrorMessage`), so it is not silent. The real gap is that nothing links the login later; that is RA1b's "Link to profile". RA-F7 (manager sees salary?) is still unchecked (RA4). M5 is already in KNOWN-ISSUES ("users delete denied by rules").
 
 ## Intent
 Make each of the four roles see and do exactly what the matrix says, on every screen and button, and make that hold

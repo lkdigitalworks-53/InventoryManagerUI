@@ -3,6 +3,7 @@ import QtQuick.Controls as QQC
 import QtQuick.Layouts
 
 import "../components"
+import "../helper/StaffScope.js" as StaffScope
 import "../helper"
 import "../model"
 import "../helper/NewOrderPicker.js" as Picker
@@ -123,30 +124,16 @@ BottomSheet {
         emailField.text = ""
         phoneField.text = ""
         selectedProducts = []
-        // Channel + staff: pre-select user defaults so the common case takes
-        // zero taps. Channel uses OrderChannelStore's lastUsed; staff is
-        // best-effort matched against the signed-in user's name (if a staff
-        // record exists with that name).
-        // Don't reassign channelCombo.model here — that would break its
-        // declarative `model: OrderChannelStore.channels` binding and freeze
-        // the dropdown to a snapshot (so newly-added channels wouldn't appear
-        // until the dialog was reopened). Just position on the default.
+        // Channel: pre-select the user's default so the common case takes zero taps. Channel uses OrderChannelStore's
+        // default. Don't reassign channelCombo.model here: that would break its declarative `model: OrderChannelStore.channels`
+        // binding and freeze the dropdown to a snapshot (so newly-added channels wouldn't appear until the dialog was
+        // reopened). Just position on the default.
         channelCombo.currentIndex = OrderChannelStore.indexOfDefault()
-        // Staff accounts attribute the sale to themselves automatically and
-        // cannot reassign it (the combo is disabled below). Everyone else
-        // gets a best-effort match against the signed-in user's own staff
-        // record, falling back to a fragile name match for legacy/unlinked
-        // accounts.
+        // Staff: the signed-in person's own linked staff profile, nothing else. Staff accounts attribute the sale to
+        // themselves and cannot reassign it (the combo is disabled below). There is NO name-match fallback any more
+        // (RA-F2): the Orders page decides "my orders" by this same link, so a guess here booked sales the author
+        // could never see. An owner or admin with no staff profile simply starts on "Sold by (none)".
         var preferredStaffId = AuthStore.currentStaffId
-        if (!preferredStaffId && AuthStore.displayName) {
-            var roster = StaffStore.staff || []
-            for (var si = 0; si < roster.length; ++si) {
-                if ((roster[si].name || "").toLowerCase() === AuthStore.displayName.toLowerCase()) {
-                    preferredStaffId = roster[si].staffId || ""
-                    break
-                }
-            }
-        }
         _refreshStaff(preferredStaffId)
         errorLabel.text = ""
     }
@@ -641,6 +628,8 @@ BottomSheet {
         if (busy) return
         _settleFieldEdit()
         var errs = []
+        // A staff login with no staff profile cannot sell: the order would carry no seller and be invisible to its author.
+        if (AuthStore.staffUnlinked) errs.push(StaffScope.UNLINKED_NOTICE)
         if (!customerField.text || customerField.text.length < 2) errs.push("Enter a valid customer name")
         if (selectedProducts.length === 0) errs.push("Add at least one product")
         for (var k = 0; k < selectedProducts.length; ++k) {

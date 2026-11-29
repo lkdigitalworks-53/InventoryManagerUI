@@ -6,6 +6,7 @@ import "../helper/CompletionPlan.js" as CompletionPlan
 import "../helper/OperationKeys.js" as OperationKeys
 import "../helper/FailureCause.js" as FailureCause
 import "../helper/RefreshPolicy.js" as RefreshPolicy
+import "../helper/RolePolicy.js" as RolePolicy
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DataModel.qml  –  Orchestrator / single source of truth
@@ -41,11 +42,10 @@ Item {
         _updateOrderInModel(orderId)
     }
 
-    function _hasAnyRole(roles) {
-        if (!AuthStore.role) return false
-        for (var i = 0; i < roles.length; ++i)
-            if (AuthStore.role === roles[i]) return true
-        return false
+    // The role gate: asks RolePolicy.js (the one role table, docs/ROLE-ACCESS.md) whether the signed-in role has the
+    // capability. No role literal belongs in this file.
+    function _can(capability) {
+        return RolePolicy.can(AuthStore.role, capability)
     }
 
     // StockBatchStore.restoreFifo/topUpOldest both fall through to
@@ -185,7 +185,7 @@ Item {
                 // field-update payload (OrdersStore.upsertMany's envelopeFields)
                 // never includes `status` at all, so it can never reach this
                 // branch regardless of who's running the import.
-                if (!_hasAnyRole(["owner", "admin", "manager"])) {
+                if (!_can("adjustOrders")) {
                     dispatcher.errorOccurred("auth", "You do not have permission to reopen a completed order")
                     return
                 }
@@ -232,7 +232,7 @@ Item {
         }
 
         function onDeleteOrder(orderId) {
-            if (!_hasAnyRole(["owner", "admin", "manager"])) {
+            if (!_can("deleteOrders")) {
                 dispatcher.errorOccurred("auth", "You do not have permission to delete orders")
                 return
             }
@@ -253,7 +253,7 @@ Item {
         }
 
         function onAdjustOrder(orderId, newLines, reason, condition, note) {
-            if (!_hasAnyRole(["owner", "admin", "manager"])) {
+            if (!_can("adjustOrders")) {
                 dispatcher.errorOccurred("auth", "You do not have permission to adjust orders")
                 return
             }
@@ -269,7 +269,7 @@ Item {
 
         // ── Inventory ─────────────────────────────────────────────────────────
         function onAddProduct(name, sku, category, description, price, unit, stock, minStock, sellingPrice, taxable, taxPercent) {
-            if (!_hasAnyRole(["owner", "admin"])) {
+            if (!_can("manageInventory")) {
                 dispatcher.errorOccurred("auth", "Only owner/admin can add products")
                 return
             }
@@ -290,7 +290,7 @@ Item {
         }
 
         function onUpdateProduct(productId, fields, reason) {
-            if (!_hasAnyRole(["owner", "admin"])) {
+            if (!_can("manageInventory")) {
                 dispatcher.errorOccurred("auth", "Only owner/admin can update products")
                 return
             }
@@ -313,8 +313,8 @@ Item {
         }
 
         function onRestockProduct(productId, amount) {
-            if (!_hasAnyRole(["owner", "admin"])) {
-                dispatcher.errorOccurred("auth", "Only owner/admin can restock products")
+            if (!_can("restock")) {
+                dispatcher.errorOccurred("auth", "Only owner, admin or manager can restock products")
                 return
             }
             InventoryStore.restock(productId, amount, undefined, undefined, undefined, function(ok, queued, refusal) {
@@ -329,7 +329,7 @@ Item {
         }
 
         function onDeleteProduct(productId) {
-            if (!_hasAnyRole(["owner", "admin"])) {
+            if (!_can("manageInventory")) {
                 dispatcher.errorOccurred("auth", "Only owner/admin can delete products")
                 return
             }
@@ -360,7 +360,7 @@ Item {
 
         // ── Staff ─────────────────────────────────────────────────────────────
         function onAddStaff(name, email, phone, role, department, joinDate, status, salary) {
-            if (!_hasAnyRole(["owner", "admin"])) {
+            if (!_can("manageStaff")) {
                 dispatcher.errorOccurred("auth", "Only owner/admin can add staff")
                 return
             }
@@ -375,7 +375,7 @@ Item {
         }
 
         function onUpdateStaff(staffId, fields) {
-            if (!_hasAnyRole(["owner", "admin"])) {
+            if (!_can("manageStaff")) {
                 dispatcher.errorOccurred("auth", "Only owner/admin can update staff")
                 return
             }
@@ -384,7 +384,7 @@ Item {
         }
 
         function onDeleteStaff(staffId) {
-            if (!_hasAnyRole(["owner", "admin"])) {
+            if (!_can("manageStaff")) {
                 dispatcher.errorOccurred("auth", "Only owner/admin can delete staff")
                 return
             }

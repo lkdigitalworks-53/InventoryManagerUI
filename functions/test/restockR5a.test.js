@@ -299,7 +299,7 @@ function confirmRig(over) {
         dlg: { _supplierIds: ["", "SUP-1", "SUP-2"], _newSupplierName: "", close() {} },
         qtyField: { value: 10 }, unitCostField: { text: "12.5" }, reasonField: { text: "w" }, addPartyField: { text: "" },
         partyCombo: { currentIndex: 0 },
-        AuthStore: { canManageInventory: true }, Toast: { show() {} }, RestockFlow: RF,
+        AuthStore: { canRestock: true }, Toast: { show() {} }, RestockFlow: RF,
         InventoryStore: { restock() { calls.push(Array.from(arguments)); } },
         restockConfirmed() {}, console: { warn() {} }
     };

@@ -21,3 +21,12 @@ function ownOrders(orders, staffId) {
         if ((orders[i].staffId || "") === staffId) out.push(orders[i])
     return out
 }
+
+// A staff login with no staff profile linked to it (RA-F1). Such a person owns no orders by definition: the Orders list
+// is empty and a new order could not be attributed to them, so the app says so instead of showing an empty page.
+// Only the staff role is ever "unlinked"; everyone else is not tied to a profile.
+var UNLINKED_NOTICE = "Your login is not linked to a staff profile yet, so your orders cannot show. If this stays, ask an owner or admin to link it."
+
+function unlinkedStaff(role, currentStaffId) {
+    return role === "staff" && !currentStaffId
+}

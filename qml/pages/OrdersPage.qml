@@ -24,6 +24,8 @@ Item {
     property bool canDeleteOrders: false
     property bool canViewAllSales: true
     property string currentStaffId: ""
+    // A staff login with no staff profile linked (AuthStore.staffUnlinked): the list is empty by design, so say why.
+    property bool staffUnlinked: false
 
     signal addOrderClicked()
     signal orderDetailsClicked(string orderId)
@@ -287,6 +289,29 @@ Item {
                         radius: parent.radius
                         color: Constants.textOnBrand
                     }
+                }
+            }
+
+            // Unlinked staff login: the empty list below is not an error to retry, it needs an admin to link the login.
+            Rectangle {
+                objectName: "unlinkedStaffNotice"
+                visible: root.staffUnlinked
+                Layout.fillWidth: true
+                Layout.leftMargin: dp(Constants.space4)
+                Layout.rightMargin: dp(Constants.space4)
+                Layout.preferredHeight: visible ? unlinkedText.implicitHeight + dp(Constants.space4) * 2 : 0
+                radius: dp(Constants.radiusSm)
+                color: Qt.rgba(0.96, 0.62, 0.04, 0.12)
+                border.width: 1
+                border.color: Constants.warn
+                Text {
+                    id: unlinkedText
+                    anchors.fill: parent
+                    anchors.margins: dp(Constants.space4)
+                    wrapMode: Text.WordWrap
+                    text: StaffScope.UNLINKED_NOTICE
+                    color: Constants.textPrimary
+                    font.pixelSize: sp(13)
                 }
             }
 

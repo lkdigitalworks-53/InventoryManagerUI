@@ -605,6 +605,7 @@ App {
                         canDeleteOrders: AuthStore.canDeleteOrders
                         canViewAllSales: AuthStore.canViewAllSales
                         currentStaffId:  AuthStore.currentStaffId
+                        staffUnlinked:   AuthStore.staffUnlinked
                         onAddOrderClicked: newOrderDlg.open()
                         onOrderDetailsClicked: function(orderId) { orderDetail.openFor(orderId) }
                         onDeleteOrderClicked: function(orderId) {
@@ -650,6 +651,7 @@ App {
                         anchors.fill: parent
                         compact: app.compact
                         canManageInventory: AuthStore.canManageInventory
+                        canRestock: AuthStore.canRestock
                         canOpenProductDetail: AuthStore.canOpenProductDetail
                         canViewFinancials: AuthStore.canViewFinancials
                         onAddProductClicked: addProductDlg.open()

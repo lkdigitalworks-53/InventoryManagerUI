@@ -5503,3 +5503,19 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 8. Never let a time-limited command mutate the working tree: run mutants on a COPY of the repo.
 
 **The check:** `cd functions && node --test test/orderDiscountFlow.test.js test/orderMoneyFields.test.js test/orderPriceCap.test.js`. On a device: `test-plans/2026-11-26-no3c-order-money-fields-test-plan.md`.
+
+## Skill 194: One table says who may do what; every gate asks it, and a role that is empty or unknown gets nothing
+
+**Why:** the role rules lived in four places that could drift: `AuthStore` flags, about ten `_hasAnyRole([...])` literals in `DataModel`, the gateway, and `firestore.rules`. Three flags (`canViewFinancials`, `canViewSuppliers`, `canOpenProductDetail`) were written `role !== "staff"`, which is TRUE for an empty or misspelled role: an unknown role saw cost and supplier data. Separately, "my order" meant two different things: New Order guessed the seller by display name, the Orders page filtered by the staff link, so a staff login with no linked profile booked sales it could never see (RA-F1/F2, docs/superpowers/specs/2026-11-29-role-access-audit-design.md).
+
+**Rules:**
+1. A capability is a name in `qml/helper/RolePolicy.js` `TABLE`. A QML gate is `RolePolicy.can(role, "name")`, never a role literal. The only role literal allowed in `AuthStore` is `isStaffRole`.
+2. Fail closed: `can()` is false for a non-string, an empty or unknown role, an unknown capability, and prototype names (`constructor`, `__proto__`): use `hasOwnProperty`, never `TABLE[name]` alone. Never write "everyone except X"; write who HAS it.
+3. A server or rules role list that mirrors a capability gets a parity test that PARSES the real file (`isOwnerOrAdmin` in `functions/index.js`, `REGISTER_ROLES`, `isLedgerReader` in the rules, `canManagePhotos`), as `rolePolicy.test.js` RP-13..15 do. Change the table, the server and the rules together.
+4. The matrix in the test is written out by hand, independent of the table, and also pins the owner's rulings (manager restocks; staff only approves their own pending orders). A test that derives its expectation from the code under test cannot fail.
+5. One definition of "mine". An order belongs to a staff login through the staff-record link (`appUid`) and nothing else; no guess by name. A login with no link is shown a notice (`AuthStore.staffUnlinked`, `StaffScope.UNLINKED_NOTICE`) and cannot sell: an empty page that looks like an error to retry is worse than a sentence that says what to do.
+6. Widening a role is a table row plus every UI entry point of the action: the card button, the dialog's own repeat of the check, and the DataModel gate. `RP-20` pins all three for restock.
+7. Client gating is not security. Say so in the matrix ("Enforced by" column) until the server enforces it (slice RA2).
+
+**The check:** `cd functions && node --test test/rolePolicy.test.js`. Hand mutants over the table, the gates and the wiring: 11 of 11 killed (RA1a test plan).
+
