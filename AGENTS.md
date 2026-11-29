@@ -11,6 +11,9 @@ Each agent is scoped to a specific domain, enabling efficient parallel developme
 re-entrancy/double-submit bug class — started 2026-09-15, cross-check any new async orchestration
 work against it).
 
+**Role access:** `docs/ROLE-ACCESS.md` is the per-role matrix (as built, with gaps marked); design and findings in
+`docs/superpowers/specs/2026-11-29-role-access-audit-design.md`. Change a role gate => update the matrix in the same PR.
+
 ---
 
 ## Session & Sandbox Conventions (established 2026-08-30)
