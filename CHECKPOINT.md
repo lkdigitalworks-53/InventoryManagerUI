@@ -17,10 +17,11 @@
 - [x] 6. Docs: plan section 8, test plan rows, device pass (status + ranked important checks), KNOWN-ISSUES 142/143/144/163/164, README, AGENTS, Skill 192 rule 7. Measured: functions 2446/2446, scripts 1199/1199, skills-index current.
 - [x] 7. Pushed `4857794`; CI read on it: 6115/6115 = QML 3416, Functions 2446, Rules 129, E2E 124; Deploy steps skipped; PR mergeable `clean`.
 - [x] 8. Report given to the owner (done / next / important checks).
-- [ ] 9. OWNER: F8 + F9 numbers and any FAIL (KNOWN-ISSUES 164); answer Q-S5G-5..7 (plan section 8); review and merge PR #221.
+- [x] 9. OWNER reported 2026-11-26: all F1..F20 PASS, 60 lines ~5 s normal, ~2 min airplane mode, no per-row table. Recorded as owner-reported PASS in the pass file; KI 29 and 164 closed by owner decision; KI 142 notes F14 pass. Nothing invented.
+- [ ] 10. OWNER: review and merge PR #221. Then next slice below.
 
 ## Next slice (small)
-After merge: NO3c (Edit Order price and discount fields via `OrderFlow.priceEdit`, KNOWN-ISSUES 151) and fold in `OrderDetailDialog` `required property` for delegates (linter DEL-1, 18 hits). Not before F9/F8 are read: they decide whether `_tryAdjustOrder` needs atomic work first.
+After merge: NO3c (Edit Order price and discount fields via `OrderFlow.priceEdit`, KNOWN-ISSUES 151) and fold in `OrderDetailDialog` `required property` for delegates (linter DEL-1, 18 hits). F8/F9 are closed (owner pass), so `_tryAdjustOrder` atomic work is NOT a blocker.
 
 ## If this session is cut off
 Resume at the first unticked step. Re-measure counts before claiming any: `cd functions && npm ci && node --test`, `node --test .github/scripts/__tests__/*.test.js`, `node .github/scripts/skills-index.js --check`. The branch on the remote always holds the latest finished step.
