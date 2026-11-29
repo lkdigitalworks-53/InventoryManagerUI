@@ -200,4 +200,4 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 190: Delete dead code only after a reachability scan proves it dead, take its test exceptions with it, and let a font change grow its container (and scroll it)
 - 191: A money text field is read once, by the same reader as every other money field, and a refusal says why next to the field
 - 192: A deletion touches every ratchet that names the file, and a mutant loop must clean untracked files and never edit its own test
-- 192: A value whose unit can change is re-checked under the new unit, and a validation rule is applied wherever the value can stop being valid
+- 193: A value whose unit can change is re-checked under the new unit, and a validation rule is applied wherever the value can stop being valid

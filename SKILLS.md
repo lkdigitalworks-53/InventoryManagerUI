@@ -5487,7 +5487,7 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 
 **The check:** `node --test functions/test/pickerS5gAuthButtons.test.js`: green (9 cases). `node .github/scripts/skills-index.js --check`: current.
 
-## Skill 192: A value whose unit can change is re-checked under the new unit, and a validation rule is applied wherever the value can stop being valid
+## Skill 193: A value whose unit can change is re-checked under the new unit, and a validation rule is applied wherever the value can stop being valid
 
 **Why:** NO3c. The order totals clamp a discount, so a flat 500 switched to `%` was silently 100%: a free line. A clamp downstream hides bad input; it does not validate it.
 

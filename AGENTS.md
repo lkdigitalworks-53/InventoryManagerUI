@@ -1086,4 +1086,4 @@ env.
 
 ## Order money fields (NO3c, 2026-11-26)
 - A price or discount typed on an order sheet is decided in `qml/helper/OrderFlow.js` (`priceEdit`, `discountEdit`, `discountSwitch`, `lineProblems`). Dialogs only apply the answer. Never parse typed money with `parseFloat` or a strip regex.
-- A new submit path on either sheet calls `_settleFieldEdit()` first and `lineProblems` before sending. Edit Order `ListModel` appends must include `priceError` and `discountError`. See Skill 192.
+- A new submit path on either sheet calls `_settleFieldEdit()` first and `lineProblems` before sending. Edit Order `ListModel` appends must include `priceError` and `discountError`. See Skill 193.
