@@ -170,8 +170,12 @@ function discountText(reason, shownGross) {
 // The ₹ / % pill. `typed` is the text of this row's discount field when the person is still in it, else null. The number is read
 // under the NEW type; if it does not fit, the discount becomes 0 and the row says why. -> { value, message }.
 function discountSwitch(typed, current, type, gross, shownGross) {
-    var t = (typeof typed === "string") ? typed.trim() : String(current || 0)
-    var r = _discountFromText(t, type, gross)
+    var cur = current || 0
+    var t = (typeof typed === "string") ? typed.trim() : String(cur)
+    // The stored number is checked as a number: its text can be "1e-7", which the plain-number reader refuses (PR #222 F3)
+    var r = (t === String(cur))
+        ? (discountFits(cur, type, gross) ? { kind: "set", value: cur } : { kind: "refused", reason: type === "percent" ? "percent" : "amount" })
+        : _discountFromText(t, type, gross)
     if (r.kind === "set") return { value: r.value, message: "" }
     return { value: 0, message: discountText(r.reason, shownGross) + ". It is now 0" }
 }

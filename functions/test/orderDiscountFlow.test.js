@@ -83,6 +83,22 @@ test("DF-8 discountSwitch: the typed text wins over the stored value and is read
     assert.ok(amt.message.includes("₹40"));
 });
 
+test("DF-8b discountSwitch: a stored value whose text is exponent form (1e-7) is checked as a number, not refused as 'not plain' (PR #222 F3)", () => {
+    // "0.0000001" is accepted by discountEdit, stored as 1e-7, and the field then shows "1e-7"
+    assert.equal(OF.discountEdit("0.0000001", 0, "flat", 1000).value, 1e-7);
+    assert.deepEqual(plain(OF.discountSwitch(null, 1e-7, "percent", 1000, money(1000))), { value: 1e-7, message: "" });
+    assert.deepEqual(plain(OF.discountSwitch("1e-7", 1e-7, "percent", 1000, money(1000))), { value: 1e-7, message: "" });
+    // a legacy stored value too big for the new type is refused with the limit, not with "plain number"
+    const big = plain(OF.discountSwitch(null, 1e21, "percent", 1000, money(1000)));
+    assert.equal(big.value, 0);
+    assert.ok(big.message.includes("percentage"), big.message);
+    const flat = plain(OF.discountSwitch(null, Infinity, "flat", 1000, money(1000)));
+    assert.equal(flat.value, 0);
+    assert.ok(flat.message.includes("line amount"), flat.message);
+    // typed text that differs from the stored text is still read strictly
+    assert.equal(OF.discountSwitch("1e-6", 1e-7, "percent", 1000, money(1000)).value, 0);
+});
+
 const line = (over) => Object.assign({ productId: "P1", name: "Soap", price: 100, quantity: 3, discountType: "flat", discountValue: 0 }, over);
 const problems = (l, errors, saved) => plain(OF.lineProblems(l, errors || {}, money, saved));
 

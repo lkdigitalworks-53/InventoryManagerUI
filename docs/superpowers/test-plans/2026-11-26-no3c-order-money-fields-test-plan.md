@@ -6,7 +6,7 @@ Honesty note: Node tests RUN in the sandbox against the real `OrderFlow.js` and 
 ## 1. Unit tests
 | File | Cases | Run? | Covers |
 |---|---|---|---|
-| `functions/test/orderDiscountFlow.test.js` (new) | 13 | RUN | `isRow`; `discountEdit` set / refused / unchanged / blank, edges 0, 100, line amount; float tolerance; texts; `discountSwitch` (free-line case, typed text under new type); `lineProblems` (refusals, misfit, saved-line skip, old orders without ids); 20 000-text monkey against the REAL `computeOrderTotals` (an accepted discount is never clamped) |
+| `functions/test/orderDiscountFlow.test.js` (new) | 14 | RUN | `isRow`; `discountEdit` set / refused / unchanged / blank, edges 0, 100, line amount; float tolerance; texts; `discountSwitch` (free-line case, typed text under new type); `lineProblems` (refusals, misfit, saved-line skip, old orders without ids); 20 000-text monkey against the REAL `computeOrderTotals` (an accepted discount is never clamped) |
 | `tests/tst_OrderFlow.qml` | +6 | CI | the same rows in the QML engine |
 
 ## 2. Functional tests (real dialog code)
@@ -24,6 +24,7 @@ None added: dialogs have no headless e2e; the saved document shape is unchanged.
 - Hand mutants: 48 over `OrderFlow.js` (20), `NewOrderDialog.qml` (12), `OrderDetailDialog.qml` (16). First run killed 47; the survivor (Edit Order price field showing formatted text after Enter while still focused) got a case in M-11 and is now killed: 48 of 48.
 - qt-qml-review linter: new hits only in kinds the two files already carry (`var`, `property var`, imperative text assignment, attribute order); the two new `JS-2` hits are on lines that use `===`/`!==`. The six-domain agent review was not run.
 - Review sweep (2026-11-26, after `92ddd35`): functions 2476/2476 RUN (+1, M-16; M-7 widened). Two fixes, each killed by its test when reverted: F1 Edit Order pill rewrote the discount field on a tap of the side already selected (typed number lost, no word); F2 New Order `_applyPicked` rebuilt the rows without settling the field in use. Linter: no new hits. Scripts suite not re-run (no script touched).
+- Second review sweep (2026-11-29, after the rebase onto `main` @ `dee4697`): functions 2486/2486, scripts 1199/1199 RUN. Fresh reviewer: no Critical/Important. **F3** fixed: the pill re-read the stored discount from its text, so a stored `1e-7` (typed `0.0000001`) was refused as "not a plain number" on a switch; the stored number is now checked as a number. New DF-8b (+3 QML twin rows, CI); reverting the fix fails DF-8b only. F4: KNOWN-ISSUES 169 second sentence corrected.
 - CI on PR #222 @ `150f2f7`, RUN and green: QML 3422/3422 (includes the six new `OrderFlow` twins), Functions 2475/2475, Rules 129/129, E2E 124/124 (total 6150/6150).
 
 ## 6. On-device test plan (owner). Build of this branch, owner login on a dev tenant, products A (price 100) and B (price 1200), one old pending order and one completed order.
@@ -50,3 +51,4 @@ Run 1 to 14 on **Edit Order**; run 5 to 14 again on **New Order**.
 ### Accessibility and layout
 17. TalkBack reads the field name then the refusal. 18. Largest system font: messages wrap, Save stays reachable. 19. Edit Order with 8 lines: scroll to a middle row, refuse, check the message is under the right row.
 20. New Order: type a discount `40` (or a price) and, without leaving the field, tap **Add products**, add any product, close the sheet: the line has the 40. Repeat with `-5`: the old value, the red reason, and Place order blocked until the field is tapped.
+21. Edit Order and New Order: type `0.0000001` as a flat discount, leave the field, tap **%**: the discount stays (no red "plain number" message). Type `500` flat on a line of 1000, tap **%**: it becomes 0 with the percentage message (the free-line fix still holds).

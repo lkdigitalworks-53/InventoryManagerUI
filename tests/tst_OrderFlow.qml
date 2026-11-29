@@ -161,6 +161,10 @@ TestCase {
         compare(OF.discountSwitch("500", 500, "percent", 1000, "").value, 0)
         compare(OF.discountSwitch("", 15, "flat", 1000, "").value, 0)
         compare(OF.discountSwitch(null, 50, "flat", 40, "INR 40").value, 0)
+        // PR #222 F3: a stored 1e-7 is checked as a number, not re-read from its exponent text
+        compare(OF.discountSwitch(null, 1e-7, "percent", 1000, "").value, 1e-7)
+        compare(OF.discountSwitch(null, 1e-7, "percent", 1000, "").message, "")
+        compare(OF.discountSwitch(null, 1e21, "percent", 1000, "").value, 0)
     }
     function test_lineProblems() {
         var line = { productId: "P1", name: "Soap", price: 100, quantity: 1, discountType: "flat", discountValue: 150 }
