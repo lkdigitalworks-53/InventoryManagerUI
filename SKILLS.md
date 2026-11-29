@@ -5503,3 +5503,20 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 8. Never let a time-limited command mutate the working tree: run mutants on a COPY of the repo.
 
 **The check:** `cd functions && node --test test/orderDiscountFlow.test.js test/orderMoneyFields.test.js test/orderPriceCap.test.js`. On a device: `test-plans/2026-11-26-no3c-order-money-fields-test-plan.md`.
+
+
+## Skill 194: A Dependabot alert is ranked by what it can reach, fixed with the smallest lockfile change, and pinned by a floor test
+
+**Why:** DEP1. 27 alerts looked like one problem. They were three: 14 in `functions/` (deployed to production on merge), 11 in the root lock (dev test tooling) and 2 for `sharp` in `scripts/` (a local icon tool). `npm audit fix --force` on the root suggested DOWNGRADING `firebase` 12 to 9.14.0. Dependabot's own PR #178 was 4 weeks stale (`mergeable_state` unstable).
+
+**Rules:**
+1. Rank by manifest first: `functions/package-lock.json` is shipped, so it goes first; root and `scripts/` are developer tools. Read `gh` / the API `dependabot/alerts` for `manifest_path` and `scope`.
+2. Read the advisory and grep the call sites before calling it urgent (the `uuid` advisory is about `v3/v5/v6` with a caller buffer; `google-gax`, `gaxios` and `teeny-request` only call `v4()`).
+3. `npm audit fix` WITHOUT `--force` in the shipped tree. In a dev-only tree prefer `npm update <only the flagged names>`. Before keeping either, compare the package sets of the old and new lock (removed, added, version-changed): 10 changed and 0 removed is a security patch; 76 changed and 76 removed is a framework roll.
+4. NEVER run `--force` and never act on a "fix" that is a major or a downgrade without a design. Log what stays open and why.
+5. Pin each fixed advisory's first patched version in `.github/scripts/__tests__/dependencyPatchFloor.test.js` (per lock, per major line, every installed copy). A fix with no floor test comes back with the next lockfile regeneration.
+6. Prove the floor test with mutants: restore the old lockfile and the old `sharp` pin and see the matching test fail.
+7. Do not merge a Dependabot PR whose base is old; the lock has moved. Do not close it yourself either: it is the owner's list.
+8. A change to `functions/package-lock.json` is a production deploy on merge (`deploy-check` then `firebase deploy --only functions`). Say so in the PR and ask for one order flow after deploy.
+
+**The check:** `node --test .github/scripts/__tests__/dependencyPatchFloor.test.js` (11 cases) and `cd functions && npm ci && node --test`. On a device: `test-plans/2026-11-29-dep1-dependabot-lockfile-test-plan.md`.
