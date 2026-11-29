@@ -1,27 +1,24 @@
-# CHECKPOINT: 2026-11-26 PR #221 (S5g) deep review sweep - resume here
+# CHECKPOINT: 2026-11-29 NO3c PR #222 rebase + second review sweep - resume here
 
-**Branch:** `feat/2026-11-25-picker-s5g-auth-button-cleanup-and-final-pass`, PR #221 (base `main` @ `5c41b8f`, #219 NO3b merged).
-**Ask (2026-11-26):** full deep review of PR #221, fixes in the SAME PR, no parallel agents, quality and robustness first, show done/next at the end, caveman chat mode. Skills used: requesting-code-review, qt-qml-review, ponytail-audit (all run inline, no subagents).
-**New owner facts (2026-11-26):** (1) all picker slices were tested on a device by the owner; (2) NO dark theme or any other theme is planned in the near future, focus is finishing pending features (recorded in KNOWN-ISSUES 143/144 and README).
-**Commit rule (owner, 2026-11-26):** every commit message carries `tsadmin@gmail.com`. Older addresses in older checkpoints are history (KI 125).
-**Rules in force:** no build or run; no Qt in the sandbox (CI is the oracle); always a branch; push without asking (PAT per command via http.extraheader, never stored in `.git/config`); tests + test plan for every change; keep scope small enough for one chat turn so another account can resume from the remote branch.
-**Previous checkpoint archived:** `docs/superpowers/specs/2026-11-26-pr221-s5g-prev-CHECKPOINT.md` (the S5g session's own checkpoint).
+**Branch:** `feat/2026-11-26-no3c-edit-order-money-fields`, cut from `main` @ `5c41b8f` (#219); REBASED 2026-11-29 onto `main` @ `dee4697` (#220, #221 merged).
+**Ask (2026-11-29):** rebase on main (keep our CHECKPOINT, merge other conflicts), push at once, then full review sweep of PR #222 (requesting-code-review, qt-qml-review, ponytail-audit). Caveman mode.
+**Ask (2026-11-26):** take the next atomic-ops roadmap task, design and implement in one session, document out-of-scope findings, quality and robustness first, show done/next at the end. Caveman chat mode.
+**Commit rule:** every commit message carries the account email (`lkdwtaher@gmail.com`).
+**Rules in force:** no build or run; no Qt in the sandbox (CI is the oracle); always a branch; push without asking; PAT per command, never in `.git/config`.
+**Previous checkpoints archived:** `docs/superpowers/specs/2026-11-26-pr219-merged-prev-CHECKPOINT.md`; main's S5g checkpoint (replaced by ours in the rebase) at `docs/superpowers/specs/2026-11-29-pr221-merged-prev-CHECKPOINT.md`.
 
 ## Steps
-- [x] 0. Cloned repo, read skills, fetched PR #221 (`0dd5b02`). State was `dirty`: conflicts with main (#219 NO3b merged after the PR was cut).
-- [x] 1. Merged `origin/main` into the branch. 6 doc conflicts (CHECKPOINT, README, SKILLS, SKILLS-INDEX, ATOMIC status, KNOWN-ISSUES), NO code file conflicted. Kept main's entries, appended ours. RENUMBERED ours: KNOWN-ISSUES 150 -> 162 (main owns 150-161), Skill 191 -> 192 (main owns 191); skills count 193; skills-index `--check` current.
-- [x] 2. Baseline on the merged tree: `npm ci`, functions 2443/2443 (Node only, no app).
-- [x] 3. Linter on 8 picker, dialog, login files: 500 findings (156 ORD-1, 176 JS-1, 63 BND-2, 41 JS-2, 31 BND-1, 18 DEL-1). All pre-existing style/robustness, NOT mass-fixed (plan section 8).
-- [x] 4. Six domains by hand, ponytail audit of the diff, PR claims checked against git (83 lines, 7 literals true; renumbering). 4 real findings, all in the S5g test matcher (JS, qmldir, folders, temp leak).
-- [x] 5. Fixes: `pickerS5gAuthButtons.test.js` matcher widened, cleanup added, S5G-07..09, 6 hand mutants killed (commit `step 2`). KNOWN-ISSUES 163 fixed, 164 open (owner input).
-- [x] 6. Docs: plan section 8, test plan rows, device pass (status + ranked important checks), KNOWN-ISSUES 142/143/144/163/164, README, AGENTS, Skill 192 rule 7. Measured: functions 2446/2446, scripts 1199/1199, skills-index current.
-- [x] 7. Pushed `4857794`; CI read on it: 6115/6115 = QML 3416, Functions 2446, Rules 129, E2E 124; Deploy steps skipped; PR mergeable `clean`.
-- [x] 8. Report given to the owner (done / next / important checks).
-- [x] 9. OWNER reported 2026-11-26: all F1..F20 PASS, 60 lines ~5 s normal, ~2 min airplane mode, no per-row table. Recorded as owner-reported PASS in the pass file; KI 29 and 164 closed by owner decision; KI 142 notes F14 pass. Nothing invented.
-- [ ] 10. OWNER: review and merge PR #221. Then next slice below.
+- [x] 1. State read: #219 merged and device tested; CI on `main` green; baseline functions 2437/2437.
+- [x] 2. Design `specs/2026-11-26-no3c-edit-order-money-fields-design.md` (D-NO3c-1..8, Q-NO3c-1..2, defaults taken).
+- [x] 3. Code: `OrderFlow.js` helpers, `NewOrderDialog.qml`, `OrderDetailDialog.qml`.
+- [x] 4. Tests RUN: functions 2475/2475, scripts 1199/1199, 48/48 hand mutants. QML twins (+6) are CI only (green, step 6).
+- [x] 5. Docs: test plan (19 device checks), test-plan index, README, KNOWN-ISSUES 165-173 (151, 154, 158 fixed; were 162-170 before the 2026-11-29 rebase), Skill 193 (was 192), SKILLS-INDEX, AGENTS, STATUS section 22.
+- [x] 6. Pushed, PR #222 open. CI RUN green @ `150f2f7`: 6150/6150 (QML 3422, Functions 2475, Rules 129, E2E 124). Later commits on the branch are docs only.
+- [x] 6b. Review sweep (2026-11-26, owner ask: full deep review, fixes in this PR; superpowers review + qt-qml-review six domains run in sequence + ponytail audit of the PR's code). Fixed: **F1** Edit Order pill handler rewrote the discount field after every tap, so a tap on the side already selected wiped the typed number (D-NO3c-4 says it does nothing): `_setLineDiscountType` now returns true only when the type changed and the handler refreshes the field only then. **F2** New Order `_applyPicked` replaced the cart without `_settleFieldEdit()`, so a price or discount still being typed died with its row when Add products came back (158 class): it settles first. Tests: M-7 widened to both sheets and all focus orders, M-16 new, NOW harness stub; functions 2476/2476 RUN; 4 hand mutants killed. Device checks 11 (reworded) and 20 (new). Not fixed, noted: lint style hits (`var`, `property var`) match the files' existing style.
+- [x] 8. 2026-11-29 rebase onto `main` @ `dee4697`: conflicts in docs only (README, SKILLS, SKILLS-INDEX, ATOMIC status, KNOWN-ISSUES, test-plans index) merged keeping both sides; CHECKPOINT kept ours. No code file conflicted. RENUMBERED ours: KNOWN-ISSUES 162-170 -> 165-173 (S5g owns 162-164), Skill 192 -> 193 (S5g owns 192); skills-index regenerated (194). Pushed (force-with-lease).
+- [x] 9. Second review sweep on the rebased tree: baseline functions 2485/2485. Fresh reviewer subagent (requesting-code-review) + qt-qml-review (linter: 40 hits on changed lines, all JS-1/BND-2/ORD-1/JS-2 house style + 4 DEL-1 `model.role` matching the file's 18 existing; not mass-fixed, a `required property` switch changes every delegate role and needs a device) + six domains and ponytail audit inline. No Critical/Important. **F3** fixed (`OrderFlow.discountSwitch` checks the stored number as a number; a stored `1e-7` was refused as "not plain"), DF-8b + QML twin rows, mutant killed. **F4** KNOWN-ISSUES 169 corrected (stored text is normalised by `OrdersStore`). Device check 21 added. functions 2486/2486, scripts 1199/1199, skills-index current.
+- [x] 10. CI RUN green @ `de38cb2`: 6161/6161 (QML 3422, Functions 2486, Rules 129, E2E 124; F3 twin rows sit inside an existing QML test function, so the QML count is unchanged). Deploy steps skipped. PR mergeable `clean`.
+- [ ] 11. Owner: review the PR (veto D-NO3c-4 / D-NO3c-6 if wanted), device checks 1 to 21.
 
-## Next slice (small)
-After merge: NO3c (Edit Order price and discount fields via `OrderFlow.priceEdit`, KNOWN-ISSUES 151) and fold in `OrderDetailDialog` `required property` for delegates (linter DEL-1, 18 hits). F8/F9 are closed (owner pass), so `_tryAdjustOrder` atomic work is NOT a blocker.
-
-## If this session is cut off
-Resume at the first unticked step. Re-measure counts before claiming any: `cd functions && npm ci && node --test`, `node --test .github/scripts/__tests__/*.test.js`, `node .github/scripts/skills-index.js --check`. The branch on the remote always holds the latest finished step.
+## Next slice
+Design `_tryAdjustOrder` as one operation (Q-NO3-1; needs owner rulings), then `_reverseCompletedOrder`, `completeImportedOrder`, step 4 (import chunking, with KNOWN-ISSUES 167). Optional small: planner/server discount limits (166). AP4 device pass is the owner's.
