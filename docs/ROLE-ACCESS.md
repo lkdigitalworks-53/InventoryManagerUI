@@ -1,6 +1,6 @@
 # Role access (as built, 2026-11-29)
 
-Status: **AS-IS, read from source, never run.** Rows marked WARN are gaps or mismatches; they are listed in
+Status: **AS-IS, read from source, never run.** Owner ruling 2026-11-30: manager may restock (target differs from the Restock row below). Rows marked WARN are gaps or mismatches; they are listed in
 `docs/superpowers/specs/2026-11-29-role-access-audit-design.md` (RA-F1..F8). Once the owner approves the design this
 file becomes the TARGET matrix and RA1 makes the code match it. Where this file and the code disagree, the code is the
 bug.
@@ -41,3 +41,9 @@ Who enforces what: **UI** = `AuthStore` flags bound in `Main.qml`; **Client** = 
 ## Not yet audited at button level (RA4)
 Order detail sub-actions (price edit is `enabled: !isStaffRole`, other buttons unchecked), staff detail (is salary visible
 to manager?), restock dialog entry points, Activity feed rows, notification routing, import/export buttons, FAB per tab.
+
+## Login and workspace (as built)
+- One login screen for every role (email/password or Google). Role and workspace come from the server's member doc, never from the user.
+- Creating a non-owner login is **not possible yet**: `Gateway.provisioningAvailable = false` (`Gateway.qml` L42). See the design.
+- `users/{uid}` has ONE active `tenantId` plus `tenants[]`; there is no workspace switcher. Adding an existing account to a second
+  shop adds it to `tenants[]` only, so that membership is unreachable. Target decision: Q-MT-1 in the design.
