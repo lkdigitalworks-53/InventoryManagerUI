@@ -30,7 +30,8 @@ KI 144 / 159 (contrast tokens `textMuted` 2.56:1, `danger` 3.76:1; owner design 
 - [x] 2. Checked picker docs for stale status: none stale.
 - [x] 3. This checkpoint + archive of the previous one, pushed on the branch above (PR #223).
 - [x] 3b. Owner asked to rebase on `main`. Only `CHECKPOINT.md` conflicted: kept this one, archived main's (#222) checkpoint, corrected the #222 facts above.
-- [ ] 4. OWNER: answer the grill questions in the chat report (which task, and Q1..Q3). Then open a fresh branch from `main`.
+- [x] 4. OWNER answered (2026-11-29): (1) `_tryAdjustOrder` atomic work is ALREADY STARTED in another session, do NOT duplicate; (2) after F9 order and stock AGREED (so no device evidence of disagreement); (3) no customer asked for any picker "Not in v1" feature, so D stays closed. At answer time `origin` had NO branch or PR for it yet (checked via `git fetch` + pulls API).
+- [ ] 5. This session takes NO further task unless the owner names one. The other session owns B. Remaining free options: C (P1 follow-ons, needs #211 review for S4c) and E (lint tidy, low value).
 
 ## If this session is cut off
-Nothing is half done. Resume at step 4. Always branch from current `main` (#222 is in it).
+Nothing is half done. Resume at step 5; before touching `_tryAdjustOrder` look for the other session's branch on `origin`. Always branch from current `main` (#222 is in it).
