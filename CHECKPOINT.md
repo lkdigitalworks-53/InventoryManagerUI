@@ -1,37 +1,43 @@
-# CHECKPOINT: 2026-11-29 picker roadmap close-out check (docs only) - resume here
+# CHECKPOINT: 2026-11-29 DEP1 Dependabot triage and lockfile fix - resume here
 
-**Branch:** `docs/2026-11-29-picker-roadmap-closeout` (rebased on `main` @ `ab6b944`, #222 NO3c merged). Docs only: this file + the archived previous checkpoint. No code, no tests changed, nothing built or run.
-**Ask (2026-11-29):** "PR #221 merged, device test completed. Take the next task from the product picker roadmap. Check done / open / next. Design in-session, then implement if ready. Keep scope; document out-of-scope finds. Robustness first. Show done / next at the end." Skills read: brainstorming, ponytail (qt-qml, qt-ui-design not needed: no UI work taken).
-**Commit rule (owner, 2026-11-29):** commit message carries `taher.lkdw@gmail.com` (older addresses in older checkpoints are history).
-**Rules in force:** no build or run; no Qt in the sandbox (CI is the oracle); always a branch; push without asking (PAT per command, never stored in `.git/config`); tests + test plan for every code change; scope sized for one chat turn so another account can resume from the remote branch.
-**Previous checkpoint archived:** `docs/superpowers/specs/2026-11-29-pr222-merged-prev-CHECKPOINT.md` (the NO3c session's own checkpoint, as it stood on `main`).
-
-## Finding (read from the repo and the GitHub API, 2026-11-29)
-- **Picker v2 roadmap is CLOSED.** S1 to S5g all merged (#185 to #221). `S5e-4` (final device pass F1..F20) is DONE, PASS, owner-reported 2026-11-26 (test plan row S5e-4, KI 29 and 164 closed by owner decision). Docs already say so; nothing stale to fix.
-- **No unclaimed picker code task exists.** The design's "Not in v1" list (sorting, barcode scan, weight/length quantities, "set the total" mode, remove lines from the picker) was never planned or scheduled: those are product decisions, not roadmap rows. Inventing one = scope creep.
-- **The slice the old checkpoint named as next (NO3c) is DONE and MERGED:** PR #222 (`ab6b944`), 8 commits, two review sweeps, CI green on `b3d0904` before merge. It was merged while this session ran (the rebase found it). Device check 21 of its test plan: result not seen by this session.
-- **Open PRs:** #223 (this docs branch), #211 (CA-QUESTIONS docs), #178 (Dependabot), #39, #29 (old, stale).
-
-## Open, picker side (all low, none blocks anything)
-KI 144 / 159 (contrast tokens `textMuted` 2.56:1, `danger` 3.76:1; owner design call, one token each), KI 145 (two 48 dp rows with unwrapped text, device only), KI 147 (photo sheet at system font, device only), KI 148 (dead-code scanner limits), KI 149 (16 style findings in `PhotoSourceSheet.qml`), KI 162 (two entries numbered 29). KI 143 colour literals: WON'T FIX (owner 2026-11-26, no second theme).
-
-## Candidate next tasks (NOT started, waiting for the owner's pick)
-| # | Task | Why | Against | Gate |
-|---|---|---|---|---|
-| A | ~~Merge #222~~ DONE | gate for B and E is cleared | none | done |
-| B | `_tryAdjustOrder` as one atomic operation (Q-NO3-1) | last big non-atomic stock-touching client write; arc order says first of the stock-touching paths | F9 PASSED (edit finished on airplane mode), so there is NO device evidence of order/stock disagreement; the urgency case rests on design consistency only. Multi-slice (server op, client, e2e), needs rulings | design + rulings; can start now (#222 merged) |
-| C | P1 register follow-ons (S2e-2 reason on delete-with-stock, S4c register export) | CA answers recorded 2026-11-13..16 unblock layout, cost value, reasons, periods | S4c export format/retention still "research and decide" (needs CA-QUESTIONS #211 reviewed first) | owner |
-| D | Picker v1.1 feature (pick one of the "Not in v1" list) | only if a shop owner asks | each is a product decision; barcode needs camera + Qt multimedia | owner need |
-| E | KI 149 + DEL-1 lint tidy (OrderDetailDialog, PhotoSourceSheet) | hygiene | no user value; DEL-1 NOT folded into #222 (0 `required property` in the file) | none, can start |
+**Branch:** `chore/2026-11-29-dependabot-functions-runtime` (base `main` @ `ab6b944`, #222 NO3c merged). Two commits: (1) lockfiles + sharp pin, (2) floor test, docs, checkpoint.
+**Ask (2026-11-29):** "check the Dependabot task" (27 open alerts, KNOWN-ISSUES 173). Rules in force: no build or run of the app; no Qt in the sandbox (CI is the oracle); always a branch; push without asking (PAT per command, never stored); tests + test plan for every change; caveman chat; commit message carries `taher.lkdw@gmail.com`.
+**Previous checkpoint archived:** `docs/superpowers/specs/2026-11-29-pr222-merged-prev-CHECKPOINT.md` (same name and content as PR #223 archives, so the two merge cleanly; `CHECKPOINT.md` itself will conflict between #223 and this PR: keep the newer one).
 
 ## Steps
-- [x] 0. Cloned repo (PAT stripped from remote URL), read memory, `CHECKPOINT.md`, picker plans, audit slice table, KNOWN-ISSUES 143 to 164.
-- [x] 1. Checked `origin` branches and open PRs; found #222 (NO3c) built, CI green, clean. Later in the session #222 merged.
-- [x] 2. Checked picker docs for stale status: none stale.
-- [x] 3. This checkpoint + archive of the previous one, pushed on the branch above (PR #223).
-- [x] 3b. Owner asked to rebase on `main`. Only `CHECKPOINT.md` conflicted: kept this one, archived main's (#222) checkpoint, corrected the #222 facts above.
-- [x] 4. OWNER answered (2026-11-29): (1) `_tryAdjustOrder` atomic work is ALREADY STARTED in another session, do NOT duplicate; (2) after F9 order and stock AGREED (so no device evidence of disagreement); (3) no customer asked for any picker "Not in v1" feature, so D stays closed. At answer time `origin` had NO branch or PR for it yet (checked via `git fetch` + pulls API).
-- [ ] 5. This session takes NO further task unless the owner names one. The other session owns B. Remaining free options: C (P1 follow-ons, needs #211 review for S4c) and E (lint tidy, low value).
+- [x] 0. Cloned, read memory, read picker roadmap (closed), PR #223 (docs-only) pushed earlier this session.
+- [x] 1. Pulled the alerts API: 27 open = 14 `functions/` (shipped), 11 root lock (dev), 2 `scripts/` sharp. PR #178 is stale (base `2c713ee`, unstable).
+- [x] 2. Functions: `npm ci`, baseline 2486/2486, `npm audit fix` (no force): 7 packages to patched versions, `package.json` untouched, 2486/2486 after. Audit 15 findings to 8 moderate (one cause, `uuid`, unreachable: `v4()` only, KI 175).
+- [x] 3. Root: `audit fix` REJECTED (76 changed, 76 removed, rolls firebase and firebase-admin); targeted `npm update` of 7 names TAKEN (10 changed, 0 removed, top-level firebase versions unchanged). 5 high remain (firebase web SDK pins grpc-js 1.9.16, KI 176). `--force` proposes a firebase 9.14.0 downgrade: never.
+- [x] 4. `scripts/package.json`: sharp 0.35.2 to 0.35.5; imported and rasterised an SVG in a scratch folder. `gen-icons.mjs` NOT run.
+- [x] 5. `dependencyPatchFloor.test.js` (11 cases), 4 hand mutants each killed by the owning test. Scripts suite 1210/1210, functions 2486/2486.
+- [x] 6. Docs: Skill 194 (+ index current, 195), KNOWN-ISSUES 173 updated and 174 to 177 added, README, AGENTS, test plan `test-plans/2026-11-29-dep1-dependabot-lockfile-test-plan.md`.
+- [x] 7. Pushed, PR #224 opened. CI on `afcf9bc` (before the review sweep): ALL GREEN 6161/6161 on Node 24 (QML 3422, Functions 2486, Rules 129, E2E 124 incl. the storage-emulator photo suites).
+- [ ] 8. OWNER: review, merge, then ONE order flow after the Functions deploy (test plan device steps 1 to 4). Merging deploys Functions to production.
+
+## Not done, on purpose (owner decisions)
+- `firebase-admin` 12 to 14 in `functions/` (clears the last `uuid` finding; a major, own slice).
+- Plain `npm audit fix` in the root lock (closes `uuid` and `minimatch` there; rolls 76 entries).
+- Closing Dependabot PR #178 (stale, superseded for these packages; owner's list).
+
+## Review sweep 2026-11-30 (requesting-code-review + qt-qml-review + ponytail-audit, one pass, no parallel agents, fixes in THIS PR)
+Rules: no build/run, no Qt in sandbox, push without asking (PAT per command, never stored), commit message carries `taher.lkdw@gmail.com`, caveman chat.
+- [x] R0. Cloned, read memory + the 3 skills, checked out this branch (on top of `main` @ `dd67b79`, no conflict).
+- [x] R1. Re-measured on the PR tree (Node 22): `npm ci` in `functions/` clean (lock in sync), functions 2486/2486, scripts 1210/1210 before my edits, skills index current.
+- [x] R2. Lock diff by script: functions 14 entries changed (7 flagged + 7 transitive incl. `@google-cloud/storage` 7.21 to 7.22), root 10 changed, 0 added, 0 removed, every `resolved` from registry.npmjs.org, every `engines` fits Node 24 (functions runtime `nodejs24`).
+- [x] R3. Alerts API (27 open): every floor matches `first_patched_version`; `npm audit` reproduces the claims (functions 8 moderate, one cause `uuid`; root 15 = 5 high firebase-SDK chain + 10 moderate).
+- [x] R4. Deploy path: a `functions/` change makes `needsDeploy` true, but the deploy job waits for the `firebase-deploy` Environment approval (one tap). Docs said "merging deploys": reworded.
+- [x] R5. FIXED in the floor test (the first version passed all three mutants M5, M6, M7): (a) the major-line skip hid old-major copies inside the advisory range (proxy-addr 1.x critical, busboy 2.x, node-forge 0.x): each floor now has `from` = the advisory's first affected version; (b) a prerelease of the floor compared EQUAL (its own comment said the opposite): now sorts below; (c) DEP1-13 guarded only the functions floors: now both locks, so a typo cannot make a floor vacuous; (d) DEP1-14 table sanity. 11 to 15 cases, scripts 1214/1214, M1..M7 each killed by the owning test.
+- [x] R6. Test plan: honest gap (handler tests mock Storage) + device steps P1..P3 (photo upload, delete, cleanup); docs fixed (README, AGENTS, KNOWN-ISSUES 174/175/177, Skill 194, test plan).
+- [x] R7. PR #178 verdict: NOT only stale. It bumps `firebase-admin` 12 to 14 in `functions/package.json` (+ storage 7 to 8, firestore 7 to 9, gax 4 to 6) and its E2E was RED on 2026-11-01 (10 of 20 suites, `initTestCase` warm-up `invalid-token`). Do not merge; close it (owner). Lead recorded in KNOWN-ISSUES 175. Job log unreachable from the sandbox (blocked host): cause unverified.
+- [x] R8. qt-qml-review: the diff has zero `.qml` files, so the lint and agents had nothing to review (not run).
+- [x] R9. Pushed `e21acac`; CI ALL GREEN (QML, Functions, Rules, E2E, PR Test Summary Comment = scripts suite 1214). PR body corrected (deploy wording, #178, review note).
+- [ ] R10. OWNER: close #178, merge #224, approve the deploy, run order flow + P1..P3.
+
+## Open for the owner (none decided for him)
+- D-1 close #178 now (recommended) vs leave open (risk: one accidental merge ships firebase-admin 14 with a known red E2E).
+- D-2 the firebase-admin 12 to 14 slice: when, with the `invalid-token` lead first.
+- D-3 root `@grpc/grpc-js` 1.9.16 (dev only): leave (recommended) vs an npm `overrides` pin (changes the rules-test client; own slice).
 
 ## If this session is cut off
-Nothing is half done. Resume at step 5; before touching `_tryAdjustOrder` look for the other session's branch on `origin`. Always branch from current `main` (#222 is in it).
+Resume at the first unticked step. Re-measure before claiming: `cd functions && npm ci && node --test`, `node --test .github/scripts/__tests__/*.test.js`, `node .github/scripts/skills-index.js --check`. The remote branch always holds the latest finished step.
