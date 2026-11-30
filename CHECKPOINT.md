@@ -14,7 +14,8 @@
 - [x] 6. Docs: design (D-AO-7, D-AO-9, section 6 C-AO-1..4, Q-AO-5 note), KNOWN-ISSUES 178 note + 183-186, test plan, Skill 196 (rule 4, rule 9), STATUS section 23.
 - [x] 7. RUN: functions 2517/2517, CI scripts 1199/1199. QML and emulator rows are CI only.
 - [x] 8. Pushed; merged main twice (#224 DEP1: AO1 known issues 174-182 to 178-186; #227: AO1 skill to 196). CI on `398a670` ALL GREEN 6208/6208 (QML 3434, Functions 2517, Rules 129, E2E 128 incl. the clamp row); CI scripts 1234/1234 local.
-- [ ] 9. Owner: review, answer Q-AO-1..5 (Q-AO-2 needed before AO3), confirm the email, deploy functions when convenient (dormant).
+- [x] 9a. Owner answers 2026-11-30: Q-AO-1 yes, Q-AO-2 NO staff import/export of any data, Q-AO-3 refuse offline, Q-AO-4 refuse on conflict, Q-AO-5 `lkdigitalworks@gmail.com` in every commit message. Recorded in the design, KNOWN-ISSUES 178/179, new 187 (staff can import/export today: slice IE1, own PR).
+- [ ] 9b. Owner: review and merge; deploy functions when convenient (dormant).
 
 ## Next slice
 AO2 client pure layer, now with the carried requirements C-AO-1 (no empty adjustment is ever sent) and C-AO-2 (nonce-derived repair-batch ids) built and tested; C-AO-3/4 belong to AO3.
