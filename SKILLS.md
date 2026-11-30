@@ -5512,10 +5512,12 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 1. Before writing a check, read what the shared validator does NOT enforce (`validateMutationRequest` never ties `create` to `before === null`). Each such gap gets a test row that makes the validator pass the bad op and our check refuse it, including a null doc that must not throw.
 2. A normalised op carries `action`, `before`, `after` only for a mutation and `deltas`, `floors`, `clamps`, `movements` only for a delta. A `kind` test next to one of those is redundant: delete it and say why in one comment.
 3. A mutant that cannot be killed is either dead code (delete it) or a deliberate one-line defence (keep it, name it as equivalent in the test plan). Never leave it unexplained.
-4. Pin invariants an honest planner never breaks (the order stays `completed`, `adjustments[]` grows by exactly one with the history intact, a ledger row names this order and its own id, a decrease has a floor and no clamp); leave every field and every amount to the planner.
+4. Pin invariants an honest planner never breaks (the order stays `completed`, `adjustments[]` grows by exactly one with the history intact, a ledger row names this order and its own id, a decrease has a floor, and no delta has a clamp in EITHER direction: the engine lifts any result below a clamp up to it, so a clamp on an increase stores an unplanned quantity, PR #225 sweep); leave every field and every amount to the planner.
 5. A source pin in an OLDER test that hard-codes a list this change extends (`OP_TYPES`) is updated in the same commit, with a comment saying which slice appended to it.
 6. A role gate on one op type goes after validation (a malformed request is 400 for every role), with a role grid, a regression that the other op types still pass for the lowest role, and a source guard that names the exact roles.
 7. The dormancy guard matches the op CALL (`recordOperation("adjustOrder"`), not the word: `adjustOrder` is already a signal and a store function of the old path.
 8. Run mutants on the sources with a backup/restore loop and check `git status` shows only the intended files afterwards.
 
-**The check:** `cd functions && node --test test/operationLogic.adjustOrder.test.js test/index.handlers.adjustOrderRole.test.js` is 30/30; `node --test` is 2516/2516.
+9. Read what the ENGINE does with each field you allow, not only what the validator checks: `clamps` were refused "on a decrease" because that is where they usually appear, but `applyOperation` applies them on every delta (PR #225 sweep F1). And say exactly what a role gate on one op type does NOT close (the same writes through other endpoints), in the code comment.
+
+**The check:** `cd functions && node --test test/operationLogic.adjustOrder.test.js test/index.handlers.adjustOrderRole.test.js` is 31/31; `node --test` is 2517/2517.

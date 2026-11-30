@@ -1,19 +1,20 @@
-# CHECKPOINT: 2026-11-29 AO1 adjustOrder server operation - resume here
+# CHECKPOINT: 2026-11-30 PR #225 (AO1 adjustOrder) full review sweep - resume here
 
-**Branch:** `feat/2026-11-29-ao1-adjust-order-server-op`, cut from `main` @ `ab6b944` (#222 merged, device tested).
-**Ask (2026-11-29):** take the next atomic-ops roadmap task (`_tryAdjustOrder`), design and implement in one session, document out-of-scope findings, quality and robustness first, show done/next at the end. Caveman chat mode. Always branch, push without asking, no build/run, no Qt in the sandbox (CI is the oracle), tests for every change, test plan, docs updated.
-**Commit rule:** this prompt says every commit message carries `dextran52@gmail.com` (author too). Conflicts with older notes: KNOWN-ISSUES 111/118/174; owner to pick ONE.
-**Previous checkpoint archived:** `docs/superpowers/specs/2026-11-29-pr222-merged-prev-CHECKPOINT.md`.
+**Branch:** `feat/2026-11-29-ao1-adjust-order-server-op` (PR #225), head before the sweep `127aedf`.
+**Ask (2026-11-30):** full deep sweep of PR #225 (superpowers code review, qt-qml-review, ponytail audit), fixes in the same PR, no parallel agents, quality and product robustness first, done/next at the end. Caveman mode.
+**Commit email:** `lkdigitalworks@gmail.com` (Project instructions in force; KNOWN-ISSUES 174 awaits the owner's confirmation).
+**Previous checkpoint archived:** `docs/superpowers/specs/2026-11-30-ao1-built-prev-CHECKPOINT.md`.
 
 ## Steps
-- [x] 1. State read: ATOMIC-OPERATIONS-STATUS section 22, #222 merged; next = `_tryAdjustOrder` as one operation. Baseline functions 2486/2486.
-- [x] 2. Code read: `_tryAdjustOrder` (about a dozen independent writes, header admits no rollback), `CompletionPlan`, `operationLogic`, `movementLogic`, `OrdersStore.applyAdjustment`, `TransactionStore` ledger builders, role gates.
-- [x] 3. Design `specs/2026-11-29-adjust-order-atomic-operation-design.md` (D-AO-1..10, Q-AO-1..5, slices AO1..AO4). Defaults taken, vetoable in the PR.
-- [x] 4. AO1 code: `OP_TYPES` + `checkAdjustOrder` (operationLogic.js), `canAdjustOrders` gate (index.js), `invalid-adjustment` bug code (FailureCause.js). Stale OP_TYPES pin in the createOrder test updated.
-- [x] 5. Tests RUN: functions 2516/2516 (+30: 25 in operationLogic.adjustOrder, 5 in index.handlers.adjustOrderRole); 34 of 35 hand mutants killed, 1 equivalent documented (KNOWN-ISSUES 178). 4 emulator cases added (CI only).
-- [x] 6. Docs: test plan, test-plan index, README, AGENTS, KNOWN-ISSUES 174-178, Skill 194, SKILLS-INDEX (195), STATUS section 23.
-- [x] 7. Pushed, PR #225 open (owner merged main into it, clean). CI RUN green @ `c5736cb`: 6195/6195 (QML 3422, Functions 2516, Rules 129, E2E 128, so the 4 emulator cases passed). Deploy steps skipped.
-- [ ] 8. Owner: review the PR (veto D-AO-* / answer Q-AO-1..5), deploy functions when convenient (dormant, safe any time).
+- [x] 1. Fresh clone; PR read (5 commits, 17 files). Baseline functions 2516/2516.
+- [x] 2. Read `checkAdjustOrder` against the engine (`applyOperation`), the shared validators, `movementLogic`, the real client writers (`_tryAdjustOrder`, `TransactionStore` builders, `StockBatchStore` restore/consume/topUp, `CompletionPlan` repair ids, `OrdersStore` import), the role gate and every new test.
+- [x] 3. F1 FIXED: clamp on an increase passed and stored an unplanned quantity. Test first (V-6 +6 rows, B-11 red), then a one-line fix in `deltaOk`; monkey invariant tightened; emulator shape case +1 row.
+- [x] 4. Gate wording corrected (index.js comment, handler test header, design D-AO-9); KNOWN-ISSUES 179.
+- [x] 5. `invalid-adjustment` pinned in `failureCauseCodes` C-1 and `tst_FailureCause` R3b.
+- [x] 6. Docs: design (D-AO-7, D-AO-9, section 6 C-AO-1..4, Q-AO-5 note), KNOWN-ISSUES 174 note + 179-182, test plan, Skill 194 (rule 4, rule 9), STATUS section 23.
+- [x] 7. RUN: functions 2517/2517, CI scripts 1199/1199. QML and emulator rows are CI only.
+- [ ] 8. Push; read CI on the PR.
+- [ ] 9. Owner: review, answer Q-AO-1..5 (Q-AO-2 needed before AO3), confirm the email, deploy functions when convenient (dormant).
 
 ## Next slice
-AO2: client pure layer (`OperationKeys.adjustOrderKey`, `AdjustPlan.build/reflect`, `FailureCause.forAdjustOrder`, `DescribeItem`), dormant, Node chain test against the real server (also pins the order's tax/total, KNOWN-ISSUES 177). Then AO3 (needs Q-AO-2/3/4), AO4 device pass, `_reverseCompletedOrder`, `completeImportedOrder`, step 4. AP4 device pass is still the owner's.
+AO2 client pure layer, now with the carried requirements C-AO-1 (no empty adjustment is ever sent) and C-AO-2 (nonce-derived repair-batch ids) built and tested; C-AO-3/4 belong to AO3.
