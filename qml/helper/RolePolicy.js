@@ -3,7 +3,7 @@
 // THE role table: one capability -> the roles that have it. No QML/singleton deps, so it is unit-testable.
 // AuthStore's can* flags and DataModel's gates read it (neither may hold a role literal of its own); the parity test
 // functions/test/rolePolicy.test.js pins that, and pins this table against the server (isOwnerOrAdmin,
-// canManagePhotos, REGISTER_ROLES) and firestore.rules (isLedgerReader). Change them together (Skill 129 rule 11).
+// canManagePhotos, REGISTER_ROLES) and firestore.rules (isLedgerReader). Change them together (Skill 195).
 // Client-side this only decides what the UI offers and refuses early; the boundary is the server (RA2).
 // Matrix for humans: docs/ROLE-ACCESS.md. Fail closed: an unknown role, an unknown capability or a non-string is false.
 

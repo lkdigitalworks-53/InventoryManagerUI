@@ -4,7 +4,7 @@
 **Ask (2026-11-29):** audit every screen/button against the 4 roles, fix bugs (staff cannot see orders etc.), write a role-access document, THEN design "login as different roles". Design in-session, implement only after the owner rules on the open decisions. Caveman chat mode. Grill the owner, trade every decision off, advise honestly.
 **Commit rule:** every commit message carries `tsadmin@gmail.com` (this session's owner ask; the previous checkpoint said `lkdwtaher@gmail.com` - owner to confirm which is right).
 **Rules in force:** no build or run; no Qt in the sandbox (CI is the oracle); always a branch; push without asking; PAT per command, never in `.git/config`; short scope per chat turn; remote branch must always be resumable by another account.
-**Previous checkpoint archived:** `docs/superpowers/specs/2026-11-29-pr222-merged-prev-CHECKPOINT.md`.
+**Previous checkpoints archived:** `docs/superpowers/specs/2026-11-29-pr222-merged-prev-CHECKPOINT.md` (NO3c), `docs/superpowers/specs/2026-11-30-dep1-merged-prev-CHECKPOINT.md` (DEP1, PR #224 merged into `main` @ `a079775`; its checkpoint was written by another session with commit email `taher.lkdw@gmail.com`). Branch merged with `origin/main` @ `a079775` before the PR.
 
 ## Steps
 - [x] 1. Cloned repo, branch cut, git identity set (`tsadmin@gmail.com`).
@@ -18,7 +18,7 @@
 - [x] 6d. OWNER ruled: Q-MT-1 one workspace per login for now; Q-RA-5 A3 (pick or create profile at invite + Link to profile); Q-RA-6 writes enforced, reads documented as limit (SECURITY.md).
 - [x] 7a. RA1a BUILT (design approved by those rulings): `qml/helper/RolePolicy.js` (the one table), AuthStore flags + DataModel gates read it, manager restock (card, dialog, DataModel), `AuthStore.staffUnlinked` + Orders notice + New Order refusal, name-match deleted, empty role fails closed.
 - [x] 7b. Tests: `functions/test/rolePolicy.test.js` 27 cases, `tests/tst_RolePolicy.qml` 11 (CI only), 4 pin files updated. RUN: functions 2499/2499 (was 2472), scripts 1199/1199, 11/11 hand mutants killed. NOT run: QML, linter, device.
-- [x] 7c. Docs: plan, test plan (+ README index row, 13-step device list), ROLE-ACCESS.md updated, Skill 194 + index, SECURITY.md reads limit, KNOWN-ISSUES + AGENTS pointers, design v3.
+- [x] 7c. Docs: plan, test plan (+ README index row, 13-step device list), ROLE-ACCESS.md updated, Skill 195 + index, SECURITY.md reads limit, KNOWN-ISSUES + AGENTS pointers, design v3.
 - [ ] 7d. OWNER: CI result for this branch, then the device list in the RA1a test plan.
 - [ ] 7e. RA1b: A3 dialog work (pick or create staff profile at invite, Link to profile, provisioning-unavailable wording).
 - [ ] 8. RA2 (server): gateway + rules enforcement, parity tests.

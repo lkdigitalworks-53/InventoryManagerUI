@@ -12,7 +12,7 @@ re-entrancy/double-submit bug class — started 2026-09-15, cross-check any new 
 work against it).
 
 **Role access:** `docs/ROLE-ACCESS.md` is the per-role matrix (as built, with gaps marked); design and findings in
-`docs/superpowers/specs/2026-11-29-role-access-audit-design.md`. Change a role gate => change the table in `qml/helper/RolePolicy.js` (Skill 194), the matrix, and any server/rules mirror in the same PR; `functions/test/rolePolicy.test.js` pins them.
+`docs/superpowers/specs/2026-11-29-role-access-audit-design.md`. Change a role gate => change the table in `qml/helper/RolePolicy.js` (Skill 195), the matrix, and any server/rules mirror in the same PR; `functions/test/rolePolicy.test.js` pins them.
 
 ---
 
@@ -1090,3 +1090,8 @@ env.
 ## Order money fields (NO3c, 2026-11-26)
 - A price or discount typed on an order sheet is decided in `qml/helper/OrderFlow.js` (`priceEdit`, `discountEdit`, `discountSwitch`, `lineProblems`). Dialogs only apply the answer. Never parse typed money with `parseFloat` or a strip regex.
 - A new submit path on either sheet calls `_settleFieldEdit()` first and `lineProblems` before sending. Edit Order `ListModel` appends must include `priceError` and `discountError`. See Skill 193.
+
+## Dependency hygiene (DEP1, 2026-11-29)
+- A Dependabot alert is ranked by manifest: `functions/package-lock.json` is shipped (a merge queues a deploy you approve), the root lock and `scripts/` are developer tools. Fix shipped code with `npm audit fix` WITHOUT `--force`; fix dev-only trees with `npm update <flagged names>` and compare the old and new lock (removed, added, changed) before keeping it. Never run `--force` (it proposed a three-major `firebase` downgrade). See Skill 194.
+- Every fixed advisory gets a floor in `.github/scripts/__tests__/dependencyPatchFloor.test.js`, with the advisory's first affected version as `from` (never a guess from the major number). Open on purpose: `uuid` through `firebase-admin` 12 (not reachable, KI 175) and `grpc-js` pinned by the `firebase` web SDK (dev only, KI 176).
+
