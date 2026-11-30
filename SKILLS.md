@@ -5571,3 +5571,18 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 
 **The check:** `cd functions && node --test test/rolePolicy.test.js`. Hand mutants over the table, the gates and the wiring: 11 of 11 killed, plus 12 of 12 for the review fixes (RA1a test plan).
 
+## Skill 198: A role decision is an allow-list flag, bound at every entry point, guarded at the one choke point, and pinned by a scan that counts the entry points
+
+**Why:** IE1. The owner decided staff get no import or export. The app showed Import/Export to every role on two pages, and a staff export carried cost and supplier columns that staff cannot see anywhere else. (Skill 196 is the AO1 skill on PR #225; this number leaves room for it.)
+
+**Rules:**
+1. Write the flag as an allow-list (`role === "owner" || ... `), never `role !== "staff"`: an empty, unknown or wrong-case role must get nothing. Pin the exact expression in a test.
+2. Bind every entry point (`visible: root.canX`) and default the page property to `false`, so a page someone forgets to wire shows nothing rather than everything.
+3. Find the ONE place the action actually runs (every export builder is called only from `exportSheet.onFormatSelected`) and refuse there first: a role can drop while a sheet is open. Prove "only from there" in the test by counting callers.
+4. An import refuses twice: at pick time, and at write time before the first write, with a message and no partial write.
+5. The scan counts the entry points per file. A new button fails the test until it is bound and listed, so the rule cannot rot silently.
+6. Say in the docs what a client gate does NOT close (the same writes through the server endpoints) and log the server half separately.
+7. Kill a mutant for every rule (unbind, default true, unwired page, each guard removed, a guard that falls through, the `!==` flag, a new unbound button).
+
+**The check:** `node --test .github/scripts/__tests__/importExportRoleGate.test.js` (7 cases); `tests/tst_AuthStore.qml` role grid in CI. On a device: `test-plans/2026-11-30-ie1-staff-no-import-export-test-plan.md`.
+
