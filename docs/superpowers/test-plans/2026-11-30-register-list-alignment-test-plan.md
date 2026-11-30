@@ -27,7 +27,7 @@ None. The page cannot load under `qmltestrunner` (Felgo) and the fix changes no 
 ## 5. Evidence (RUN in the sandbox, Node 22)
 - Scripts suite: 1214 before, **1229/1229** after (+15). Functions suite **2486/2486** before and after. New test file 15/15.
 - Mutants: 10 hand mutants over page and row text plus the old page text through the tree scan, each killed. The scanner's first version missed the `anchors { }` group form (its own nesting strip blanked it); LDP-02 caught it and it is fixed.
-- QML CI (QML, Functions, Rules, E2E): result recorded in `CHECKPOINT.md` after the push.
+- CI on PR #227 @ `ba89cc3`, RUN and green: QML 3422/3422, Functions 2486/2486, Rules 129/129, E2E 124/124 (total 6161/6161). The QML twins do not load the register page (Felgo), so CI proves no regression, not the alignment.
 - `qt-qml-review` linter and agents: not run (needs the skill's tooling; the diff is one component restructure).
 
 ## 6. On-device test plan (owner). Build of this branch, owner login, a dev tenant with at least 3 products with stock movements and 1 without. Profile, **Stock register**.

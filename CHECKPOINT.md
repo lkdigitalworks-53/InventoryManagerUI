@@ -11,8 +11,8 @@
 - [x] 3. Phase 4 fix (one change): `StockRegisterRow` root is now a full-width `Item`, the card `Rectangle` inside is inset by `sideInset` on both sides; `MouseArea` and `Accessible.*` on the card; page delegate is `width: list.width` only.
 - [x] 4. Tests: `.github/scripts/__tests__/listDelegatePlacement.test.js` (15 cases, whole-tree scan + pins + 10 mutants). Scanner's first version missed `anchors { }`: fixed. Scripts suite 1229/1229 (+15), functions 2486/2486 (incl. QML-text guards).
 - [x] 5. Docs: test plan `test-plans/2026-11-30-register-list-alignment-test-plan.md` (+ index row), Skill 195 (+ generated index current), AGENTS rule, README update paragraph.
-- [x] 6. Committed and pushed (see git log on the branch).
-- [ ] 7. CI on the pushed head: record the result here (QML, Functions, Rules, E2E).
+- [x] 6. Committed and pushed `ba89cc3`.
+- [x] 7. PR #227 opened. CI on `ba89cc3`: ALL GREEN 6161/6161 (QML 3422, Functions 2486, Rules 129, E2E 124; scripts suite 1229 is run by the summary job). Deploy jobs skipped (no functions change).
 - [ ] 8. OWNER: review the PR, then device step 1 of the test plan (decisive), then steps 2 to 16.
 
 ## Open for the owner (none decided for him)
