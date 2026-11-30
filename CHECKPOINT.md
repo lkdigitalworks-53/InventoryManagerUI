@@ -20,7 +20,7 @@
 - [x] R1. Findings: (F1) docs say the x reset is "old": wrong, it starts at Qt 6.7.1; (F2) no behaviour test although CI runs Qt 6.8; (F3) guard scanner misses 7 bad delegate shapes and flags a Repeater inside a list header; (F4) product name / kind label rendered as AutoText; (F5) Skill 195 says Flow leaves `x` alone: wrong.
 - [x] R2. F3: scanner rewritten (one-pass blanking, own-level delegate only, qualified / Component / by-id / inherited roots, y, GridView, unreadable = fail). F4: `Text.PlainText` on row title and kind label. F2: `tests/tst_ListDelegatePlacement.qml` (9 cases). Node: scripts 1234/1234, functions 2486/2486, scanner mutants all killed.
 - [x] R3. Docs (F1, F5): Skill 195, AGENTS, README, test plan (+ steps 13a to 13c), comments, this file.
-- [ ] R4. Push, CI green, PR description corrected.
+- [x] R4. Pushed `1a60689`, `a4a8394`. CI on `a4a8394` ALL GREEN 6172/6172 (QML 3433, Functions 2486, Rules 129, E2E 124); log shows the 9 `ListDelegatePlacement` cases PASS on Qt 6.8.3: the bug (delegate `x` moved to 0) is reproduced and the fixed structure holds. PR description corrected after this commit. **Next: owner review, then device step 1.**
 
 **Seen in review, deliberately not changed (device steps 13b, 13c):** the per-kind line has no wrap/elide (large font could overlap); Qt grows a list header upwards, so chips may scroll off during a Reload; other screens still show product names as `AutoText` (app-wide follow-up).
 

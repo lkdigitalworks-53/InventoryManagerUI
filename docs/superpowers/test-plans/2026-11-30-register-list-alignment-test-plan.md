@@ -29,7 +29,8 @@ None. The page cannot load under `qmltestrunner` (Felgo) and the fix changes no 
 ## 5. Evidence (RUN in the sandbox, Node 22)
 - Scripts suite: 1214 before the PR, 1229 after the first commit, **1234/1234** after the review sweep. Functions suite **2486/2486**.
 - Mutants: 12 hand mutants over page and row text plus the old page text through the tree scan, each killed; 13 mutants of the scanner's own rules, all killed (the block-comment one survived first; a multi-line comment sample was added). The first version of the scanner passed 7 bad shapes and flagged a `Repeater` in a list header.
-- CI on PR #227 @ `ba89cc3`, RUN and green: QML 3422/3422, Functions 2486/2486, Rules 129/129, E2E 124/124 (total 6161/6161). The review sweep's CI result is in `CHECKPOINT.md`.
+- CI on PR #227 @ `ba89cc3`, RUN and green: QML 3422/3422, Functions 2486/2486, Rules 129/129, E2E 124/124 (total 6161/6161). 
+- CI after the review sweep @ `a4a8394`, RUN and green: QML 3433/3433, Functions 2486/2486, Rules 129/129, E2E 124/124 (total 6172/6172). Job log: Qt 6.8.3, all 9 `ListDelegatePlacement` cases PASS (bug reproduced, fixed structure holds, on stand-in rows).
 - `qt-qml-review` (sweep): linter on the changed lines, 13 findings, all style on lines that only moved (ordering, `var`, `id: root`); none changed. Deep analysis inline. qmllint not available.
 
 ## 6. On-device test plan (owner). Build of this branch, owner login, a dev tenant with at least 3 products with stock movements and 1 without. Profile, **Stock register**.
