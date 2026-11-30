@@ -293,7 +293,8 @@ TestCase {
                      "too-many-movements", "invalid-movement-kind", "invalid-movement-qty", "invalid-movement-value",
                      "invalid-movement-reason", "movement-reason-required", "movements-not-supported", "movements-require-inventory",
                      "movements-require-stock-delta",
-                     "invalid-kind-hint", "kind-hint-with-movements", "kind-hint-not-supported"]
+                     "invalid-kind-hint", "kind-hint-with-movements", "kind-hint-not-supported",
+                     "invalid-adjustment"]   // AO1 shape check (PR #225 sweep)
         return codes.map(function(c) { return { tag: c, code: c } })
     }
 

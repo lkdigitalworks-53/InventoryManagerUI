@@ -1,6 +1,6 @@
 # Role access (as built, 2026-11-29)
 
-Status: **client side matches this table as of RA1a (2026-11-30), read from source and Node-tested, not yet seen on a device.** The one table in code is `qml/helper/RolePolicy.js` (Skill 196); a parity test pins it to the server and rules. WARN rows are gaps still open (server enforcement is slice RA2). Rows marked WARN are gaps; they are listed in
+Status: **client side matches this table as of RA1a (2026-11-30), read from source and Node-tested, not yet seen on a device.** The one table in code is `qml/helper/RolePolicy.js` (Skill 197); a parity test pins it to the server and rules. WARN rows are gaps still open (server enforcement is slice RA2). Rows marked WARN are gaps; they are listed in
 `docs/superpowers/specs/2026-11-29-role-access-audit-design.md` (RA-F1..F8). This is the TARGET matrix the owner approved. Where this file and the code disagree, the code is the
 bug; change the table in `RolePolicy.js`, this file and the server/rules together.
 
