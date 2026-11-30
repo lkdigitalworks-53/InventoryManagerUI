@@ -15,9 +15,18 @@
 - [x] 7. PR #227 opened. CI on `ba89cc3`: ALL GREEN 6161/6161 (QML 3422, Functions 2486, Rules 129, E2E 124; scripts suite 1229 is run by the summary job). Deploy jobs skipped (no functions change).
 - [ ] 8. OWNER: review the PR, then device step 1 of the test plan (decisive), then steps 2 to 16.
 
+## Review sweep of PR #227 (2026-11-30, requesting-code-review + qt-qml-review + ponytail-audit, inline, no parallel agents)
+- [x] R0. Read diff, PR, CI (green @ `0faae47`), Qt source at tags 5.15.2, 6.4.2 to 6.8.3, linter on the diff.
+- [x] R1. Findings: (F1) docs say the x reset is "old": wrong, it starts at Qt 6.7.1; (F2) no behaviour test although CI runs Qt 6.8; (F3) guard scanner misses 7 bad delegate shapes and flags a Repeater inside a list header; (F4) product name / kind label rendered as AutoText; (F5) Skill 195 says Flow leaves `x` alone: wrong.
+- [x] R2. F3: scanner rewritten (one-pass blanking, own-level delegate only, qualified / Component / by-id / inherited roots, y, GridView, unreadable = fail). F4: `Text.PlainText` on row title and kind label. F2: `tests/tst_ListDelegatePlacement.qml` (9 cases). Node: scripts 1234/1234, functions 2486/2486, scanner mutants all killed.
+- [x] R3. Docs (F1, F5): Skill 195, AGENTS, README, test plan (+ steps 13a to 13c), comments, this file.
+- [ ] R4. Push, CI green, PR description corrected.
+
+**Seen in review, deliberately not changed (device steps 13b, 13c):** the per-kind line has no wrap/elide (large font could overlap); Qt grows a list header upwards, so chips may scroll off during a Reload; other screens still show product names as `AutoText` (app-wide follow-up).
+
 ## Open for the owner (none decided for him)
 - D-1 Fix lives in the ROW (full-width `Item` + inner card). Alternative considered: a wrapper delegate in the page forwarding the nine roles (more code, repeats the role list, SRW-03 pins it). Not taken.
-- D-2 If device step 1 still shows left-aligned rows, the cause is something else (suspects to check next: the Felgo-bundled Qt version differs from 6.8; `list.width` is 0 at first layout). Do not add a second guess before the logcat/screenshot.
+- D-2 If device step 1 still shows left-aligned rows, the cause is something else (suspect to check next: `list.width` at first layout; the logcat prints the Qt version). The reset exists from Qt 6.7.1; the repo records 6.8.3. Do not add a second guess before the logcat/screenshot.
 - D-3 Not done on purpose: no change to `ChipScroller`, header or other pages; no date picker (S4b-3).
 
 ## If this session is cut off
