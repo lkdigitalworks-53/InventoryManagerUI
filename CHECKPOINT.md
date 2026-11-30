@@ -18,7 +18,7 @@
 - [x] 6d. OWNER ruled: Q-MT-1 one workspace per login for now; Q-RA-5 A3 (pick or create profile at invite + Link to profile); Q-RA-6 writes enforced, reads documented as limit (SECURITY.md).
 - [x] 7a. RA1a BUILT (design approved by those rulings): `qml/helper/RolePolicy.js` (the one table), AuthStore flags + DataModel gates read it, manager restock (card, dialog, DataModel), `AuthStore.staffUnlinked` + Orders notice + New Order refusal, name-match deleted, empty role fails closed.
 - [x] 7b. Tests: `functions/test/rolePolicy.test.js` 27 cases, `tests/tst_RolePolicy.qml` 11 (CI only), 4 pin files updated. RUN: functions 2499/2499 (was 2472), scripts 1199/1199, 11/11 hand mutants killed. NOT run: QML, linter, device.
-- [x] 7c. Docs: plan, test plan (+ README index row, 13-step device list), ROLE-ACCESS.md updated, Skill 195 + index, SECURITY.md reads limit, KNOWN-ISSUES + AGENTS pointers, design v3.
+- [x] 7c. Docs: plan, test plan (+ README index row, 13-step device list), ROLE-ACCESS.md updated, Skill 196 + index, SECURITY.md reads limit, KNOWN-ISSUES + AGENTS pointers, design v3.
 - [ ] 7d. OWNER: CI result for this branch, then the device list in the RA1a test plan.
 - [ ] 7e. RA1b: A3 dialog work (pick or create staff profile at invite, Link to profile, provisioning-unavailable wording).
 - [ ] 8. RA2 (server): gateway + rules enforcement, parity tests.

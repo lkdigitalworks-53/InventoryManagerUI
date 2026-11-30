@@ -23,5 +23,5 @@
 - [x] 3. Manager restock in three places (RP-20).
 - [x] 4. Name-match removed, unlinked refusal + notice (RP-21..27, real `trySubmit` body run).
 - [x] 5. Pins updated: `restockDialogConfirm`, `restockR5a`, `orderMoneyFields`, `orderPriceCap`.
-- [x] 6. 11 hand mutants, 11 killed. Full suites green. Skill 195, index regenerated.
+- [x] 6. 11 hand mutants, 11 killed. Full suites green. Skill 196, index regenerated.
 - [ ] 7. CI (QML twin, linter) and the device list in the test plan: owner.
