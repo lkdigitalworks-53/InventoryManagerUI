@@ -202,3 +202,4 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 192: A deletion touches every ratchet that names the file, and a mutant loop must clean untracked files and never edit its own test
 - 193: A value whose unit can change is re-checked under the new unit, and a validation rule is applied wherever the value can stop being valid
 - 194: A Dependabot alert is ranked by what it can reach, fixed with the smallest lockfile change, and pinned by a floor test
+- 195: A ListView owns its delegate's position, so a delegate never sets `x` or anchors; the side margin lives inside the row

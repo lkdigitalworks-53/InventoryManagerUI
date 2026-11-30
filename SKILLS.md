@@ -5520,3 +5520,17 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 8. A change to `functions/package-lock.json` queues a production deploy on merge (`deploy-check`, then one approval tap in Environment `firebase-deploy`, then `firebase deploy --only functions,firestore:rules,firestore:indexes`). Say so in the PR and ask for one order flow and one photo upload after deploy (unit tests mock Storage).
 
 **The check:** `node --test .github/scripts/__tests__/dependencyPatchFloor.test.js` (15 cases) and `cd functions && npm ci && node --test`. On a device: `test-plans/2026-11-29-dep1-dependabot-lockfile-test-plan.md`.
+
+## Skill 195: A ListView owns its delegate's position, so a delegate never sets `x` or anchors; the side margin lives inside the row
+
+**Why:** the stock register page rows hugged the left edge after **Load register**. The delegate had `x: dp(space4)` and `width: list.width - 2 * dp(space4)`. A vertical `ListView` positions each delegate with `QPointF(0, y)` every time it lays rows out (`qquicklistview.cpp`, `pointForPosition` with `resetInactiveAxis = true`), so the `x` was thrown away and only the shrunk width stayed. The header looked right because it is not a delegate.
+
+**Rules:**
+1. A `ListView` delegate root never sets `x`, `anchors.*` or an `anchors { }` group. Make the delegate the full list width (`width: list.width`) and put any side margin on an inner item of the row (`anchors.leftMargin` and `anchors.rightMargin` on a card that fills the root).
+2. The row root is a plain `Item`; the visible `Rectangle` is its child. Put `Accessible.*` and the tap `MouseArea` on the card, so the screen reader's focus box and the tap area are what the person sees (the side gaps are not tappable).
+3. Debug a layout bug from the framework's own source before touching the QML: fetch the file (`raw.githubusercontent.com/qt/qtdeclarative/<branch>/src/quick/items/...`) and read the function that moves the item. One read found this; guessing at `x`, `Layout` and `anchors` would have produced a second wrong fix.
+4. Say plainly what was not reproduced. No build or run is allowed in the session, so name the device step that decides and say that a miss means the cause is another one.
+5. Guard the class, not the instance: `.github/scripts/__tests__/listDelegatePlacement.test.js` scans every `ListView` delegate in `qml/` (inline block and the component's own root). A new list that sets `x` on its delegate fails it. Prove the scanner with bad samples (`x:`, `anchors.`, `anchors { }`) as well as good ones; its first version missed the group form.
+6. Horizontal lists reset the other axis the same way (`y`); `Repeater`, `Column` and `Flow` do not (their delegates are free to set `x`).
+
+**The check:** `node --test .github/scripts/__tests__/listDelegatePlacement.test.js` (15 cases). On a device: `test-plans/2026-11-30-register-list-alignment-test-plan.md` step 1.
