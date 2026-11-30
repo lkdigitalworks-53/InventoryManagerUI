@@ -15,8 +15,11 @@ this app as an expert CA would; answer and document the open questions; no paral
    New entries will be **184+**. Main's checkpoint archived as `specs/2026-11-30-pr227-merged-prev-CHECKPOINT.md`.
 5. [done] `TAX-RULES-APPLICABILITY.md`; KNOWN-ISSUES 184-189 (181 rewritten), README, AGENTS, Skill 196 (+ index), ATOMIC section 23,
    test plan + index row.
-6. [in progress] Suites run: functions 2486/2486, scripts 1234/1234, index current. Run guard suites (`cd functions && npm ci && node --test`; `node --test .github/scripts/__tests__/*.test.js`;
-   `node .github/scripts/skills-index.js --check`), push, check CI, update the PR description.
+6. [done] Suites: functions 2486/2486, scripts 1234/1234, index current. Pushed `dee12da`; CI all green, 6172/6172
+   (QML 3433, Functions 2486, Rules 129, E2E 124); PR #211 title and description updated; mergeable.
+
+**State: finished. Waiting for the owner's PR review.** If `main` moves again before merge, merge it and re-check the free
+Skill / KNOWN-ISSUES / ATOMIC section numbers.
 
 Rules: no code change without an owner decision (findings go to KNOWN-ISSUES); do not install Qt; do not run the app.
 
