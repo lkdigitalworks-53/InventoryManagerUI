@@ -12,7 +12,7 @@
 - [x] 4. AO1 code: `OP_TYPES` + `checkAdjustOrder` (operationLogic.js), `canAdjustOrders` gate (index.js), `invalid-adjustment` bug code (FailureCause.js). Stale OP_TYPES pin in the createOrder test updated.
 - [x] 5. Tests RUN: functions 2516/2516 (+30: 25 in operationLogic.adjustOrder, 5 in index.handlers.adjustOrderRole); 34 of 35 hand mutants killed, 1 equivalent documented (KNOWN-ISSUES 178). 4 emulator cases added (CI only).
 - [x] 6. Docs: test plan, test-plan index, README, AGENTS, KNOWN-ISSUES 174-178, Skill 194, SKILLS-INDEX (195), STATUS section 23.
-- [ ] 7. Push, open PR, CI result into the test plan section 5 and here.
+- [x] 7. Pushed, PR #225 open (owner merged main into it, clean). CI RUN green @ `c5736cb`: 6195/6195 (QML 3422, Functions 2516, Rules 129, E2E 128, so the 4 emulator cases passed). Deploy steps skipped.
 - [ ] 8. Owner: review the PR (veto D-AO-* / answer Q-AO-1..5), deploy functions when convenient (dormant, safe any time).
 
 ## Next slice

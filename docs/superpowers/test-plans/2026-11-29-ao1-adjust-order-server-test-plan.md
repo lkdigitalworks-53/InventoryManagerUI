@@ -63,4 +63,4 @@ Send the smoke 20 times with fresh request ids and a refreshed `before` while us
 The app's use of the operation, the offline and conflict wording, the import path.
 
 ## 5. CI result
-(filled after the push)
+CI RUN green on PR #225 @ `c5736cb` (branch merged with main @ `dd67b79`): 6195/6195 (QML 3422, Functions 2516, Rules 129, E2E 128; the four AO1 emulator cases ran and passed, E2E 124 to 128). Deploy steps skipped. Later commits on the branch are docs only.
