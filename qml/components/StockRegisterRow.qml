@@ -8,9 +8,10 @@ import "../helper/StockRegisterPage.js" as Glue
 // qml/helper/StockRegisterPage.js (tested headless); this file cannot be loaded by qmltestrunner (Felgo), so its
 // wiring is pinned by .github/scripts/__tests__/stockRegisterPageWiring.test.js and checked on a device.
 // The ROOT is a plain Item the full width of the list, and the visible card is an inner Rectangle inset by `sideInset`.
-// Why: a ListView re-positions every delegate to x = 0 whenever it lays rows out (QQuickListViewPrivate positions the
-// delegate with QPointF(0, y)), so an `x:` set on the delegate is silently overwritten and the cards hug the left edge
-// with a double gap on the right. The inset must live INSIDE the delegate, never on its x or anchors.
+// Why: since Qt 6.7.1 a vertical ListView moves every delegate to x = 0 whenever it lays rows out (qquicklistview.cpp,
+// pointForPosition with resetInactiveAxis), so an `x:` set on the delegate is silently overwritten and the cards hug the
+// left edge with a double gap on the right. The inset must live INSIDE the delegate, never on its x or anchors.
+// The behaviour is run in real Qt by tests/tst_ListDelegatePlacement.qml.
 Item {
     id: row
 
@@ -63,6 +64,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     text: row.title
+                    textFormat: Text.PlainText   // a product name is data, never markup
                     color: Constants.textPrimary
                     font.pixelSize: sp(Constants.fsBodyLg)
                     font.bold: true
@@ -148,6 +150,7 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             text: modelData.label
+                            textFormat: Text.PlainText   // an unknown ledger kind is shown as the server sent it
                             color: Constants.textSecondary
                             font.pixelSize: sp(Constants.fsSmall)
                         }

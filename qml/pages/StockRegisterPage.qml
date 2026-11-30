@@ -414,7 +414,7 @@ Item {
 
         footer: Item { width: list.width; height: dp(Constants.space6) + SafeArea.bottom }
 
-        // The row is the full list width and insets its own card: a ListView resets a delegate's x to 0, so the side
+        // The row is the full list width and insets its own card: since Qt 6.7.1 a ListView resets a delegate's x to 0, so the side
         // margin cannot be set here (see StockRegisterRow.qml).
         delegate: StockRegisterRow {
             width: list.width
