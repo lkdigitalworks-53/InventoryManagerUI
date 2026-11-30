@@ -1108,3 +1108,103 @@ test("NO1: the minted id is bound to the ORDER space: an inventory create named 
         await wipeCreateOrder(null, before);
     }
 });
+
+// ---- AO1: an order adjustment as ONE operation, against real Firestore (design 2026-11-29-adjust-order-atomic-operation-design.md) ----
+// Server half only: nothing in the app sends this yet. Each case seeds its own completed order, product and batch (prefix opE2E-ao) and wipes everything.
+
+const AO_ORDER = "opE2E-ao-ord";
+const aoOrderDoc = (over) => Object.assign({ orderId: AO_ORDER, customer: "opE2E Buyer", status: "completed", items: 2, subtotal: 100, discount: 0, tax: 0, taxBreakdown: [],
+    total: 100, date: "2026-11-29", updatedAt: "2026-11-29T10:00:00.000Z", adjustments: [], products: [{ productId: "opE2E-ao-prd", name: "AO item", price: 50, quantity: 2 }] }, over || {});
+async function seedAdjust() {
+    await seed("orders/" + AO_ORDER, aoOrderDoc());
+    await seed("inventory/opE2E-ao-prd", { productId: "opE2E-ao-prd", name: "AO item", stock: 5, price: 30, sellingPrice: 50 });
+    await seed("stock_batches/opE2E-ao-bat", { batchId: "opE2E-ao-bat", productId: "opE2E-ao-prd", qtyRemaining: 1, qtyReceived: 3, unitCost: 30 });
+}
+function adjustOp(requestId, over) {
+    const before = aoOrderDoc();
+    const after = Object.assign({}, before, { items: 1, subtotal: 50, total: 50, updatedAt: "2026-11-29T11:00:00.000Z",
+        adjustments: [{ date: "2026-11-29T11:00:00.000Z", reason: "return", condition: "restock", lineDeltas: [], refundAmount: 50, note: "", actorUid: "e2e" }],
+        products: [{ productId: "opE2E-ao-prd", name: "AO item", price: 50, quantity: 1 }] });
+    return { requestId: requestId, opType: "adjustOrder", clientTimestamp: "2026-11-29T11:00:00.000Z", ops: [
+        { kind: "delta", entity: "stock_batch", entityId: "opE2E-ao-bat", deltas: { qtyRemaining: 1 }, floors: {}, clamps: {} },
+        Object.assign({ kind: "delta", entity: "inventory", entityId: "opE2E-ao-prd", deltas: { stock: 1 }, floors: {}, clamps: {},
+                        movements: [{ kind: "sales_return", qty: 1, reason: "Return - order " + AO_ORDER }] }, over && over.stock),
+        { kind: "mutation", entity: "transaction", entityId: "opE2E-ao-tx", action: "create", before: null,
+          after: { txId: "opE2E-ao-tx", kind: "return", orderId: AO_ORDER, productId: "opE2E-ao-prd", quantity: -1, total: -50 } },
+        { kind: "mutation", entity: "order", entityId: AO_ORDER, action: "update", before: before, after: after }
+    ] };
+}
+async function wipeAdjust() {
+    await db.doc(T + "transactions/opE2E-ao-tx").delete();
+    for (const coll of ["audit_log", "stock_movements"])
+        for (const ref of await db.collection(T + coll).listDocuments()) if (ref.id.startsWith("adjustOrder:opE2E")) await ref.delete();
+}
+
+test("AO1: an adjustOrder lands the batch, the stock, the ledger row and the order in one transaction, derives a sales_return row, and a replay changes nothing", async () => {
+    try {
+        await seedAdjust();
+        const r = await post(adjustOp("adjustOrder:opE2E-ao1"));
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        assert.equal((await read("stock_batches/opE2E-ao-bat")).qtyRemaining, 2);
+        assert.equal((await read("inventory/opE2E-ao-prd")).stock, 6);
+        assert.equal((await read("transactions/opE2E-ao-tx")).kind, "return");
+        const order = await read("orders/" + AO_ORDER);
+        assert.deepEqual([order.status, order.adjustments.length, order.items], ["completed", 1, 1]);
+        const row = await read("stock_movements/adjustOrder:opE2E-ao1~1~m0");
+        assert.deepEqual([row.kind, row.qty, row.productId, row.opType], ["sales_return", 1, "opE2E-ao-prd", "adjustOrder"]);
+        const marker = await read("audit_log/adjustOrder:opE2E-ao1");
+        assert.deepEqual([marker.opType, marker.opCount], ["adjustOrder", 4]);
+
+        const again = await post(adjustOp("adjustOrder:opE2E-ao1"));
+        assert.equal(again.status, 200);
+        assert.equal(again.body.idempotentReplay, true);
+        assert.equal((await read("inventory/opE2E-ao-prd")).stock, 6, "the stock moved once");
+        assert.equal((await read("orders/" + AO_ORDER)).adjustments.length, 1, "one adjustment, not two");
+    } finally { await wipeAdjust(); }
+});
+
+test("AO1: a stale order (changed since the phone read it) is 409 conflict and NOTHING is written, not even the stock and batch ops before it", async () => {
+    try {
+        await seedAdjust();
+        await db.doc(T + "orders/" + AO_ORDER).set(aoOrderDoc({ customer: "Changed elsewhere" }));
+        const r = await post(adjustOp("adjustOrder:opE2E-ao2"));
+        assert.equal(r.status, 409, JSON.stringify(r.body));
+        assert.equal(r.body.error, "conflict");
+        assert.equal(r.body.opIndex, 3);
+        assert.equal((await read("inventory/opE2E-ao-prd")).stock, 5);
+        assert.equal((await read("stock_batches/opE2E-ao-bat")).qtyRemaining, 1);
+        assert.equal(await read("transactions/opE2E-ao-tx"), null);
+        assert.equal(await read("audit_log/adjustOrder:opE2E-ao2"), null, "no marker: the retry after a re-read is a fresh request");
+    } finally { await wipeAdjust(); }
+});
+
+test("AO1: a stock delta that would go below zero (another phone sold the units first) is 409 insufficient-quantity, whole adjustment refused, nothing written", async () => {
+    try {
+        await seedAdjust();
+        const body = adjustOp("adjustOrder:opE2E-ao3", { stock: { deltas: { stock: -9 }, floors: { stock: 0 }, movements: [{ kind: "sale", qty: -9, reason: "" }] } });
+        const r = await post(body);
+        assert.equal(r.status, 409, JSON.stringify(r.body));
+        assert.equal(r.body.error, "insufficient-quantity");
+        assert.equal(r.body.opIndex, 1);
+        assert.equal((await read("stock_batches/opE2E-ao-bat")).qtyRemaining, 1, "the batch restock before it was rolled back");
+        assert.equal(await read("transactions/opE2E-ao-tx"), null);
+    } finally { await wipeAdjust(); }
+});
+
+test("AO1: the shape is enforced on the real endpoint: a reopen (status pending), a delta with no floor and a stock delta without movements are each 400 invalid-adjustment, nothing written", async () => {
+    try {
+        await seedAdjust();
+        const reopen = adjustOp("adjustOrder:opE2E-ao4"); reopen.ops[3].after.status = "pending";
+        const noFloor = adjustOp("adjustOrder:opE2E-ao5", { stock: { deltas: { stock: -1 }, floors: {}, movements: [{ kind: "sale", qty: -1, reason: "" }] } });
+        const noMoves = adjustOp("adjustOrder:opE2E-ao6"); delete noMoves.ops[1].movements;
+        for (const [body, index] of [[reopen, 3], [noFloor, 1], [noMoves, 1]]) {
+            const r = await post(body);
+            assert.equal(r.status, 400, JSON.stringify(r.body));
+            assert.equal(r.body.error, "invalid-adjustment");
+            assert.equal(r.body.opIndex, index);
+            assert.equal(await read("audit_log/" + body.requestId), null);
+        }
+        assert.equal((await read("inventory/opE2E-ao-prd")).stock, 5);
+        assert.equal((await read("orders/" + AO_ORDER)).status, "completed");
+    } finally { await wipeAdjust(); }
+});

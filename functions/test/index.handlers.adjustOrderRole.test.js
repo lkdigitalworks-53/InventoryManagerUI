@@ -1,0 +1,95 @@
+"use strict";
+
+// AO1 (design D-AO-9): an order adjustment may be sent by owner, admin and manager, the rule DataModel.onAdjustOrder applies on the phone.
+// The server repeats it, so a staff-role token cannot skip the screen. The role gate, deriveContext and the validators are REAL; the apply
+// step is mocked and COUNTED (a refused request must never reach it: zero writes). See testSupport/handlerHarness.js.
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { installMocks, seedHappyPathAuth, mockReq, mockRes, jsonBody } = require("./testSupport/handlerHarness");
+
+const { handlers, mockState } = installMocks();
+const HOME = "home-tenant";
+const UID = "caller-uid";
+const ROLES = ["owner", "admin", "manager", "staff"];
+const ALLOWED = { owner: true, admin: true, manager: true, staff: false };
+
+let applied = 0;
+function reset(role) {
+    mockState.docs = {};
+    mockState.setCalls = [];
+    mockState.verifyIdToken = async () => ({ uid: UID });
+    applied = 0;
+    Object.defineProperty(mockState, "applyOperationResult", { configurable: true, enumerable: true, get() { applied++; return { ok: true, results: [] }; } });
+    seedHappyPathAuth(mockState, { uid: UID, tenantId: HOME, role: role });
+}
+
+const ORDER = "ORD-001";
+const before = () => ({ orderId: ORDER, status: "completed", adjustments: [], products: [] });
+const after = () => ({ orderId: ORDER, status: "completed", adjustments: [{ reason: "return" }], products: [] });
+const validOps = () => [
+    { kind: "mutation", entity: "transaction", entityId: "tx-1", action: "create", before: null, after: { txId: "tx-1", kind: "return", orderId: ORDER } },
+    { kind: "mutation", entity: "order", entityId: ORDER, action: "update", before: before(), after: after() }
+];
+let seq = 0;
+const send = (opType, ops) => ({ env: "test", requestId: opType + ":t" + (++seq), opType: opType, clientTimestamp: 1, ops: ops });
+async function call(body) {
+    const res = mockRes();
+    await handlers.recordOperation(mockReq({ body: body }), res);
+    return res;
+}
+
+test("R-1 adjustOrder: owner, admin and manager reach the apply step; staff is 403 role-not-allowed and reaches no write", async () => {
+    for (const role of ROLES) {
+        reset(role);
+        const res = await call(send("adjustOrder", validOps()));
+        const label = "as " + role + " -> " + JSON.stringify(jsonBody(res));
+        if (ALLOWED[role]) { assert.equal(res.statusCode, 200, label); assert.equal(applied, 1, label); }
+        else { assert.equal(res.statusCode, 403, label); assert.equal(jsonBody(res).error, "role-not-allowed", label); assert.equal(applied, 0, label); }
+    }
+});
+
+test("R-2 a malformed adjustOrder is refused by the validator BEFORE the role question: 400 invalid-adjustment for every role, nothing applied", async () => {
+    for (const role of ROLES) {
+        reset(role);
+        const res = await call(send("adjustOrder", validOps().slice(1)));   // no ledger row
+        assert.equal(res.statusCode, 400, role);
+        assert.equal(jsonBody(res).error, "invalid-adjustment", role);
+        assert.equal(applied, 0, role);
+    }
+});
+
+test("R-3 REGRESSION: the staff-role phone's other operations (completion, restock, create order) still pass; only adjustOrder is gated", async () => {
+    for (const opType of ["completeOrder", "restock"]) {
+        reset("staff");
+        const res = await call(send(opType, [{ kind: "delta", entity: "inventory", entityId: "p1", deltas: { stock: opType === "restock" ? 3 : -1 }, floors: { stock: 0 } }]));
+        assert.equal(res.statusCode, 200, opType + " " + JSON.stringify(jsonBody(res)));
+        assert.equal(applied, 1, opType);
+    }
+    reset("staff");
+    const res = await call(send("createOrder", [{ kind: "mint", counter: "order", bind: "o" },
+        { kind: "mutation", entity: "order", entityId: "{{o}}", action: "create", before: null, after: { orderId: "{{o}}", status: "pending" } }]));
+    assert.equal(res.statusCode, 200, JSON.stringify(jsonBody(res)));
+    assert.equal(applied, 1);
+});
+
+test("R-4 a manager's adjustment does not get the owner-only writes: the shape check leaves no staff delete or tombstone to carry (400 for every role)", async () => {
+    for (const role of ROLES) {
+        reset(role);
+        const ops = validOps();
+        ops.unshift({ kind: "mutation", entity: "removed_staff", entityId: "S1", action: "create", before: null, after: { staffId: "S1" } });
+        const res = await call(send("adjustOrder", ops));
+        assert.equal(res.statusCode, 400, role);
+        assert.equal(jsonBody(res).error, "invalid-adjustment", role);
+        assert.equal(applied, 0, role);
+    }
+});
+
+test("R-5 guard: the gate sits in recordOperation only, after the owner/admin rule, and names exactly owner, admin, manager", () => {
+    const src = fs.readFileSync(path.join(__dirname, "..", "index.js"), "utf8");
+    assert.ok(/const canAdjustOrders = \(role\) => role === "owner" \|\| role === "admin" \|\| role === "manager";/.test(src));
+    assert.equal(src.split("canAdjustOrders(").length - 1, 1, "called exactly once (the definition is an arrow, not a call)");
+    assert.equal(src.split('validated.opType === "adjustOrder"').length - 1, 1);
+});

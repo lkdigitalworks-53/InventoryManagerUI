@@ -194,6 +194,9 @@ function isOwnerAdminOnlyWrite(entity, action) {
         || PhotoCleanup.isCascadeEntityDelete(entity, action);
 }
 const isOwnerOrAdmin = (role) => role === "owner" || role === "admin";
+// AO1 (design D-AO-9): an order adjustment (return, exchange, price or discount change on a completed order) is for owner, admin and
+// manager, the same rule DataModel.onAdjustOrder applies on the phone. The server repeats it so a token cannot skip the screen.
+const canAdjustOrders = (role) => role === "owner" || role === "admin" || role === "manager";
 
 exports.recordMutation = functions.onRequest(
     { region: "asia-south1", cors: true },
@@ -474,6 +477,11 @@ exports.recordOperation = functions.onRequest(
         // KNOWN-ISSUES 42: the same owner/admin rule as recordMutation, on EVERY op of the operation (403, zero writes, whole
         // operation refused). A mint op and a delta op carry no action, so only mutation ops can match.
         if (!isOwnerOrAdmin(ctx.role) && validated.ops.some((op) => op.kind === "mutation" && isOwnerAdminOnlyWrite(op.entity, op.action))) {
+            send(res, 403, { ok: false, error: "role-not-allowed" });
+            return;
+        }
+
+        if (validated.opType === "adjustOrder" && !canAdjustOrders(ctx.role)) {
             send(res, 403, { ok: false, error: "role-not-allowed" });
             return;
         }

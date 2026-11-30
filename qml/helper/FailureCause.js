@@ -31,6 +31,8 @@ var _BUG_CODES = {
     "invalid-activity": true, "activity-stock-missing": true,
     // NO1: the structure of the new-order operation (operationLogic.js checkCreateOrder)
     "invalid-order": true,
+    // AO1: the structure of the order-adjustment operation (operationLogic.js checkAdjustOrder)
+    "invalid-adjustment": true,
     // delta / movement / mutation validators (functions/lib/gatewayLogic.js, movementLogic.js): a request
     // the client built wrongly. functions/test/failureCauseCodes.test.js fails when the server gains a
     // code that is neither a person-facing cause below nor listed here.
