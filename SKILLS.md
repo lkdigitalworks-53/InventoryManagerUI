@@ -5503,3 +5503,19 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 8. Never let a time-limited command mutate the working tree: run mutants on a COPY of the repo.
 
 **The check:** `cd functions && node --test test/orderDiscountFlow.test.js test/orderMoneyFields.test.js test/orderPriceCap.test.js`. On a device: `test-plans/2026-11-26-no3c-order-money-fields-test-plan.md`.
+
+## Skill 194: A shape check on an open op type pins what every honest planner keeps; test the validator's pass-through, and delete a check the normalised op already implies
+
+**Why:** AO1 (order adjustment as one operation) is one op type, one structure check and one role line. The first mutant round left five checks alive: three were real gaps (the shared validator lets an `update` through with `before: null`, lets a `create` through with `after: null` (a `TypeError` on `after.batchId`), and a used mint), two were checks the normalised op already implies.
+
+**Rules:**
+1. Before writing a check, read what the shared validator does NOT enforce (`validateMutationRequest` never ties `create` to `before === null`). Each such gap gets a test row that makes the validator pass the bad op and our check refuse it, including a null doc that must not throw.
+2. A normalised op carries `action`, `before`, `after` only for a mutation and `deltas`, `floors`, `clamps`, `movements` only for a delta. A `kind` test next to one of those is redundant: delete it and say why in one comment.
+3. A mutant that cannot be killed is either dead code (delete it) or a deliberate one-line defence (keep it, name it as equivalent in the test plan). Never leave it unexplained.
+4. Pin invariants an honest planner never breaks (the order stays `completed`, `adjustments[]` grows by exactly one with the history intact, a ledger row names this order and its own id, a decrease has a floor and no clamp); leave every field and every amount to the planner.
+5. A source pin in an OLDER test that hard-codes a list this change extends (`OP_TYPES`) is updated in the same commit, with a comment saying which slice appended to it.
+6. A role gate on one op type goes after validation (a malformed request is 400 for every role), with a role grid, a regression that the other op types still pass for the lowest role, and a source guard that names the exact roles.
+7. The dormancy guard matches the op CALL (`recordOperation("adjustOrder"`), not the word: `adjustOrder` is already a signal and a store function of the old path.
+8. Run mutants on the sources with a backup/restore loop and check `git status` shows only the intended files afterwards.
+
+**The check:** `cd functions && node --test test/operationLogic.adjustOrder.test.js test/index.handlers.adjustOrderRole.test.js` is 30/30; `node --test` is 2516/2516.

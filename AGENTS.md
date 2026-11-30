@@ -1087,3 +1087,6 @@ env.
 ## Order money fields (NO3c, 2026-11-26)
 - A price or discount typed on an order sheet is decided in `qml/helper/OrderFlow.js` (`priceEdit`, `discountEdit`, `discountSwitch`, `lineProblems`). Dialogs only apply the answer. Never parse typed money with `parseFloat` or a strip regex.
 - A new submit path on either sheet calls `_settleFieldEdit()` first and `lineProblems` before sending. Edit Order `ListModel` appends must include `priceError` and `discountError`. See Skill 193.
+
+## Order adjustment operation (AO1, 2026-11-29)
+- `adjustOrder` is a server-only operation type (nothing in `qml/` sends it until AO3). Its structure is pinned in `functions/lib/operationLogic.js` `checkAdjustOrder` (error `invalid-adjustment`, an app bug in `FailureCause`); the planner (AO2) owns every field and amount. Only owner, admin and manager may send it (`canAdjustOrders` in `functions/index.js`). Decisions and open questions: `specs/2026-11-29-adjust-order-atomic-operation-design.md`; rules for adding a shape check: Skill 194.
