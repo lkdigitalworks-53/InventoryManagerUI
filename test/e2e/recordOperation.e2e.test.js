@@ -1191,13 +1191,14 @@ test("AO1: a stock delta that would go below zero (another phone sold the units 
     } finally { await wipeAdjust(); }
 });
 
-test("AO1: the shape is enforced on the real endpoint: a reopen (status pending), a delta with no floor and a stock delta without movements are each 400 invalid-adjustment, nothing written", async () => {
+test("AO1: the shape is enforced on the real endpoint: a reopen (status pending), a delta with no floor, a stock delta without movements and a clamped increase are each 400 invalid-adjustment, nothing written", async () => {
     try {
         await seedAdjust();
         const reopen = adjustOp("adjustOrder:opE2E-ao4"); reopen.ops[3].after.status = "pending";
         const noFloor = adjustOp("adjustOrder:opE2E-ao5", { stock: { deltas: { stock: -1 }, floors: {}, movements: [{ kind: "sale", qty: -1, reason: "" }] } });
         const noMoves = adjustOp("adjustOrder:opE2E-ao6"); delete noMoves.ops[1].movements;
-        for (const [body, index] of [[reopen, 3], [noFloor, 1], [noMoves, 1]]) {
+        const clamped = adjustOp("adjustOrder:opE2E-ao7"); clamped.ops[0].clamps = { qtyRemaining: 500 };   // PR #225 sweep F1: an increase with a clamp
+        for (const [body, index] of [[reopen, 3], [noFloor, 1], [noMoves, 1], [clamped, 0]]) {
             const r = await post(body);
             assert.equal(r.status, 400, JSON.stringify(r.body));
             assert.equal(r.body.error, "invalid-adjustment");

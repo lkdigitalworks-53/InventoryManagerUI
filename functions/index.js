@@ -195,7 +195,8 @@ function isOwnerAdminOnlyWrite(entity, action) {
 }
 const isOwnerOrAdmin = (role) => role === "owner" || role === "admin";
 // AO1 (design D-AO-9): an order adjustment (return, exchange, price or discount change on a completed order) is for owner, admin and
-// manager, the same rule DataModel.onAdjustOrder applies on the phone. The server repeats it so a token cannot skip the screen.
+// manager, the same rule DataModel.onAdjustOrder applies on the phone. It gates THIS op type only: a lower-role token can still change a
+// completed order through recordMutation, recordDelta or a completeOrder operation (KNOWN-ISSUES 179), so it is not yet a security boundary.
 const canAdjustOrders = (role) => role === "owner" || role === "admin" || role === "manager";
 
 exports.recordMutation = functions.onRequest(

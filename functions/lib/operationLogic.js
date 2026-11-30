@@ -270,23 +270,23 @@ function checkCreateOrder(ops) {
 //   - the order stays `completed` before and after (a reopen is NOT an adjustment) and its id does not change (D-AO-4).
 //   - adjustments[] grows by EXACTLY one object and the history before it is untouched (D-AO-5).
 //   - at least one ledger row, each naming this order, its own id, and a sale, return or price_adjust kind (D-AO-6).
-//   - a stock or batch delta is never zero, and a decrease carries a floor of 0 or more and no clamp, so an adjustment can refuse but can
-//     never push stock or a batch below zero (D-AO-7). A stock delta names its movements, only `sale` or `sales_return` (D-AO-8):
+//   - a stock or batch delta is never zero and never carries a clamp, and a decrease carries a floor of 0 or more, so an adjustment can
+//     refuse but can never push stock or a batch below zero, nor land a quantity other than the planned one (D-AO-7). A stock delta names its movements, only `sale` or `sales_return` (D-AO-8):
 //     without them the server would derive an `adjustment` row, and a loss or gift row could ride in.
 // `ops` = the accepted ops, in order. Runs after every per-op rule, so the older error codes keep their precedence.
 function checkAdjustOrder(ops) {
     const bad = (index) => ({ ok: false, status: 400, error: "invalid-adjustment", opIndex: index });
     const isObject = (x) => Object.prototype.toString.call(x) === "[object Object]";
-    // one delta on ONE named field, never zero; a decrease needs a floor >= 0 and no clamp
+    // one delta on ONE named field, never zero, never a clamp on it; a decrease needs a floor >= 0. The engine lifts ANY result below a clamp
+    // up to it, so on a decrease it hides a refusal and on an increase it stores a quantity nobody planned (PR #225 sweep F1, test B-11).
     const deltaOk = (op, field) => {
         const keys = Object.keys(op.deltas || {});
         if (keys.length !== 1 || keys[0] !== field) return false;
         const n = op.deltas[field];
-        if (n === 0) return false;
+        if (n === 0 || has(op.clamps || {}, field)) return false;
         if (n < 0) {
             const floor = has(op.floors || {}, field) ? op.floors[field] : undefined;
             if (typeof floor !== "number" || !isFinite(floor) || floor < 0) return false;
-            if (has(op.clamps || {}, field)) return false;
         }
         return true;
     };

@@ -166,7 +166,23 @@ test("V-6 a decrease carries a floor of 0 or more and NO clamp, on stock and on 
         refused(ops(make(-1, { clamps: { [field]: 0 } })), null, 0, field + ": a clamp turns a refusal into a silent cut");
         validated(body(ops(make(-1, { floors: { [field]: 2 } }))));   // a floor above 0 is stricter, still fine
         validated(body(ops(make(2, { floors: {}, clamps: {} }))));    // an increase: nothing to floor
+        // PR #225 sweep F1: a clamp RAISES any result below it, so on an increase it silently replaces the planned quantity (B-11)
+        refused(ops(make(2, { clamps: { [field]: 500 } })), null, 0, field + ": a clamp on an increase");
+        refused(ops(make(2, { clamps: { [field]: 0 } })), null, 0, field + ": even a clamp that would not bite today");
+        validated(body(ops(make(2, { clamps: { other: 500 } }))));    // a clamp on a field this op does not change is never read
     }
+});
+
+test("B-11 PR #225 sweep F1: why a clamp is refused on an increase too: the engine lifts the result UP to the clamp, so a +1 restore becomes +499 with no movement to catch it on a batch", async () => {
+    const db = seeded();
+    const v = validated(body(returnOps()));
+    const raised = copy(v.ops); raised[0].clamps = { qtyRemaining: 500 };   // the batch restore of 1 unit, with a clamp the shape check now refuses
+    const r = await OL.applyOperation(db, { tenantId: "t1", actorUid: "u", actorRole: "manager", requestId: "adjustOrder:dev1-clamp", opType: "adjustOrder",
+        ops: raised, clientTimestamp: "CT", serverTimestamp: TS, now: NOW });
+    assert.equal(r.ok, true, "the engine itself accepts it: only checkAdjustOrder stands in the way");
+    assert.equal(db.store[T + "stock_batches/BAT-1"].qtyRemaining, 500, "1 + 1 was planned; the clamp stored 500");
+    const b = body(returnOps()); b.ops[0].clamps = { qtyRemaining: 500 };
+    refused(b.ops, null, 0, "the same request through the validator");
 });
 
 test("V-7 an inventory delta names its movements, and only sale or sales_return; a loss, gift, receipt or adjustment cannot ride in", () => {
@@ -289,7 +305,8 @@ test("V-13 monkey: 1500 random single-field corruptions never throw, and anythin
             if (x.entity === "transaction") assert.equal(x.after.orderId, o.entityId, "case " + i);
             if (x.kind === "delta") {
                 const f = Object.keys(x.deltas); assert.equal(f.length, 1); assert.notEqual(x.deltas[f[0]], 0);
-                if (x.deltas[f[0]] < 0) { assert.ok(x.floors[f[0]] >= 0, "case " + i); assert.ok(!(f[0] in x.clamps), "case " + i); }
+                if (x.deltas[f[0]] < 0) assert.ok(x.floors[f[0]] >= 0, "case " + i);
+                assert.ok(!Object.prototype.hasOwnProperty.call(x.clamps, f[0]), "case " + i + ": no clamp on the changed field, either direction");
                 if (x.entity === "inventory") for (const m of x.movements) assert.ok(m.kind === "sale" || m.kind === "sales_return", "case " + i);
             }
         }
