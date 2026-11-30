@@ -11,7 +11,7 @@
 - [x] 3. F1 FIXED: clamp on an increase passed and stored an unplanned quantity. Test first (V-6 +6 rows, B-11 red), then a one-line fix in `deltaOk`; monkey invariant tightened; emulator shape case +1 row.
 - [x] 4. Gate wording corrected (index.js comment, handler test header, design D-AO-9); KNOWN-ISSUES 183.
 - [x] 5. `invalid-adjustment` pinned in `failureCauseCodes` C-1 and `tst_FailureCause` R3b.
-- [x] 6. Docs: design (D-AO-7, D-AO-9, section 6 C-AO-1..4, Q-AO-5 note), KNOWN-ISSUES 178 note + 183-186, test plan, Skill 195 (rule 4, rule 9), STATUS section 23.
+- [x] 6. Docs: design (D-AO-7, D-AO-9, section 6 C-AO-1..4, Q-AO-5 note), KNOWN-ISSUES 178 note + 183-186, test plan, Skill 196 (rule 4, rule 9), STATUS section 23.
 - [x] 7. RUN: functions 2517/2517, CI scripts 1199/1199. QML and emulator rows are CI only.
 - [ ] 8. Push; read CI on the PR.
 - [ ] 9. Owner: review, answer Q-AO-1..5 (Q-AO-2 needed before AO3), confirm the email, deploy functions when convenient (dormant).

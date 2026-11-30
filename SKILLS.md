@@ -5521,7 +5521,22 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 
 **The check:** `node --test .github/scripts/__tests__/dependencyPatchFloor.test.js` (15 cases) and `cd functions && npm ci && node --test`. On a device: `test-plans/2026-11-29-dep1-dependabot-lockfile-test-plan.md`.
 
-## Skill 195: A shape check on an open op type pins what every honest planner keeps; test the validator's pass-through, and delete a check the normalised op already implies
+## Skill 195: A ListView owns its delegate's position, so a delegate never sets `x` or anchors; the side margin lives inside the row
+
+**Why:** the stock register page rows hugged the left edge after **Load register**. The delegate had `x: dp(space4)` and `width: list.width - 2 * dp(space4)`. Since **Qt 6.7.1** a vertical `ListView` positions each delegate with `QPointF(0, y)` every time it lays rows out (`qquicklistview.cpp`, `pointForPosition` with `resetInactiveAxis = true`), so the `x` was thrown away and only the shrunk width stayed. Up to Qt 6.7.0 (checked at tags 5.15.2, 6.4.2, 6.5.3, 6.6.0, 6.6.3, 6.7.0) the delegate's own `x` was kept, which is why this pattern looks right in older code and examples. The header looked right because it is not a delegate.
+
+**Rules:**
+1. A `ListView` or `GridView` delegate root never sets `x`, `y`, `anchors.*` or an `anchors { }` group. Make the delegate the full list width (`width: list.width`) and put any side margin on an inner item of the row (`anchors.leftMargin` and `anchors.rightMargin` on a card that fills the root).
+2. The row root is a plain `Item`; the visible `Rectangle` is its child. Put `Accessible.*` and the tap `MouseArea` on the card, so the screen reader's focus box and the tap area are what the person sees (the side gaps are not tappable).
+3. Debug a layout bug from the framework's own source before touching the QML, and read it **at more than one version tag** (`raw.githubusercontent.com/qt/qtdeclarative/v6.x.y/src/quick/items/...`). One read found the cause; one version could not say since when, and the first write-up guessed "old behaviour", which was wrong.
+4. A Felgo file cannot load under `qmltestrunner`, but the framework behaviour it depends on can: CI runs Qt 6.8, so write a stand-in `tst_*.qml` that reproduces the bug AND proves the fixed structure (`tests/tst_ListDelegatePlacement.qml`), and pin by text that the real files keep that structure. Only then is the device step a confirmation instead of the first test.
+5. Guard the class, not the instance: `.github/scripts/__tests__/listDelegatePlacement.test.js` scans the view's own `delegate:` of every `ListView` / `GridView` in `qml/` (inline, qualified type, wrapped in `Component`, by `Component` id, and the root of local components it is built on). A delegate it cannot read fails too. A text guard needs a bad sample for every way the same thing can be written: the first version passed 7 of them and flagged a `Repeater` inside a list header.
+6. A horizontal list resets `y` the same way. `Repeater` positions nothing; `Column` leaves a child's `x` alone and `Row` its `y`; `Flow` and `Grid` set both.
+7. Text that comes from data (a product name) is `textFormat: Text.PlainText`: the default `AutoText` reads `<b>` or `<img>` in a name as markup.
+
+**The check:** `node --test .github/scripts/__tests__/listDelegatePlacement.test.js` (20 cases) and `tests/tst_ListDelegatePlacement.qml` (CI). On a device: `test-plans/2026-11-30-register-list-alignment-test-plan.md` step 1.
+
+## Skill 196: A shape check on an open op type pins what every honest planner keeps; test the validator's pass-through, and delete a check the normalised op already implies
 
 **Why:** AO1 (order adjustment as one operation) is one op type, one structure check and one role line. The first mutant round left five checks alive: three were real gaps (the shared validator lets an `update` through with `before: null`, lets a `create` through with `after: null` (a `TypeError` on `after.batchId`), and a used mint), two were checks the normalised op already implies.
 

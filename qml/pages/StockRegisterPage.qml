@@ -414,9 +414,10 @@ Item {
 
         footer: Item { width: list.width; height: dp(Constants.space6) + SafeArea.bottom }
 
+        // The row is the full list width and insets its own card: since Qt 6.7.1 a ListView resets a delegate's x to 0, so the side
+        // margin cannot be set here (see StockRegisterRow.qml).
         delegate: StockRegisterRow {
-            width: list.width - dp(Constants.space4) * 2
-            x: dp(Constants.space4)
+            width: list.width
             open: root.expandedId === productId
             detail: Glue.detailRows(root._body, root.expandedId, productId)
             onToggled: function(id) { root._toggleRow(id) }
