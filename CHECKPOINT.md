@@ -1,49 +1,83 @@
-# CHECKPOINT: 2026-11-21 CA-QUESTIONS.md expert review (docs only) - DONE, waiting for Taher's PR review
+# CHECKPOINT: PR #211 deep review + Indian tax research (sessions of 2026-11-29/30)
 
-**Branch:** `docs/2026-11-21-ca-questions-review` (cut from `main` @ `68afa5c`, PR #206 picker S5c merged).
-**Commit rule:** every commit message carries `taher.lkdw@gmail.com`.
-**Rules in force:** no build or run; no Qt in the sandbox (CI is the oracle); always a branch; push without asking; no parallel agents; honest trade-offs; out-of-scope findings go to `docs/superpowers/KNOWN-ISSUES.md`; PAT per command via `git -c http.extraHeader`, never in `.git/config`.
-**Previous checkpoint archived:** `docs/superpowers/specs/2026-11-21-pr206-merged-prev-CHECKPOINT.md`.
-**Task:** act as expert CA: research each CA question, check decisions T1-T5 and every default, fill the blank answers, flag what a real CA must still confirm. Docs only, no code change.
-**Skills used:** caveman, requesting-code-review, ponytail-audit (qt-qml-review: no QML touched, see step 9).
+Branch `docs/2026-11-21-ca-questions-review` (PR #211, base `main`). Resume from here.
+Request: full deep review of PR #211, fix in the same PR; research Indian tax rules that apply to
+this app as an expert CA would; answer and document the open questions; no parallel agents.
 
-## Steps (one at a time, no parallel agents)
-- [x] 0. Clone, memory read, branch, checkpoint archived.
-- [x] 1. Verify the doc's claims about the app against code (ledger kinds, reason rule, rules lock, delete-with-stock, opening kind, IST periods).
-- [x] 2. Research R1: Rule 56 full text (2), (5), (8)-(15), electronic records, no-erase rule.
-- [x] 3. Research R2: s.17(5)(h) current text + the claimed 8 Oct 2026 GST Council free-sample recommendation (verify, may be wrong).
-- [x] 4. Research R3: s.35 / s.36 retention (72 months), composition dealers and stock records.
-- [x] 5. Research R4: ITC reversal value (tax-exclusive, GSTR-3B 4(B)(1)), cost method, Schedule I gifts (Rs 50,000).
-- [x] 6. Research R5: sales return / damaged return / credit note, time of supply vs stock out, approval/job-work/in-transit, multi-premises (Rule 56(5)(c), (6), (8)).
-- [x] 7. Write answers into `CA-QUESTIONS.md` (verdict per question, sources, confidence, what a real CA must confirm) + new gap questions.
-- [x] 8. Update dependants: ATOMIC-OPERATIONS-STATUS, KNOWN-ISSUES, AGENTS, README, SKILLS.md + SKILLS-INDEX (only where needed), memory file.
-- [x] 9. Review passes: requesting-code-review (doc vs code consistency), ponytail-audit (bloat/over-claim), qt-qml-review (none needed, state why). Script tests that touch docs.
-- [x] 10. Commit (taher.lkdw@gmail.com), push, final report: done / pending / next.
+## Steps
+1. [done] Read the PR (3 commits, 10 docs files) and checked its claims against the code.
+2. [done] Web research (facts and links below).
+3. [done] Merged `main` @ `ab6b944` into the branch (merge, not rebase: no force push). 7 conflicts,
+   main's text kept, the PR's text re-added: Skill 180 -> 194, KNOWN-ISSUES 74-79 -> 174-179 (renumbered again in 4b),
+   ATOMIC section 18 -> **23**. Old checkpoints archived in `docs/superpowers/specs/` (`*-prev-CHECKPOINT.md`).
+4. [done] `CA-QUESTIONS.md` corrected, CA-20 to CA-25 and F14 to F18 added (`546c8b7`, pushed).
+4b. [done] Merged `main` @ `fcb2fe2` (#223, #224, #227) again; renumbered: Skill **196**, KNOWN-ISSUES **178-183**.
+   New entries will be **184+**. Main's checkpoint archived as `specs/2026-11-30-pr227-merged-prev-CHECKPOINT.md`.
+5. [done] `TAX-RULES-APPLICABILITY.md`; KNOWN-ISSUES 184-189 (181 rewritten), README, AGENTS, Skill 196 (+ index), ATOMIC section 23,
+   test plan + index row.
+6. [in progress] Suites run: functions 2486/2486, scripts 1234/1234, index current. Run guard suites (`cd functions && npm ci && node --test`; `node --test .github/scripts/__tests__/*.test.js`;
+   `node .github/scripts/skills-index.js --check`), push, check CI, update the PR description.
 
-## If this session is cut off
-Resume at first unticked step. Findings so far live in this file under "Findings" (append as you go).
+Rules: no code change without an owner decision (findings go to KNOWN-ISSUES); do not install Qt; do not run the app.
 
-## Findings
-- F1 (code check, done): kinds = receipt, sales_return, sale, loss, theft, destroyed, write_off, free_sample, gift, adjustment (`functions/lib/movementLogic.js`). Doc claims about reason rule (5 kinds, 3 visible chars), server-stamped cost for six outward kinds, `stock_movements` write=false + read owner/admin/manager, fixed IST periods, no `opening` kind: ALL MATCH code.
-- F2 (gap): no kind for goods returned TO a supplier (purchase return / debit note), none for stock transfer between premises, none for goods on approval / job work / in transit. Doc does not ask about them. Candidate new questions CA-18..
-- F3: doc counts (17 questions, 4 blocking) correct. KNOWN-ISSUES 8 says same.
-- F4 (to verify by search): doc says GST Council recommended 8 Oct 2026 to remove ITC block for free samples; movementLogic comment says "under review".
+## Next (after this PR)
+Owner decisions, each its own branch: F1 (+ KI 184), F14, F15 helper text, F2, F3; F10 before any production tenant.
+Then CA one-pager (`CA-QUESTIONS.md` section 6).
 
-- R1 (Rule 56 FINAL text, source cggst.com PDF; NOTE cbic-gst.gov.in/accnt-record-rules.html is the OLD DRAFT numbering, sub-rules shifted by one, do not cite it): 56(2) stock account = doc's reading is CORRECT (goods received and supplied; opening balance, receipt, supply, lost/stolen/destroyed/written off/gift/free sample, balance incl. raw materials, finished goods, scrap, wastage; section 10 persons excluded). 56(5)(c) premises addresses + particulars of stock stored there. 56(7) books at principal and additional places incl. electronic data. 56(8) no erase/overwrite; incorrect entries other than clerical scored out under attestation + correct entry; electronic: LOG of every entry edited or deleted. 56(9) serial numbering = manual volumes only. 56(12) manufacturers: monthly production account. 56(13) services: goods used per service. 56(15) electronic records allowed, authenticated by DIGITAL SIGNATURE. 56(16) preserve per s.36; where digital: accessible at every related place of business. 56(18) produce on demand. No statutory FORMAT for the stock register; only content.
-- R1b: Rule 57 (electronic records): back-up restorable in reasonable time; produce on demand, authenticated, in hard copy or any electronically readable format; on demand give audit trail, inter-linkages with source documents, record layout, data dictionary, code explanations, record counts per field. (Sources: ICMAI slides + state mirrors; cggst.com is the Chhattisgarh GST site, text identical to CGST.) ICMAI slide claims 'server must be in India' for e-records: LOW confidence, not found in Rule text; Companies (Accounts) Rules is the likely origin. Functions are `asia-south1`; Firestore DB location NOT recorded in repo.
-- R2 (PRIMARY: GST Council press release 8 Oct 2026, PIB PRID 2320934, https://gstcouncil.gov.in/sites/default/files/2026-10/press_release_0.pdf, para 9): doc claim CORRECT. 57th Council recommended amending s.17(5) to remove ITC restriction on free samples AND on goods destroyed or written off on expiry of shelf life 'as required by law' (doc missed the second). Release says recommendations get force of law only via circulars/notifications/law amendments; s.17(5) is in the Act so needs an Act amendment; as of Nov 2026 NOT enacted (taxgst.in, calcguru.in, 3 Nov-ish). Also: ARQP optional scheme (turnover <= Rs 5 cr, B2C only) approved IN PRINCIPLE (concept note) = watch item for CA-15; Rule 86C 'Electronic Credit Reversal and Reclaim Statement' from April 2027 return = ITC reversals will be reported via a portal statement.
-- R3: s.36 CONFIRMED: retain 72 months from the DUE DATE of the annual return for the year of the accounts (so about 6 years + the months to the return due date; FY 2026-27 return due 31 Dec 2027 -> keep to 31 Dec 2033); if appeal/revision/proceedings/investigation: until 1 year after final disposal or the 72 months, whichever LATER. Doc's '72 months from the due date of the annual return' = CORRECT. s.35(1)(c): EVERY registered person (incl. composition) must keep a true and correct account of stock of goods; Rule 56(2)/(4) detail excludes s.10 persons only. Code: no tenant/workspace delete function and no TTL on stock_movements (ledger kept forever; fine for retention). P5 roadmap row cites IT s.44AA/Rule 6F (Income-tax Act 1961); Income-tax Act 2025 took over from 1 Apr 2026 (LOW confidence, ask CA, out of scope here).
-- R4a (ITC reversal): s.17(5)(h) blocks ITC on goods lost/stolen/destroyed/written off/gift/free samples. Reverse the ITC ACTUALLY availed on those goods (a TAX amount per tax head), reported in GSTR-3B Table 4(B)(1) for s.17(5) (Circular 01/2022-23 Goa mirror of CBIC 170/02/2022: s.17(5) reversals go in 4(B), not 4(D); 4(B)(1) = rules 38/42/43 and s.17(5), permanent). A single 'cost price' of unknown tax status CANNOT give that number. Partial damage: reversal 'to the extent of loss in value' is litigated (taxguru ?p=1093177), ask CA. Expiry write-offs: contested today (Taxmann), 57th Council recommends relief only where destruction required by law.
-- R4b (gifts): Schedule I entry 2 proviso: employer->employee gifts up to Rs 50,000 per FY are NOT supply; above that the WHOLE value is supply (taxscan 31 Oct 2026); employer and employee are related persons (expl. to s.15). ITC on gifts blocked by 17(5)(h) regardless. Circular 172/04/2022-GST (contractual perquisites not supply). Circular 92/11/2019-GST (7 Mar 2019, sales promotion schemes): to verify that free goods bundled with a sale are not 'gifts'.
-- R5a (s.35(6), VERIFIED text via indiankanoon/ICMAI): 'Subject to the provisions of clause (h) of sub-section (5) of section 17, where the registered person fails to account for the goods ... in accordance with sub-section (1), the proper officer shall determine the tax payable on the goods not accounted for, as if supplied; s.73 or 74 apply mutatis mutandis.' => unexplained shortage = deemed supply; shortage CLASSIFIED as lost/stolen/destroyed/written off falls under 17(5)(h) instead (ITC reversal only). Courts: excess stock => s.73/74 not s.130 (Allahabad HC line, GSTAT Agra). This makes an UNCLASSIFIED negative `adjustment` (T1 optional reason) and DELETE-WITH-STOCK (CA-13) real exposure.
-- R5b (code vs doc): CA-4 'why' is WRONG. Damaged return: DataModel.qml 1366/1575: product.stock is NOT credited, no ledger row, `TransactionStore.recordReturn` only. Register therefore does NOT show stock not on the shelf; real gaps = (1) supplies column stays gross although a credit note/refund reduced the supply, (2) the write-off of the damaged units never appears (no `write_off`/`destroyed` row, no ITC-reversal evidence). Doc must be corrected.
-- R5c (s.35(1) first proviso + Rule 56(5)(c),(7)): more than one place of business in the registration => accounts of each place kept at that place; stock particulars per premises; goods at an undeclared place without valid documents = deemed supplied (Rule 56(6)). => CA-17 default 'one register per business' only valid for single place of business vendors: make that an explicit scope limit.
-- R5d: Circular 92/11/2019-GST VERIFIED: buy-one-get-one / free item with purchase = composite or mixed supply, ITC NOT blocked; true free samples/gifts not in Schedule I: ITC blocked. => the app must not steer bundled freebies into `gift`.
-- Code facts: ledger rows carry no reversal/correction link field (movementLogic.js); Firestore DB region asia-south1 (README 534, SKILLS 915); NO backup / PITR config anywhere in the repo (Rule 57(1) back-up expectation => ops follow-up).
-- NOT re-verified this session (write 'from my knowledge' in the doc): s.31 invoice timing, s.31(7) 6-month approval rule, Rule 55 challan, s.143 job work 1y/3y, s.34 credit-note time limit, AS 2/Ind AS 2 FIFO/weighted average.
-- NEXT: step 7 write answers into CA-QUESTIONS.md via a python substitution script (answers keyed CA-1..17 + new CA-18, CA-19 + sections: review verdicts for T1-T5, product follow-ups, sources, review log).
+## Review findings on the PR as it was (all handled in the docs)
+- A. CA-12 wrong: gift/sample credit is not blocked "either way". Circular 92/11/2019: credit IS available where the
+  free supply is itself a supply under Schedule I (then tax is due on it).
+- B. CA-14(c) wrong: Rule 57 does not ask for an audit trail, source-document links, record layout, data dictionary or counts.
+- C. CA-14 "server in India: unconfirmed" is now answered: IT Rules 2026 r.46(8) and Companies (Accounts) Rules r.3(5)
+  require a daily backup on servers in India. F10 becomes HIGH.
+- D. s.35(6) now reads "section 73 or 74 or 74A" (Act 15 of 2024, from 1 Nov 2024).
+- E. CA-4 can cite Circular 72/46/2018.
+- F. "Not re-verified" items now verified: s.31(1)(a), 31(7), 34(2), 143, Rule 55, FIFO / weighted average (ICDS II).
+- G. Stale: S4b-2 is built (#209); `DataModel.qml` line numbers; AGENTS "next".
+- H. Missing topics: unregistered and composition vendors must not collect tax (s.32(1), s.10(4)); MRP includes all
+  taxes (Legal Metrology) but the app adds tax on top; post-sale discount law changed 1 Nov 2026; Income-tax Act 2025
+  books, retention, inventory value, cash limits; Excel export "Tax Collected" counts uncollected orders.
+- I. CA-1: GSTR-1 lists credit notes separately, GSTR-3B nets them.
+- J. PR commits carry taher.lkdw@gmail.com; the project instruction says lkdwtaher@gmail.com (history not rewritten).
 
-## Result (steps 7-10)
-- `docs/superpowers/CA-QUESTIONS.md`: 17 answers filled + CA-18, CA-19 added, T1-T5 verdicts, CA-4 'why' corrected, product follow-ups F1-F13, sources S1-S13, review log. KNOWN-ISSUES 8 amended + 74-79; ATOMIC-OPERATIONS-STATUS section 18; README update; AGENTS S2e line; Skill 180 + index; test plan `test-plans/2026-11-21-ca-questions-review-test-plan.md`.
-- Guard suites RUN: functions 2108/2108, scripts 1061/1061. No code changed. No subagents used (Taher's rule); requesting-code-review done as a sequential self-review, qt-qml-review not applicable (no QML), ponytail-audit applied to the code paths the doc describes.
-- Open for Taher: decisions F1-F4, then S2e-2 on its own branch. Real CA still needed on: CA-2 signature, CA-3, CA-4, CA-7, CA-8, CA-9/10 partial loss + method, CA-12 >Rs 50k, CA-14, CA-18, CA-19.
+## Code facts (merged tree)
+- `functions/lib/movementLogic.js`: reason required for loss/theft/destroyed/write_off/gift (3 visible chars);
+  `valueAtCost` = qty x product `price` on 6 kinds; derived delete = negative `adjustment`; create = `receipt`.
+- `qml/model/OrdersStore.qml` `computeOrderTotals`: tax is ADDED on top of price minus discount; one free rate per
+  line; no CGST/SGST/IGST split. No GST registration/composition setting, tax-inclusive option or payment method.
+- `qml/model/DataModel.qml`: `restock = (condition !== "damaged")`; damaged return writes no ledger row.
+  Completed-order delete refusal is client only.
+- `src/XlsxService.cpp`: "Order Tax" and "Tax Collected" written for every order; help text says line tax is on
+  quantity x price but the code taxes the discounted net.
+- VERIFIED: the Edit Product reason does not reach the ledger row (KNOWN-ISSUES 184).
+
+## Research (checked 2026-11-29/30; "secondary" = not an official text)
+- GST Council 57th, 8 Oct 2026, para 9: RECOMMENDS lifting the 17(5) block on free samples and on goods destroyed or
+  written off on expiry as required by law. Not law yet. https://gstcouncil.gov.in/sites/default/files/2026-10/press_release_0.pdf
+- CGST Act (India Code): ss.10(4), 16(2), 16(4), 17(5)(h), 31(1), 31(7), 32, 34(2), 35(1), 35(6) with 74A, 36 (72 months),
+  143, Schedule I entries 1 and 2. https://www.indiacode.nic.in/indiacode/bitstream/123456789/15689/1/A2017-12.pdf
+  (this copy still shows the old 15(3)(b)).
+- Rule 56 (1)-(18) https://cggst.com/uploads/document/1754037068-rule-56.pdf ; Rule 57, 3 sub-rules only
+  https://cggst.com/wp-content/uploads/2023/07/Rule-57-3.pdf ; Rule 55 https://cggst.com/wp-content/uploads/2023/07/Rule-55-1.pdf
+- Circular 92/11/2019 https://gstcouncil.gov.in/sites/default/files/2024-06/circular-cgst-92.pdf
+- Circular 72/46/2018 https://gstcouncil.gov.in/sites/default/files/2024-06/circular-no-72_new.pdf
+- Finance Act 2026 ss.153-155, Notification 03/2026-CT (26 Oct 2026), from 1 Nov 2026: post-sale discount excluded
+  from value if a s.34 credit note is issued and the recipient reverses ITC (secondary)
+  https://taxguru.in/goods-and-service-tax/gst-amendments-effective-1-november-2026-discounts-credit-notes-refunds.html
+- HSN digits, Notification 78/2020 (secondary) https://www.barmeto.com/blog/hsn-code-digit-limit/
+- GST rates from 22 Sep 2025: 0/5/18/40 main slabs (secondary) https://tallysolutions.com/gst/new-gst-rate-structure/
+- Composition dealer issues a bill of supply https://gstcouncil.gov.in/sites/default/files/e-version-gst-flyers/Tax_Invoice_and_other_new.pdf
+- Legal Metrology (Packaged Commodities) Rules 2011 r.2(m), r.18(2)
+  https://www.khaitanco.com/sites/default/files/2026-03/Legal%20Metrology%20%28Packaged%20Commodities%29%20Rules%202011.pdf
+- IT Act 2025 s.62 who keeps books (secondary text) https://www.incometaxindia.gov.in/w/section-62-134
+- IT Rules 2026 r.46 (Notification 22/2026, from 1 Apr 2026): 46(8) India access + daily India backup; 46(9) 7 tax
+  years (secondary; official gazette text NOT read) https://www.lawspedia.in/rule-46-of-income-tax-rules-2026
+  https://taxguru.in/income-tax/rule-468-mandates-daily-india-based-backup-electronic-books-1-april-2026.html
+- Companies (Accounts) Rules r.3(1) audit trail, r.3(5) daily India backup https://ca2013.com/rule-3-companies-accounts-rules2014/
+- IT Act 2025 s.277: inventory at lower of cost or NRV, including taxes https://www.taxheal.com/section-277-income-tax-act-2025.html
+- ICDS II: FIFO / weighted average / specific identification, no LIFO https://taxguru.in/income-tax/income-computation-and-disclosure-standards-icds.html
+- Cash limits: s.186 (old 269ST) 2 lakh receipt; s.36 (old 40A(3)) 10,000 expense (secondary)
+  https://economiclawspractice.com/income-tax-act-2025-8-cash-transaction-limits-that-can-trigger-100-penalty-or-loss-of-tax-deduction/
+- Normal process loss is not "lost" goods under 17(5)(h) (ARS Steels, Madras HC) https://www.taxmann.com/post/blog/itc-would-be-available-on-invisible-loss-of-inputs-caused-during-manufacturing-process-hc/
+- Later finds (s.18, s.29(5), IMS, s.393, s.58, s.63, GSTAT shortage order of 19 Nov 2026) and the full list:
+  `docs/superpowers/CA-QUESTIONS.md` section 9.

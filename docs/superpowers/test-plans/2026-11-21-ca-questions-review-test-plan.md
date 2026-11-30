@@ -1,29 +1,79 @@
-# Test plan: CA-QUESTIONS.md expert review (docs only)
+# Test plan: CA-QUESTIONS review and Indian tax rules map (docs only)
 
-Branch `docs/2026-11-21-ca-questions-review`. Standard format (Skill 49). **Honesty note:** no code changed, so there is nothing to unit-test, no rules or e2e change, and nothing to try on a device. What can be tested is that the docs are complete, consistent with the code they describe, and that the existing guard suites still pass.
+Branch `docs/2026-11-21-ca-questions-review` (PR #211). Standard format (Skill 49). Written 2026-11-21, rewritten
+2026-11-30 after the second review.
+
+**Honesty note:** no code changed, so no new automated test exists and none could fail for this change. What can be
+tested: the documents are complete and consistent, the existing guard suites still pass, and the statements the
+documents make about the app can be confirmed on a phone (below). Coverage of the findings by code reading only:
+nothing here was seen on a device.
 
 ## 1. Unit tests
-None added (no code). Doc-structure check, RUN in the sandbox: every `### CA-n` block (19) has a research answer, a verdict, a confidence and a "real CA still needed" line; 0 `_(blank)_` answers left; every `[S#]` used exists in section 9.
+None added (no code). Document structure check, run in the sandbox 2026-11-30: 25 `### CA-n` blocks; every one has
+an answer, a verdict, a confidence and a "real CA still needed" line (CA-18 and CA-19 gained their verdict line);
+0 `_(blank)_`; every `[S#]` used is defined in section 9 and every defined one is used; F ids 1 to 18.
 
-## 2. Regression tests
-Full functions suite RUN 2108/2108 green; `.github` scripts suite RUN 1061/1061 green; `node .github/scripts/skills-index.js --write` run, Skill 180 indexed, no other line changed.
+## 2. Functional tests
+None (no behaviour changed).
 
-## 3. E2E / 4. Rules
-Unchanged (no app, rules or index change).
+## 3. Rules tests
+Unchanged (no `firestore.rules`, storage rules or index change).
 
-## Doc-to-code checks (RUN by reading the code, results in the doc's section 10)
-Ledger kinds, five mandatory-reason kinds with 3 visible characters, server-stamped cost on six kinds (`functions/lib/movementLogic.js`); ledger write blocked and read limited to owner/admin/manager (`firestore.rules`); fixed IST periods (`qml/helper/StockRegisterModel.js`); damaged return leaves stock unchanged (`qml/model/DataModel.qml` 1366, 1575); no reversal link field on a ledger row; no back-up setup in the repo.
+## 4. E2E tests
+Unchanged.
 
-## On-device test plan (Taher)
-Nothing to run on a phone. Review steps instead:
-### Happy path
-1. Read `docs/superpowers/CA-QUESTIONS.md` top to bottom; check each verdict is understandable and the sources open.
-2. Decide F1 to F4 of section 8 (the session report lists options and trade-offs).
+## 5. Regression tests
+Run in the sandbox 2026-11-30 on the branch merged with `main` @ `fcb2fe2`: functions suite 2486/2486; `.github`
+scripts suite 1234/1234; `node .github/scripts/skills-index.js --check` current (197 skills). QML, rules and emulator
+E2E suites run in CI only; see the PR checks.
+
+## 6. Doc-to-code checks (read in the code)
+| Statement in the docs | Where checked |
+|---|---|
+| Ledger kinds; five kinds need a reason of 3 visible characters; server stamps cost on six kinds | `functions/lib/movementLogic.js` |
+| Delete and form edit derive `adjustment` with no reason and no value | `movementLogic.js` `deriveForMutation` |
+| Edit Product reason does not reach the ledger | `InventoryStore.updateProduct`, `Gateway.recordEdit`, `deriveForMutation` |
+| Damaged return: no stock credit, no ledger row | `DataModel.qml` `_tryAdjustOrder` |
+| Tax added on top of discounted price, one rate per line, 0 to 100 | `OrdersStore.computeOrderTotals`, `AddProductFlow.js` |
+| No GST status, HSN or tax-inclusive field | search of `qml/`, `src/`, `functions/lib/` |
+| Export writes "Tax Collected" for every order | `XlsxService::writeOrders`, `Main.qml` `_exportOrders` |
+| Ledger write blocked, read limited to owner, admin, manager | `firestore.rules` |
+
+## 7. On-device checks (Taher). Optional: they confirm the findings before any fix is designed
+Use a test workspace. A "ledger row" is the newest document in `stock_movements` in the Firebase console.
+
+### Happy path (the app as it is)
+1. **KI 194:** Edit a product, change stock from 10 to 8, type reason "recount shelf", save. Expected today: the product
+   history shows the reason; the new ledger row is `adjustment`, qty -2, `reason` empty.
+2. **KI 196:** As a vendor who is not GST registered, mark a product taxable at 18 and place an order. Expected today:
+   the app allows it and adds tax.
+3. **KI 197:** Selling price 100 (as an MRP), taxable 18, quantity 1. Expected today: order total 118.
+4. **KI 195:** Leave one order pending with tax, export orders, open the sheet. Expected today: "Tax Collected" is filled
+   for the pending order.
+
 ### Negative
-3. Pick any answer you disagree with and say so; the doc is a draft until a real CA has seen the "Yes" items.
+5. As staff, open Profile: the stock register is refused or absent (owner, admin, manager only).
+6. Enter tax 101: refused with "Enter a valid tax %".
+7. Try to delete a completed order: refused with the "reopen it first" message.
+
 ### Edge cases
-4. Items marked "from my knowledge, not re-verified" (section 9) must go to the CA unchanged.
+8. **KI 188:** Delete a product that has stock 5. Expected today: allowed after confirming; ledger row `adjustment` -5,
+   no reason, no value.
+9. **KI 188:** Complete an order, then return one unit as damaged. Expected today: stock unchanged, no new ledger row.
+10. **KI 198:** Lower the price of a completed order. Expected today: tax and total fall; no credit-note message.
+11. Edit a product's stock upward with an empty reason. Expected today: `adjustment` +n, no reason.
+
 ### Multiple scenarios
-5. After S2e-2 is built, replay CA-4 (damaged return), CA-8 (shortage) and CA-13 (delete with stock) as device checks; their expected results are written in those answers.
+12. Repeat 1 offline, then reconnect: one ledger row, reason still empty.
+13. Repeat 3 with a percentage discount: tax is on the discounted amount, still on top.
+14. After S2e-2, F14 or F15 are built, replay 1 to 4 and 8 to 10; each expected result changes as written in the matching
+    CA answer.
+
 ### Monkey
-6. Not applicable to a document.
+15. On a test product, tap Save repeatedly while changing stock up and down for a minute; every ledger row's quantity
+    must sum to the stock change, and none may carry a reason (today).
+
+## 8. Review steps (documents)
+16. Read `TAX-RULES-APPLICABILITY.md`; pick any row you doubt and open its source in `CA-QUESTIONS.md` section 9.
+17. Send the ten points of `CA-QUESTIONS.md` section 6 to a CA.
+18. Decide F1, F2, F3, F14 and the F15 helper text.
