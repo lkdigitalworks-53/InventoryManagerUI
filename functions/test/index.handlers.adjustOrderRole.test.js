@@ -1,7 +1,7 @@
 "use strict";
 
 // AO1 (design D-AO-9): an order adjustment may be sent by owner, admin and manager, the rule DataModel.onAdjustOrder applies on the phone.
-// The server repeats it for this op type (the other write paths stay open to staff: KNOWN-ISSUES 179). The role gate, deriveContext and the validators are REAL; the apply
+// The server repeats it for this op type (the other write paths stay open to staff: KNOWN-ISSUES 183). The role gate, deriveContext and the validators are REAL; the apply
 // step is mocked and COUNTED (a refused request must never reach it: zero writes). See testSupport/handlerHarness.js.
 
 const test = require("node:test");
