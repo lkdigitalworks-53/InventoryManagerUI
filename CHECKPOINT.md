@@ -10,7 +10,7 @@
 - [x] 3. Tests: `importExportRoleGate.test.js` 7 cases, 8 mutants killed, tree clean; `tst_AuthStore` +2 (role grid, runtime change). Lint clean on changed lines; bracket balance unchanged.
 - [x] 4. RUN: scripts 1241/1241 (was 1234), functions 2486/2486.
 - [x] 5. Docs: test plan, KNOWN-ISSUES 188, Skill 197 (196 is AO1's on #225), README, AGENTS.
-- [ ] 6. Push, open PR, read CI.
+- [x] 6. Pushed, PR #229. CI on `adceea3` ALL GREEN 6180/6180 (QML 3441 incl. the 8 new AuthStore rows, Functions 2486, Rules 129, E2E 124). A stray `qml/Main.qml.bak` from an aborted mutant run landed in `be862f9` and is removed in `adceea3` (identical copy, never loaded).
 - [ ] 7. Owner: device steps 1 to 8; say whether managers keep products import (`canManageInventory` is owner/admin).
 
 ## Merge notes
