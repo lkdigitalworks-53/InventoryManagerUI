@@ -17,6 +17,8 @@ Item {
     property bool canRestock: true
     property bool canOpenProductDetail: true
     property bool canViewFinancials: true
+    // Import and export buttons (KNOWN-ISSUES 188). Default false: a page nobody wired shows neither.
+    property bool canImportExport: false
 
     signal addProductClicked()
     signal restockClicked(string productId)
@@ -60,12 +62,14 @@ Item {
             IconActionButton {
                 variant: "glass"
                 iconName: "import"
+                visible: root.canImportExport
                 label: qsTr("Import products")
                 onClicked: root.importRequested()
             },
             IconActionButton {
                 variant: "glass"
                 iconName: "export"
+                visible: root.canImportExport
                 label: qsTr("Export products")
                 onClicked: root.exportRequested()
             }

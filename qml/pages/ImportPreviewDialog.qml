@@ -44,6 +44,7 @@ BottomSheet {
     signal importCompleted(string message)
 
     function pickAndStart() {
+        if (!AuthStore.canImportExport) return   // KNOWN-ISSUES 188: staff never import
         _readyRows = []; _issueRows = []; _warnRows = []; _fileName = ""
         filePickRequested()
     }
@@ -784,6 +785,11 @@ BottomSheet {
     }
 
     function _apply() {
+        if (!AuthStore.canImportExport) {   // the role can drop between preview and Import: write nothing
+            close()
+            importCompleted(qsTr("Import is not available for your role"))
+            return
+        }
         busy = true
         busyMessage = qsTr("Importing %1 rows — this may take a moment").arg(_effectiveCount())
         if (mode === "products") {

@@ -7,7 +7,7 @@ import "../qml/model"
 // through Settings), which is what the QSettings org-identifier fix
 // (SKILLS Skill 41) makes actually testable for the first time. AuthStore's
 // large surface of role/permission readonly properties (canManageInventory,
-// canViewFinancials, etc.) has NO coverage here -- that's a separate,
+// canViewFinancials, etc.) has NO coverage here (except canImportExport, IE1) -- that's a separate,
 // unscoped gap, not silently done or silently skipped, just out of scope
 // for this file.
 //
@@ -96,6 +96,33 @@ TestCase {
         compare(AuthStore.isAuthenticated, false,
                 "a signed-out session must not silently come back authenticated after relaunch")
         compare(AuthStore.idToken, "")
+    }
+
+    // IE1 (KNOWN-ISSUES 188, owner decision 2026-11-30): staff never import or export. An allow-list, so an empty or
+    // unknown role (signed out, a role string from a newer server) gets nothing either.
+    function test_canImportExport_role_grid_data() {
+        return [
+            { tag: "owner",   role: "owner",   want: true  },
+            { tag: "admin",   role: "admin",   want: true  },
+            { tag: "manager", role: "manager", want: true  },
+            { tag: "staff",   role: "staff",   want: false },
+            { tag: "empty",   role: "",        want: false },
+            { tag: "unknown", role: "auditor", want: false },
+            { tag: "case",    role: "Owner",   want: false }
+        ]
+    }
+    function test_canImportExport_role_grid(d) {
+        AuthStore.role = d.role
+        compare(AuthStore.canImportExport, d.want)
+    }
+
+    function test_canImportExport_follows_a_role_change_at_runtime() {
+        AuthStore.role = "manager"
+        verify(AuthStore.canImportExport)
+        AuthStore.role = "staff"   // a lowered role mid-session: buttons and guards read the live binding
+        verify(!AuthStore.canImportExport)
+        AuthStore.role = "admin"
+        verify(AuthStore.canImportExport)
     }
 
     function test_loadSession_with_no_persisted_data_starts_unauthenticated() {

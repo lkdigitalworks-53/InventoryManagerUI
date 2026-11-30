@@ -26,7 +26,8 @@ TestCase {
         viewSuppliers:     [1, 1, 1, 0],
         viewAllSales:      [1, 1, 1, 0],
         openProductDetail: [1, 1, 1, 0],
-        viewRegister:      [1, 1, 1, 0]
+        viewRegister:      [1, 1, 1, 0],
+        importExport:      [1, 1, 1, 0]
     })
 
     function test_matrix_every_role_and_capability() {

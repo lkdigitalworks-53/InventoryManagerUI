@@ -32,6 +32,7 @@ Who enforces what: **UI** = `AuthStore` flags bound in `Main.qml`; **Client** = 
 | Invite member / create staff login | yes | yes | no | no | UI + Client + Server |
 | Roles a member may hand out | admin, manager, staff | manager, staff | none | none | Client + Server + Rules |
 | Change / remove a member | any non-owner | manager, staff only | no | no | Client + Rules (judged on target's CURRENT role) |
+| Import and export spreadsheets (any data) | yes | yes | yes | **no** (owner ruling 2026-11-30) | UI + Client (buttons, sheets, picked file); WARN not Server |
 | Stock register (ledger) | yes | yes | yes | no | UI + Server + Rules (the model for the rest) |
 | Rename workspace | yes | no | no | no | UI + Rules |
 | Leave workspace | no (would orphan it) | yes | yes | yes | UI + Rules |
@@ -39,7 +40,7 @@ Who enforces what: **UI** = `AuthStore` flags bound in `Main.qml`; **Client** = 
 
 ## Not yet audited at button level (RA4)
 Order detail sub-actions (the Sold-by picker is `enabled: canReassignSeller`; other buttons unchecked), staff detail (is salary visible
-to manager?), restock dialog entry points, Activity feed rows, notification routing, import/export buttons, FAB per tab.
+to manager?), restock dialog entry points, Activity feed rows, notification routing, FAB per tab.
 
 ## Login and workspace (as built)
 - One login screen for every role (email/password or Google). Role and workspace come from the server's member doc, never from the user.
