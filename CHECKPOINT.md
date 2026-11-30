@@ -12,7 +12,7 @@
 - [x] 4. `scripts/package.json`: sharp 0.35.2 to 0.35.5; imported and rasterised an SVG in a scratch folder. `gen-icons.mjs` NOT run.
 - [x] 5. `dependencyPatchFloor.test.js` (11 cases), 4 hand mutants each killed by the owning test. Scripts suite 1210/1210, functions 2486/2486.
 - [x] 6. Docs: Skill 194 (+ index current, 195), KNOWN-ISSUES 173 updated and 174 to 177 added, README, AGENTS, test plan `test-plans/2026-11-29-dep1-dependabot-lockfile-test-plan.md`.
-- [ ] 7. Push, open the PR, read CI (QML, Functions, Rules, E2E). Record the result here.
+- [x] 7. Pushed, PR #224 opened. CI on `afcf9bc` (before the review sweep): ALL GREEN 6161/6161 on Node 24 (QML 3422, Functions 2486, Rules 129, E2E 124 incl. the storage-emulator photo suites).
 - [ ] 8. OWNER: review, merge, then ONE order flow after the Functions deploy (test plan device steps 1 to 4). Merging deploys Functions to production.
 
 ## Not done, on purpose (owner decisions)

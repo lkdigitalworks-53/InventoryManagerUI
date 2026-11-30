@@ -1089,6 +1089,6 @@ env.
 - A new submit path on either sheet calls `_settleFieldEdit()` first and `lineProblems` before sending. Edit Order `ListModel` appends must include `priceError` and `discountError`. See Skill 193.
 
 ## Dependency hygiene (DEP1, 2026-11-29)
-- A Dependabot alert is ranked by manifest: `functions/package-lock.json` is shipped (a merge deploys it), the root lock and `scripts/` are developer tools. Fix shipped code with `npm audit fix` WITHOUT `--force`; fix dev-only trees with `npm update <flagged names>` and compare the old and new lock (removed, added, changed) before keeping it. Never run `--force` (it proposed a three-major `firebase` downgrade). See Skill 194.
-- Every fixed advisory gets a floor in `.github/scripts/__tests__/dependencyPatchFloor.test.js`. Open on purpose: `uuid` through `firebase-admin` 12 (not reachable, KI 175) and `grpc-js` pinned by the `firebase` web SDK (dev only, KI 176).
+- A Dependabot alert is ranked by manifest: `functions/package-lock.json` is shipped (a merge queues a deploy you approve), the root lock and `scripts/` are developer tools. Fix shipped code with `npm audit fix` WITHOUT `--force`; fix dev-only trees with `npm update <flagged names>` and compare the old and new lock (removed, added, changed) before keeping it. Never run `--force` (it proposed a three-major `firebase` downgrade). See Skill 194.
+- Every fixed advisory gets a floor in `.github/scripts/__tests__/dependencyPatchFloor.test.js`, with the advisory's first affected version as `from` (never a guess from the major number). Open on purpose: `uuid` through `firebase-admin` 12 (not reachable, KI 175) and `grpc-js` pinned by the `firebase` web SDK (dev only, KI 176).
 
