@@ -5603,5 +5603,7 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 7. Run hand mutants with a backup/restore loop, one per rule (sign, floor, clamp, guard, cap, shape); every survivor becomes a test row, then re-run the mutant.
 8. A guard written for this event ("no QML names the op", "only these files import the add planner") is updated in the SAME commit with a comment, never skipped.
 9. The planner never reads a clock, a random source or a store: ids come from the nonce, times and the ledger come in as input, and a repeated call returns the same ops (the monkey asserts it).
+10. A planner that reads "absent" from a map must be told the map is COMPLETE, one flag per paginated store (`ledgerComplete`, `stockComplete`), refused unless exactly `true`; the caller derives it from the store's own `hasMore`/`listComplete`, never hard-codes it. Without it a half-loaded store turns a live product into a deleted one and a return into a write-off (PR #230 sweep, Skill 38's family).
+11. Free text that every row of one operation copies (reason, note) gets a cap at the planner, and an actor id must be non-empty. A lookup keyed by a field that can be empty (`productId`) is refused when two rows share the empty key, instead of silently giving the second row the first's numbers; a probe with TWO such rows found it, the single-row fixtures never could.
 
-**The check:** `cd functions && node --test test/adjustPlan.test.js` is 40/40; `node --test` is 2557/2557.
+**The check:** `cd functions && node --test test/adjustPlan.test.js` is 43/43; `node --test` is 2598/2598.
