@@ -204,7 +204,12 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 194: A Dependabot alert is ranked by what it can reach, fixed with the smallest lockfile change, and pinned by a floor test
 - 195: A ListView owns its delegate's position, so a delegate never sets `x` or anchors; the side margin lives inside the row
 - 196: A shape check on an open op type pins what every honest planner keeps; test the validator's pass-through, and delete a check the normalised op already implies
+<<<<<<< HEAD
 - 197: One table says who may do what; every gate asks it, and a role that is empty or unknown gets nothing
 - 198: A role decision is an allow-list flag, bound at every entry point, closed and guarded when access ends, and pinned by scans of the buttons and the sinks
 - 199: A pure planner that replaces a multi-call writer is proven by running the OLD function bodies, and the old behaviours it copies are pinned and listed, not fixed
 - 200: Before a compliance document says "the law says", read the primary text, then check each claim against the code it describes
+=======
+- 197: Before a compliance document says "the law says", read the primary text, then check each claim against the code it describes
+- 198: When two ledger rows cancel each other, put both in one op, and relax a "never zero" rule only where the rows prove the op is not empty
+>>>>>>> c50e547 (feat: accept a damaged return in the adjustOrder operation)

@@ -5622,3 +5622,17 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 10. Before pushing, merge `main` again: Skill and KNOWN-ISSUES numbers get taken while a docs branch waits.
 
 **The check:** `grep -c "_(blank)_" docs/superpowers/CA-QUESTIONS.md` is 0, every answer ends with a verdict and a confidence, and `node .github/scripts/skills-index.js` reports no drift.
+
+## Skill 198: When two ledger rows cancel each other, put both in one op, and relax a "never zero" rule only where the rows prove the op is not empty
+
+**Why:** a damaged return is units in (`sales_return`) and units out (`write_off`) with no stock change. The `adjustOrder` check refused both the kind and a zero delta.
+
+**Rules:**
+1. Pair inside ONE op. A pairing check across ops needs an order rule, a running total keyed by client ids (a plain `{}` keyed by `"constructor"` silently passes a comparison), more writes, and meets floors on a stock that moves up and down again.
+2. Before relaxing a validator rule, trace the new value through the engine: delta 0 reaches the floors, the movement total check, the row builder and the write budget.
+3. Summed quantities are floats: compare with the shared `EPSILON`, and test an exact `0.1 + 0.2` pair next to a real excess.
+4. Allow the one kind that was asked for. `destroyed` and the other loss kinds stay refused, each with a row beside a covering return.
+5. Test an allow-list with an independent model (3000 random movement lists, accept exactly when the model does), then remove each guard once and watch a test fail.
+6. Say what the planner must still do (send the pair; omit it for a deleted product) in the design doc, where the next slice reads it.
+
+**The check:** `cd functions && node --test test/operationLogic.adjustOrder.test.js` is 37/37.

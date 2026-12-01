@@ -31,6 +31,12 @@ const batchDelta = (id, n, over) => Object.assign({ kind: "delta", entity: "stoc
 const stockDelta = (id, n, over) => Object.assign({ kind: "delta", entity: "inventory", entityId: id, deltas: { stock: n },
     floors: n < 0 ? { stock: 0 } : {}, clamps: {},
     movements: [{ kind: n > 0 ? "sales_return" : "sale", qty: n, reason: n > 0 ? "Return - order " + ORDER : "Exchange / modify - order " + ORDER }] }, over || {});
+// A damaged return (F3, CA-4): the units come back and are written off in the SAME op, so the stock does not move.
+const back = (n) => ({ kind: "sales_return", qty: n, reason: "Return - order " + ORDER });
+const off = (n, reason) => ({ kind: "write_off", qty: -n, reason: reason === undefined ? "Returned damaged - order " + ORDER : reason });
+const sold = (n) => ({ kind: "sale", qty: -n, reason: "Exchange / modify - order " + ORDER });
+const moves = (id, delta, list, over) => stockDelta(id, delta, Object.assign({ movements: list }, over || {}));
+const damagedOps = () => [moves("PRD-001", 0, [back(1), off(1)]), tx("tx-r1", "return"), orderOp()];
 const tx = (id, kind, over) => ({ kind: "mutation", entity: "transaction", entityId: id, action: "create", before: null,
     after: Object.assign({ txId: id, kind: kind, orderId: ORDER, productId: "PRD-001", quantity: kind === "return" ? -1 : 1, total: 50 }, over || {}) });
 const orderOp = (before, after, over) => Object.assign({ kind: "mutation", entity: "order", entityId: ORDER, action: "update",
@@ -185,7 +191,7 @@ test("B-11 PR #225 sweep F1: why a clamp is refused on an increase too: the engi
     refused(b.ops, null, 0, "the same request through the validator");
 });
 
-test("V-7 an inventory delta names its movements, and only sale or sales_return; a loss, gift, receipt or adjustment cannot ride in", () => {
+test("V-7 an inventory delta names its movements, and only sale, sales_return or a paired write_off (V-14..V-19); a lone loss, gift, receipt or adjustment cannot ride in", () => {
     const ops = (d) => [d, tx("tx-r1", "return"), orderOp()];
     refused(ops(stockDelta("PRD-001", 1, { movements: undefined })), null, 0, "no movements: the server would derive an adjustment row");
     for (const kind of ["receipt", "adjustment"])
@@ -198,6 +204,89 @@ test("V-7 an inventory delta names its movements, and only sale or sales_return;
     refused([stockDelta("PRD-001", 1, { deltas: { stock: 1, minStock: 1 } }), tx("tx-r1", "return"), orderOp()], null, 0, "a second field on inventory");
     refused([stockDelta("PRD-001", 1, { deltas: { minStock: 1 }, movements: undefined }), tx("tx-r1", "return"), orderOp()], null, 0, "a stock-less inventory delta");
     refused([stockDelta("PRD-001", 0, { movements: undefined }), tx("tx-r1", "return"), orderOp()], null, 0, "a zero stock delta");
+});
+
+// ------------------------------------------------------------------ damaged returns (D-AO-8, F3 / T11)
+
+test("V-14 a damaged return is accepted: returned and written off in one op (stock unchanged), partly damaged, a damaged exchange, several products", () => {
+    validated(body(damagedOps()));
+    const accept = (op) => validated(body([op, tx("tx-r1", "return"), orderOp()]));
+    accept(moves("PRD-001", 1, [back(2), off(1)]));                       // two came back, one is damaged
+    accept(moves("PRD-001", -1, [back(1), off(1), sold(1)]));             // damaged item exchanged for a good one
+    accept(moves("PRD-001", 0, [back(2), off(1), sold(1)]));              // net zero through a replacement
+    accept(moves("PRD-001", 0, [off(1), back(1)]));                       // order inside one op is free: one transaction
+    accept(moves("PRD-001", 0, [back(1), back(2), off(3)]));
+    accept(moves("PRD-001", 0, [back(3), off(1), off(2)]));
+    validated(body([moves("PRD-001", 0, [back(1), off(1)]), moves("PRD-002", 0, [back(4), off(4)]), tx("tx-r1", "return"), orderOp()]));
+    const v = validated(body(damagedOps()));
+    assert.deepEqual(v.ops[0].movements.map((m) => [m.kind, m.qty, m.reason]),
+        [["sales_return", 1, "Return - order " + ORDER], ["write_off", -1, "Returned damaged - order " + ORDER]]);
+});
+
+test("V-15 a write-off only for units that came back IN THE SAME OP: alone, too many, split over two ops, another product's return, a sale as cover", () => {
+    const run1 = (ops, index, why) => refused(ops.concat([tx("tx-r1", "return"), orderOp()]), null, index, why);
+    run1([moves("PRD-001", -1, [off(1)])], 0, "a lone write-off");
+    run1([moves("PRD-001", -1, [back(1), off(2)])], 0, "more written off than returned");
+    run1([moves("PRD-001", -1, [back(2), off(2), off(1)])], 0, "two write-offs sharing one return");
+    run1([moves("PRD-001", -2, [sold(1), off(1)])], 0, "a sale is not a return");
+    run1([moves("PRD-001", 1, [back(1)]), moves("PRD-001", -1, [off(1)])], 1, "split over two ops");
+    run1([moves("PRD-001", -1, [off(1)]), moves("PRD-001", 1, [back(1)])], 0, "split, write-off first");
+    run1([moves("PRD-001", 1, [back(1)]), moves("PRD-002", -1, [off(1)])], 1, "the return was another product's");
+    run1([moves("PRD-001", 0, [back(1), off(1)]), moves("PRD-002", -1, [off(1)])], 1, "a good pair does not cover a second op");
+});
+
+test("V-16 the other loss kinds stay refused even beside a return that would cover them", () => {
+    const ops = (list, delta) => [moves("PRD-001", delta, list), tx("tx-r1", "return"), orderOp()];
+    for (const kind of ["loss", "theft", "destroyed", "free_sample", "gift", "adjustment"]) {
+        refused(ops([back(1), { kind: kind, qty: -1, reason: "because" }], 0), null, 0, kind);
+        refused(ops([back(1), off(1), { kind: kind, qty: -1, reason: "because" }], -1), null, 0, kind + " next to a good pair");
+    }
+    refused(ops([back(1), off(1), { kind: "receipt", qty: 1, reason: "" }], 1), null, 0, "receipt");
+});
+
+test("V-17 the other rules still hold on the pair: a reason, the signs, no clamp, a floor on a decrease, and zero ONLY with a write-off", () => {
+    const ops = (op) => body([op, tx("tx-r1", "return"), orderOp()]);
+    const code = (op) => OL.validateOperationRequest(ops(op)).error;
+    for (const reason of ["", "  ", "ab", "​​​", null])
+        assert.equal(code(moves("PRD-001", 0, [back(1), off(1, reason)])), "movement-reason-required", JSON.stringify(reason));
+    assert.equal(code(moves("PRD-001", 0, [back(1), { kind: "write_off", qty: 1, reason: "damaged" }])), "invalid-movement-qty");
+    assert.equal(code(moves("PRD-001", 0, [back(1), { kind: "write_off", qty: 0, reason: "damaged" }])), "invalid-movement-qty");
+    refused([moves("PRD-001", 0, [back(1), off(1)], { clamps: { stock: 0 } }), tx("tx-r1", "return"), orderOp()], null, 0, "a clamp");
+    refused([moves("PRD-001", -1, [back(1), off(1), sold(1)], { floors: {} }), tx("tx-r1", "return"), orderOp()], null, 0, "a decrease without floor");
+    refused([moves("PRD-001", 0, [back(1), sold(1)]), tx("tx-r1", "return"), orderOp()], null, 0, "zero without a write-off");
+    refused([moves("PRD-001", 0, [back(1), off(1)], { deltas: { stock: 0, minStock: 0 } }), tx("tx-r1", "return"), orderOp()], null, 0, "a second field");
+    refused([moves("PRD-001", 0, [back(1), off(1)], { deltas: { minStock: 0 } }), tx("tx-r1", "return"), orderOp()], "movements-require-stock-delta", 0, "zero on another field keeps its older code");
+    refused([batchDelta("BAT-1", 0), tx("tx-r1", "return"), orderOp()], null, 0, "a zero batch delta stays refused");
+});
+
+test("V-18 fractional quantities: float noise does not refuse an exact write-off, a real excess does", () => {
+    const ops = (list, delta) => body([moves("PRD-001", delta, list), tx("tx-r1", "return"), orderOp()]);
+    assert.equal(OL.validateOperationRequest(ops([back(0.3), off(0.1), off(0.2)], 0)).ok, true);
+    assert.equal(OL.validateOperationRequest(ops([back(0.1), back(0.2), off(0.3)], 0)).ok, true);
+    assert.equal(OL.validateOperationRequest(ops([back(0.3), off(0.300001)], -0.000001)).error, "invalid-adjustment");
+});
+
+test("V-19 monkey: 3000 random movement lists are accepted exactly when an independent model allows them", () => {
+    let seed = 1201;
+    const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 16) % n; };
+    const kinds = ["sale", "sales_return", "write_off", "write_off", "sales_return", "loss", "gift"];
+    const sign = { sale: -1, sales_return: 1, write_off: -1, loss: -1, gift: -1 };
+    const seen = { yes: 0, no: 0, zeroYes: 0 };
+    for (let i = 0; i < 3000; i++) {
+        const list = [];
+        for (let j = 0, len = 1 + rnd(4); j < len; j++) {
+            const kind = kinds[rnd(kinds.length)];
+            list.push({ kind: kind, qty: sign[kind] * (1 + rnd(3)), reason: "random" });
+        }
+        const sum = list.reduce((a, m) => a + m.qty, 0);
+        const total = (k) => list.filter((m) => m.kind === k).reduce((a, m) => a + Math.abs(m.qty), 0);
+        const allowed = list.every((m) => ["sale", "sales_return", "write_off"].indexOf(m.kind) >= 0)
+            && total("write_off") <= total("sales_return") && (sum !== 0 || total("write_off") > 0);
+        const v = OL.validateOperationRequest(body([moves("PRD-001", sum, list), tx("tx-r1", "return"), orderOp()], "m" + i));
+        assert.equal(v.ok, allowed, "case " + i + " " + JSON.stringify(list));
+        if (v.ok) { seen.yes++; if (sum === 0) seen.zeroYes++; } else seen.no++;
+    }
+    assert.ok(seen.yes > 200 && seen.no > 200 && seen.zeroYes > 20, JSON.stringify(seen));
 });
 
 // ------------------------------------------------------------------ the order (D-AO-4, D-AO-5)
@@ -273,10 +362,10 @@ test("V-13 monkey: 1500 random single-field corruptions never throw, and anythin
     let seed = 29;
     const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
     const junk = [null, undefined, 0, -1, 1.5, "", " ", "{{", "completed", "x", "a/b", "..", [], {}, [1], true, "x".repeat(300), "\u0000", NaN, Infinity];
-    const templates = [returnOps, exchangeOps];
+    const templates = [returnOps, exchangeOps, damagedOps];
     let accepted = 0;
     for (let i = 0; i < 1500; i++) {
-        const ops = copy(templates[i % 2]());
+        const ops = copy(templates[i % templates.length]());
         const target = ops[rnd(ops.length)];
         const keys = Object.keys(target);
         const key = keys[rnd(keys.length)];
@@ -304,10 +393,13 @@ test("V-13 monkey: 1500 random single-field corruptions never throw, and anythin
             assert.ok(["order", "transaction", "stock_batch", "inventory"].indexOf(x.entity) >= 0, "case " + i + " " + x.entity);
             if (x.entity === "transaction") assert.equal(x.after.orderId, o.entityId, "case " + i);
             if (x.kind === "delta") {
-                const f = Object.keys(x.deltas); assert.equal(f.length, 1); assert.notEqual(x.deltas[f[0]], 0);
+                const f = Object.keys(x.deltas); assert.equal(f.length, 1);
+                const mv = x.movements || [], sumOf = (k) => mv.filter((m) => m.kind === k).reduce((a, m) => a + Math.abs(m.qty), 0);
+                if (x.deltas[f[0]] === 0) assert.ok(x.entity === "inventory" && sumOf("write_off") > 0, "case " + i + ": zero only for a damaged return");
+                if (x.entity === "inventory") assert.ok(sumOf("write_off") <= sumOf("sales_return"), "case " + i);
                 if (x.deltas[f[0]] < 0) assert.ok(x.floors[f[0]] >= 0, "case " + i);
                 assert.ok(!Object.prototype.hasOwnProperty.call(x.clamps, f[0]), "case " + i + ": no clamp on the changed field, either direction");
-                if (x.entity === "inventory") for (const m of x.movements) assert.ok(m.kind === "sale" || m.kind === "sales_return", "case " + i);
+                if (x.entity === "inventory") for (const m of x.movements) assert.ok(["sale", "sales_return", "write_off"].indexOf(m.kind) >= 0, "case " + i);
             }
         }
     }
@@ -347,7 +439,7 @@ test("B-2 an exchange: the replacement leaves stock as a `sale` row, a repair ba
     assert.deepEqual(kinds, [["PRD-001", "sales_return", 1], ["PRD-002", "sale", -5]]);
 });
 
-test("B-3 a damaged return has no stock write at all (units are written off): ledger row and order only, no movement row", async () => {
+test("B-3 the pre-F3 damaged shape is still accepted: no stock op, ledger row and order only, no movement row", async () => {
     const db = seeded();
     const r = await run(db, body([tx("tx-r1", "return"), orderOp()]));
     assert.equal(r.ok, true, JSON.stringify(r));
@@ -430,6 +522,66 @@ test("B-10 size: a 60-line exchange stays under the write ceiling and the op cap
     const tooBig = OL.validateOperationRequest(body(ops));
     assert.equal(tooBig.ok, false);
     assert.equal(tooBig.error, "operation-too-large");
+});
+
+test("B-12 a damaged return: stock and batch unchanged, the ledger shows sales_return and write_off at cost, one transaction, replay adds nothing", async () => {
+    const db = seeded();
+    const b = body(damagedOps());
+    const r = await run(db, b);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(db.store[T + "inventory/PRD-001"].stock, 5);
+    assert.equal(db.store[T + "stock_batches/BAT-1"].qtyRemaining, 1);
+    assert.equal(db.store[T + "orders/" + ORDER].adjustments.length, 1);
+    assert.equal(db.store[T + "transactions/tx-r1"].kind, "return");
+    const rows = rowsOf(db).map((w) => w.data);
+    assert.deepEqual(rows.map((x) => [x.id, x.kind, x.qty, x.valueAtCost, x.reason, x.opType]), [
+        ["adjustOrder:dev1-a~0~m0", "sales_return", 1, 0, "Return - order " + ORDER, "adjustOrder"],
+        ["adjustOrder:dev1-a~0~m1", "write_off", -1, 30, "Returned damaged - order " + ORDER, "adjustOrder"]]);
+    assert.equal(db.store[T + "audit_log/adjustOrder:dev1-a"].opCount, 3);
+    assert.ok(pessimisticWrites(db.writes) <= ML.MAX_TXN_WRITES);
+    const writes = db.writes.length;
+    const again = await run(db, b);
+    assert.deepEqual([again.ok, again.idempotentReplay], [true, true]);
+    assert.equal(db.writes.length, writes);
+});
+
+test("B-13 a damaged return lands when the server stock is zero or already negative (the stock does not move)", async () => {
+    for (const stock of [0, -2]) {
+        const db = seeded({ [T + "inventory/PRD-001"]: { productId: "PRD-001", name: "Tomato", stock: stock, price: 30 } });
+        const r = await run(db, body(damagedOps()));
+        assert.equal(r.ok, true, JSON.stringify(r));
+        assert.equal(db.store[T + "inventory/PRD-001"].stock, stock);
+        assert.equal(rowsOf(db).length, 2);
+    }
+});
+
+test("B-14 a damaged exchange needs the replacement on the shelf: stock 0 refuses the whole adjustment, no pair is written", async () => {
+    const db = seeded({ [T + "inventory/PRD-001"]: { productId: "PRD-001", name: "Tomato", stock: 0, price: 30 } });
+    const ops = [moves("PRD-001", -1, [back(1), off(1), sold(1)]), tx("tx-r1", "return"), tx("tx-s1", "sale"), orderOp()];
+    const r = await run(db, body(ops));
+    assert.deepEqual([r.ok, r.status, r.error, r.opIndex], [false, 409, "insufficient-quantity", 0]);
+    assert.equal(db.writes.length, 0);
+});
+
+test("B-15 a pair whose quantities do not add up to the stock change is 409 movement-qty-mismatch, zero writes", async () => {
+    for (const op of [moves("PRD-001", 0, [back(2), off(1)]), moves("PRD-001", 1, [back(1), off(1)])]) {
+        const db = seeded();
+        const r = await run(db, body([op, tx("tx-r1", "return"), orderOp()]));
+        assert.deepEqual([r.ok, r.status, r.error], [false, 409, "movement-qty-mismatch"]);
+        assert.equal(db.writes.length, 0);
+    }
+});
+
+test("B-16 size: 82 damaged lines fit under the write ceiling; one more line is refused", () => {
+    const build = (n) => {
+        const ops = [];
+        for (let i = 0; i < n; i++) ops.push(moves("P" + i, 0, [back(1), off(1)]), tx("t" + i, "return"));
+        return ops.concat([orderOp()]);
+    };
+    const fits = build(82);
+    assert.equal(OL.validateOperationRequest(body(fits)).ok, true);
+    assert.ok(2 * fits.length + 1 + 2 * 82 <= ML.MAX_TXN_WRITES);
+    assert.equal(OL.validateOperationRequest(body(build(83))).error, "operation-too-large");
 });
 
 // ------------------------------------------------------------------ guards

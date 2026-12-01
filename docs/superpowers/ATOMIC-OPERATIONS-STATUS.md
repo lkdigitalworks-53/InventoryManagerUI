@@ -240,3 +240,8 @@ grep -rn "ActivityLog.record(" qml --include=*.qml | grep -v ActivityLog.qml | w
 - **Owner answers 2026-12-01:** all three GST statuses are served with NO app-level tax setting (T9, F14 declined); tax-included or on-top is chosen per product (F15, T10); mandatory reason on an Edit Product decrease (F1, T8); damaged-return pair approved (F3, T11). CA-QUESTIONS section 1. Later the same day: the note under the Taxable switch is approved (with F15), and F1 is settled as reason mandatory, type not forced (T12).
 - **Touches AO:** F3 needs `write_off` in an order adjustment; `checkAdjustOrder` (section 23, dormant) allows only `sale` and `sales_return`. Approved to change before AO2.
 - **Next:** the F3 server rule (its own branch), then F1 and F15; each is its own branch.
+
+## 25. Update 2026-12-01 (F3: a damaged return in `adjustOrder`, server only, dormant)
+- Branch `fix/2026-12-01-adjust-order-damaged-return`, stacked on PR #211. `checkAdjustOrder` accepts `write_off` up to the units returned in the same stock delta; that delta may be 0. Design D-AO-8 and C-AO-5; KNOWN-ISSUES 188 (server half), 200; Skill 198.
+- **Gap lines:** unchanged. The app still sends nothing (`_tryAdjustOrder` writes no ledger row for a damaged return until AO3).
+- **Deploy:** functions only, before AO3. **Next:** AO2 planner (carry C-AO-1..5), AO3 wiring.
