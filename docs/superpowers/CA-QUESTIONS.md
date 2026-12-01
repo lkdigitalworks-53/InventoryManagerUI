@@ -17,9 +17,12 @@ What the register must show, as we read Rule 56(2): opening balance, receipts, s
 | T3 | A reason is mandatory where the event is sensitive: loss, theft, destroyed, write-off, gift (at least 3 visible characters). Free sample, adjustment, receipt, sale and return keep it optional. | 2026-11-13 | Based on section 17(5)(h). See CA-11. | **KEEP.** Verified: the 8 Oct 2026 Council recommendation is not yet law, so credit on free samples is still blocked. See CA-11. |
 | T4 | The app is built for any kind of vendor, not only the first customer. | 2026-11-13 | See CA-15 and CA-16. | **KEEP with a scope statement:** traders and retailers, single place of business. Manufacturers and multi-place vendors are not supported yet. See CA-16, CA-17. |
 | T5 | Imported (CSV or marketplace) orders count as `sale` in the register when the order is completed. | 2026-11-18 | New in slice S2d-2. See CA-7. | **KEEP** and add a visible shortfall flag when stock was short. See CA-7. |
-| T6 | Vendors can be regular GST, composition or unregistered; the app serves all three. | 2026-12-01 | See CA-20. | **Needs F14** (GST status setting): without it the app lets two of the three charge tax. |
-| T7 | Prices can be entered either way: tax included, or tax added on top. | 2026-12-01 | See CA-21. | **Needs F15.** Today only "added on top" exists. |
+| T6 | Vendors can be regular GST, composition or unregistered; the app serves all three. | 2026-12-01 | See CA-20. | F14 (a GST status setting) was recommended and **declined**, see T9: the app keeps letting all three add tax. |
+| T7 | Prices can be entered either way: tax included, or tax added on top. | 2026-12-01 | See CA-21. | **Needs F15**, chosen per product (T10). Today only "added on top" exists. |
 | T8 | A stock decrease made in Edit Product must have a reason. Recorded reading of "Force the reason": the reason is mandatory, the loss type is not forced. Replaces T1 for that case. | 2026-12-01 | See CA-8, KNOWN-ISSUES 194. | F1 must also put the reason on the ledger row. Trade-off: the register still shows the decrease as `adjustment`, which is weaker evidence than a named loss type. |
+| T9 | No app-level tax setting. Tax stays on the product, and the vendor decides whether a product carries tax. | 2026-12-01 | See CA-20. | **Accepted risk, against the recommendation:** the app cannot stop an unregistered or composition vendor from collecting tax (sections 32(1), 10(4)). F14 declined. |
+| T10 | Tax included or tax on top is chosen per product. | 2026-12-01 | See CA-21. | **KEEP.** Existing products must keep "on top", and every order line must store the mode it used, or old orders change meaning. |
+| T11 | A damaged return records `sales_return` and `write_off`, if feasible (Taher left the call to the reviewer). | 2026-12-01 | See CA-4. | **Feasible.** The `adjustOrder` server rule changes; the app writes the rows only once it sends that operation. |
 
 ## 2. Questions that BLOCK work
 
@@ -210,7 +213,7 @@ A composition dealer must not collect tax from customers or claim credit (sectio
 | S2e-2 loss, theft, gift pickers | CA-4, CA-9, CA-10, CA-12, CA-13 | Unblocked for recording events (reasons, damaged-return pair, delete-with-stock rule); the ITC figure waits for the purchase GST fields (CA-9) |
 | S3 batch link per sale | CA-10 | Unblocked: FIFO batch is the preferred valuation base |
 | Defaults stay or change | CA-3, CA-5 to CA-8, CA-11, CA-14 to CA-17 | Answered; changes are listed in section 8 |
-| Order totals, export, back-up (section 7a) | CA-20 to CA-25 | Answered; F14 to F18, nothing built, owner decides |
+| Order totals, export, back-up (section 7a) | CA-20 to CA-25 | Answered; F14 declined (T9), F15 per product (T10), F16 to F18 owner decides; nothing built |
 
 ## 6. Suggested way to ask
 Only the points below need a CA. Send them as one page; everything else was checked against the sources and can wait.
@@ -251,6 +254,7 @@ The register is only part of the app's tax surface. The app also computes order 
 **Answer (research):** No. An unregistered person shall not collect any amount as tax (section 32(1)), a registered person may collect only as the Act provides (section 32(2)), and a composition dealer shall not collect tax (section 10(4)); a composition dealer issues a bill of supply, not a tax invoice (section 31(3)(c)) [S15]. Tax collected anyway must be paid over to the government and attracts penalty (from my knowledge, sections 76 and 122). Registration thresholds, for the onboarding wording: Rs 20 lakh by section 22(1) (Rs 10 lakh in special category states) [S15]; Rs 40 lakh for goods-only suppliers in many states and a composition limit of Rs 1.5 crore for goods (lower in some states) under later notifications [S33].
 **Recommendation:** a workspace setting *GST status: not registered / composition / regular*, asked once. For the first two, tax fields are hidden and order tax is forced to zero (also on import and export). Trade-off: one more onboarding question and a rule in order math, import and the server order checks; without it the app helps a small vendor break section 32. A helper text alone is cheaper and does not stop the error.
 **Verdict:** ADD. **Confidence:** High on the law. **Real CA still needed:** No.
+**Owner decision 2026-12-01 (T9):** not adopted. No app-level setting; the vendor decides per product. The legal position above does not change: tax collected by someone who may not collect it is payable to the government and open to penalty. A one-line note under the product's *Taxable* switch ("Only a GST-registered, non-composition vendor may charge tax") is the cheapest partial guard; proposed, not approved.
 
 ### CA-21 BLOCKING (recommended): are prices tax-inclusive?
 **Ask:** When a vendor types a selling price, does it already include GST?
@@ -258,6 +262,7 @@ The register is only part of the app's tax surface. The app also computes order 
 **Answer (research):** For pre-packaged goods the printed MRP already includes all taxes (Legal Metrology (Packaged Commodities) Rules 2011, rule 2(m)) and no one may sell such a package above it (rule 18(2)) [S30]. A retailer who types the MRP as the selling price and sets 18% tax gets an order total 18% above the MRP. GST law itself allows either style of pricing.
 **Recommendation:** a *prices include tax* switch (default on for retail), tax computed backwards as price x rate / (100 + rate), stored on the order so old orders never change meaning. Trade-off: it touches order math in two places, both order sheets, import, export and tests (size L); the interim step (XS) is a helper text under the price and tax fields saying the tax is added on top. Related and later: the CGST+SGST or IGST split and HSN codes (4 digits for turnover up to Rs 5 crore, 6 above, Notification 78/2020 [S31]) belong to the tax-identity work (P2); the main rate slabs since 22 September 2025 are 0, 5, 18 and 40 percent, with special rates besides [S32], so do not hard-code a slab list without a way to change it.
 **Verdict:** ADD. **Confidence:** High on the law, Medium on the design. **Real CA still needed:** No.
+**Owner decision 2026-12-01 (T10):** the choice is per product, not one shop switch. Design points still to settle: a product field defaulting to *on top* (so existing products keep their meaning, which replaces the "default on" above); the mode copied onto every order line; one order may mix both modes, so totals and the export must add line by line; the product import and export need the column.
 
 ### CA-22 VALIDATE: price or discount changed after a sale
 **Ask:** The app lets a completed order's price or discount be lowered, and the order tax falls with it. Is that enough for GST?
@@ -288,7 +293,7 @@ The register is only part of the app's tax surface. The app also computes order 
 |---|---|---|---|---|
 | F1 | A negative `adjustment` needs a reason (3 visible characters); the picker nudges a shortage to `loss`, `theft`, `destroyed` or `write_off` with a value; the Edit Product reason is sent to the ledger row. Decided (T8): mandatory reason, type not forced | CA-8, T1 | M: server rule, client sends an explicit movement, delete and import paths decided, parity test | S2e-2 |
 | F2 | Delete of a product with stock is refused until the stock is cleared by a classified movement | CA-13 | S | S2e-2 |
-| F3 | Damaged return writes two rows in one operation: `sales_return` +N and `write_off` -N with an automatic reason. The `adjustOrder` server rule (PR #225) accepts only `sale` and `sales_return`, so it must change too | CA-4 | M | S2e-2 |
+| F3 | Damaged return writes two rows in one operation: `sales_return` +N and `write_off` -N with an automatic reason. Approved (T11): the `adjustOrder` server rule changes first; the client sends the pair when it moves to that operation (AO2, AO3) | CA-4 | M | server rule now, client with AO2/AO3 |
 | F4 | New kind `opening`; product creation asks "stock you already had" or "just bought" | CA-3 | S server and client, M with the picker | before S4c |
 | F5 | Helper text on the gift and free-sample pickers (credit blocked unless the gift is a taxable supply, Rs 50,000 employee limit, dealer TDS, free-with-purchase is not a gift); optional one-tap preset reason for free samples | CA-11, CA-12 | XS | S2e-2 |
 | F6 | Register layout: net supplies line, gain and shortage columns, authentication line and header (legal name, GSTIN, address, period, page n of N) | CA-1, CA-2 | S; the header needs the pending tax-identity work (P2) | S4b-2, S4c |
@@ -299,13 +304,13 @@ The register is only part of the app's tax surface. The app also computes order 
 | F11 | State the scope in the README and onboarding: traders and retailers, one place of business | CA-16, CA-17, T4 | XS docs | now |
 | F12 | Kinds `purchase_return` (CA-19) and `out_on_challan` (CA-18) | CA-18, CA-19 | M | later |
 | F13 | Watch: when the section 17(5) amendment is enacted, add a structured "expired, destruction required by law" sub-reason | CA-11 | XS | when the law changes |
-| F14 | **HIGH.** Workspace GST status; no tax for not-registered and composition vendors | CA-20 | M | next, with P2 |
-| F15 | **HIGH.** *Prices include tax* option; helper text first | CA-21 | XS text, then L | text now, option with P2 |
+| F14 | ~~Workspace GST status; no tax for not-registered and composition vendors~~ **Declined by Taher 2026-12-01 (T9)** | CA-20 | - | not built |
+| F15 | **HIGH.** *Price includes tax* choice **per product** (T10); helper text first | CA-21 | XS text, then L | text now, option with P2 |
 | F16 | Credit-note hint on post-sale price or discount changes; separate in export | CA-22 | S | later |
 | F17 | Export: do not label tax on uncollected orders "Tax Collected"; fix the "Line Tax" help text (the code taxes the discounted amount) | KNOWN-ISSUES 195 | XS | next export change |
 | F18 | Stock-on-date report with cost before tax, GST rate and credit flag | CA-23, CA-25 | M | after F7 |
 
-Suggested order (a recommendation, the owner decides): (1) F1 and F14, the two cheapest ways the app can today leave a vendor exposed (a shortage with no reason; tax collected by someone who may not collect it); (2) the F15 helper text, F2, F3; (3) F10 before any production tenant; (4) F4, F6; (5) F7, F18 and the full F15 with the tax-identity work (P2). The trade-off: F14 and F15 are outside the P1 stock-ledger arc and delay S2e-2; leaving them means a wrong amount on every sale of an affected vendor, while the P1 gaps surface only at audit.
+Suggested order (a recommendation, the owner decides): (1) F1, the cheapest way the app can today leave a vendor exposed (a shortage with no reason); (2) the F15 helper text and F2; F3 follows the order-adjustment operation (AO2, AO3); (3) F10 before any production tenant; (4) F4, F6; (5) F7, F18 and the full F15 with the tax-identity work (P2). The trade-off: F15 is outside the P1 stock-ledger arc and delays S2e-2; leaving it means a total above the MRP for a vendor who types the MRP, while the P1 gaps surface only at audit.
 
 ## 9. Sources
 

@@ -14,19 +14,22 @@ this app as an expert CA would; answer and document the open questions; no paral
 4. [done] Owner answers recorded (CA-QUESTIONS T6 to T8). Suites: functions 2517/2517, scripts 1234/1234, index current.
 5. [done] CI on `c05f5eb`: all green, 6208/6208; PR #211 mergeable (clean) and its description updated.
 
-**State: waiting for the owner** (PR review, the three open points below).
+6. [done] 2026-12-01 09:16 IST: the owner answered the three open points; docs updated (T9 to T11).
 
-Rules: no code change without an owner go-ahead; do not install Qt; do not run the app.
+**State: this PR waits for the owner's review.** The F3 server rule is built on a separate branch stacked on this one.
+
+Rules: no app code without an owner go-ahead (F3 server rule has one); do not install Qt; do not run the app.
 
 ## Owner decisions 2026-12-01
-- Vendors can be regular GST, composition or unregistered (F14 needed).
-- Offer both: tax included in the price, and tax on top (F15).
-- "Force the reason": Edit Product stock decrease needs a reason; read as no forced loss type (F1). Confirm.
+- Vendors can be regular GST, composition or unregistered (T6).
+- "No app level tax, keep it at product level and let user figure out whether to add tax or not at product level."
+  F14 declined; accepted risk recorded (T9, KNOWN-ISSUES 196). Optional product-level note proposed, not approved.
+- Tax included or on top: "Choice per product" (F15, T10). Design: default "on top"; store the mode on each order line.
+- "Force the reason": Edit Product stock decrease needs a reason; read as no forced loss type (F1, T8). Confirm.
+- F3 `write_off` in `checkAdjustOrder`: "If it's feasible then yes. You decide" (T11). Feasible.
 
-## Open before any design
-1. F14: what a workspace with no GST status does (recommended: ask once, block adding tax until answered).
-2. F15: one workspace setting (recommended) or per product; either way store the mode on each order line.
-3. F3: `checkAdjustOrder` (#225) allows only `sale` / `sales_return`; allow `write_off` before AO2?
+## Open
+- F2 (delete a product that still has stock), F10 (India back-up): owner decision.
 
 ## Review findings on the PR as it was (all handled in the docs)
 - A. CA-12 wrong: gift/sample credit is not blocked "either way". Circular 92/11/2019: credit IS available where the

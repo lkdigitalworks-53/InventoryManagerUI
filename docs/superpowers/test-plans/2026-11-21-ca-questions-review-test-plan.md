@@ -66,7 +66,7 @@ Use a test workspace. A "ledger row" is the newest document in `stock_movements`
 ### Multiple scenarios
 12. Repeat 1 offline, then reconnect: one ledger row, reason still empty.
 13. Repeat 3 with a percentage discount: tax is on the discounted amount, still on top.
-14. After S2e-2, F14 or F15 are built, replay 1 to 4 and 8 to 10; each expected result changes as written in the matching
+14. After S2e-2 or F15 is built, replay 1 to 4 and 8 to 10; each expected result changes as written in the matching
     CA answer.
 
 ### Monkey
@@ -76,4 +76,4 @@ Use a test workspace. A "ledger row" is the newest document in `stock_movements`
 ## 8. Review steps (documents)
 16. Read `TAX-RULES-APPLICABILITY.md`; pick any row you doubt and open its source in `CA-QUESTIONS.md` section 9.
 17. Send the ten points of `CA-QUESTIONS.md` section 6 to a CA.
-18. F1, F14 and F15 were decided on 2026-12-01 (CA-QUESTIONS T6 to T8). Decide F2 and F3.
+18. Decided 2026-12-01: F1 (T8), F14 declined (T9), F15 per product (T10), F3 approved (T11). Decide F2.

@@ -12,8 +12,8 @@ records no payment and files no return.
 
 | Rule | What it asks | Applies to | App today (read from code) | Gap | Where |
 |---|---|---|---|---|---|
-| s.22(1), notifications | Register above the turnover limit | all | No registration status stored | Cannot apply any rule below by status | CA-20, F14 |
-| s.32(1), s.10(4), s.31(3)(c) | Unregistered and composition vendors collect no tax | unregistered, composition | Any vendor can add 0 to 100% tax to an order; the export labels it "Tax Collected" even on pending orders | **High** | CA-20, F14, F17, KI 195, 196 |
+| s.22(1), notifications | Register above the turnover limit | all | No registration status stored | Cannot apply any rule below by status | CA-20 (F14 declined) |
+| s.32(1), s.10(4), s.31(3)(c) | Unregistered and composition vendors collect no tax | unregistered, composition | Any vendor can add 0 to 100% tax to an order; the export labels it "Tax Collected" even on pending orders | **High** | CA-20, F17, KI 195, 196. F14 declined 2026-12-01: accepted risk |
 | s.35(1)(c), Rule 56(2) | Stock account: opening, receipt, supply, losses, gifts, balance | registered (Rule 56(2) not composition) | Server-written ledger; register server and phone page built | Opening stock is a receipt; layout refinements; no print | CA-1 to CA-3, F4, F6 |
 | s.35(6) | Goods not accounted for are taxed as supplied (ss.73, 74, 74A) | registered | Reasonless negative adjustment; delete with stock; damaged return writes nothing; Edit Product reason is not on the ledger row | **High** | CA-4, CA-8, CA-13, F1 to F3, KI 188, 194 |
 | s.17(5)(h) | Reverse credit on lost, destroyed, written off, gifted, sampled goods | regular | Value is the product's cost of unknown tax status; no purchase tax data | No credit figure | CA-9, CA-10, F7, KI 190 |
@@ -33,7 +33,7 @@ records no payment and files no return.
 
 | Rule | What it asks | App today | Gap | Where |
 |---|---|---|---|---|
-| Legal Metrology (Packaged Commodities) Rules, r.2(m), r.18(2) | MRP includes all taxes; never sell a package above it | Tax is added on top of the selling price | **High** if a vendor types the MRP | CA-21, F15, KI 197 |
+| Legal Metrology (Packaged Commodities) Rules, r.2(m), r.18(2) | MRP includes all taxes; never sell a package above it | Tax is added on top of the selling price | **High** if a vendor types the MRP | CA-21, F15 (per product, decided 2026-12-01), KI 197 |
 | Income-tax Act 2025 s.62, 58, 63 | Who keeps books, presumptive option, tax audit | Not a set of books | Do not claim to be one | CA-23 |
 | Income-tax Rules 2026, r.46(8), (9) | Electronic books accessible in India, daily back-up in India, 7 tax years | Database in `asia-south1`; no back-up recorded | **High** before production | CA-23, F10 |
 | s.277, ICDS II | Stock at lower of cost or realisable value, taxes included; FIFO or weighted average | Analysis value reports use costs of unknown tax status | Year-end valuation report | CA-9, CA-10, F7, F18 |
