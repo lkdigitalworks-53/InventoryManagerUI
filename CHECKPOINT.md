@@ -14,7 +14,7 @@
 - [x] 6. Pushed `e1d15a2`; CI ALL GREEN 6217/6217 (QML 3443, Functions 2517, Rules 129, E2E 128; CI scripts job passed). PR description updated.
 - [x] 7. Rebase onto `bb5f292` (user ask). Conflicts: `AuthStore.qml`, `CHECKPOINT.md` (ours kept), `SKILLS*.md`, AGENTS, KNOWN-ISSUES (both kept). The old merge commit was dropped by the linear rebase; its two archived checkpoints restored. `canImportExport` is now the `importExport` row of `RolePolicy.js` (+ matrix rows in `rolePolicy.test.js`, `tst_RolePolicy.qml`, `ROLE-ACCESS.md`); our Skill renumbered 198; KNOWN-ISSUES 201g and RA1a call (e) closed.
 - [x] 8. RUN after rebase: scripts 1254/1254, functions 2555/2555, 5/5 new mutants killed, skills index current. QML lint: one `var` in `tst_AuthStore.qml`, changed to `let`. QML tests: CI only.
-- [ ] 9. CI on the rebased head.
+- [x] 9. Pushed `5897436`; CI ALL GREEN 6270/6270 (QML 3458, Functions 2555, Rules 129, E2E 128).
 - [ ] 10. Owner: device steps 1 to 12; decide whether managers keep products import (KNOWN-ISSUES 188).
 
 ## Merge notes
