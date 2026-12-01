@@ -64,6 +64,7 @@ function sheet(kind, opts = {}) {
     let rows = [];
     const ctx = {
         OrderFlow: OF, Picker: NP, NP, Edit: EP, OrderAdjust: OA, Object, Number, String, Math, Array, JSON, Intl, isNaN, isFinite, parseFloat,
+        AuthStore: { staffUnlinked: false }, StaffScope: { UNLINKED_NOTICE: "" },
         busy: false, recomputes: 0
     };
     const InventoryStore = { formatCurrency: money, getById: () => ({ stock: 100000, taxable: false }) };

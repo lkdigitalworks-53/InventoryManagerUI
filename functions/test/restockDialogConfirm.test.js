@@ -37,7 +37,7 @@ function rig(over) {
         reasonField: { text: "  weekly  " },
         addPartyField: { text: "" },
         partyCombo: { currentIndex: 0 },
-        AuthStore: { canManageInventory: true },
+        AuthStore: { canRestock: true },
         Toast: { show(m) { log.toasts.push(m); } },
         RestockFlow: FLOW,
         InventoryStore: { restock() { log.restockCalls.push(Array.from(arguments)); } },
@@ -113,9 +113,9 @@ test("CF-5b two taps before the answer make one restock", () => {
 });
 
 test("CF-6 a role without inventory rights is refused before anything is read or sent", () => {
-    const r = rig({ AuthStore: { canManageInventory: false } });
+    const r = rig({ AuthStore: { canRestock: false } });
     r.tap();
-    assert.deepEqual(r.log.toasts, ["Only owner/admin can restock products"]);
+    assert.deepEqual(r.log.toasts, ["Only owner, admin or manager can restock products"]);
     assert.equal(r.log.restockCalls.length, 0);
     assert.equal(r.ctx.busy, false);
 });

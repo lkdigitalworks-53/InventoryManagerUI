@@ -21,3 +21,22 @@ function ownOrders(orders, staffId) {
         if ((orders[i].staffId || "") === staffId) out.push(orders[i])
     return out
 }
+
+// A staff login with no staff profile linked to it (RA-F1). Such a person owns no orders by definition: the Orders list
+// is empty and a new order could not be attributed to them, so the app says so instead of showing an empty page.
+// Only the staff role is ever "unlinked"; everyone else is not tied to a profile.
+var UNLINKED_NOTICE = "Your login is not linked to a staff profile yet, so your orders cannot show. If this stays, ask an owner or admin to link it."
+
+// "Unlinked" is only claimed once the whole staff roster has loaded (rosterComplete === true): while it is still loading,
+// or after a failed load, an empty link means "not known yet", never "no profile" (review of PR #228, F1).
+function unlinkedStaff(role, currentStaffId, rosterComplete) {
+    return role === "staff" && !currentStaffId && rosterComplete === true
+}
+
+// A staff login whose link cannot be told yet because the roster has not finished loading. New Order refuses (an order
+// booked now would carry no seller), but the page does not claim the login is unlinked.
+var PENDING_NOTICE = "Your staff profile has not loaded yet. Check your connection and try again in a moment."
+
+function linkPending(role, currentStaffId, rosterComplete) {
+    return role === "staff" && !currentStaffId && rosterComplete !== true
+}

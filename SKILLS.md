@@ -5553,3 +5553,21 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 9. Read what the ENGINE does with each field you allow, not only what the validator checks: `clamps` were refused "on a decrease" because that is where they usually appear, but `applyOperation` applies them on every delta (PR #225 sweep F1). And say exactly what a role gate on one op type does NOT close (the same writes through other endpoints), in the code comment.
 
 **The check:** `cd functions && node --test test/operationLogic.adjustOrder.test.js test/index.handlers.adjustOrderRole.test.js` is 31/31; `node --test` is 2517/2517.
+
+## Skill 197: One table says who may do what; every gate asks it, and a role that is empty or unknown gets nothing
+
+**Why:** the role rules lived in four places that could drift: `AuthStore` flags, about ten `_hasAnyRole([...])` literals in `DataModel`, the gateway, and `firestore.rules`. Three flags (`canViewFinancials`, `canViewSuppliers`, `canOpenProductDetail`) were written `role !== "staff"`, which is TRUE for an empty or misspelled role: an unknown role saw cost and supplier data. Separately, "my order" meant two different things: New Order guessed the seller by display name, the Orders page filtered by the staff link, so a staff login with no linked profile booked sales it could never see (RA-F1/F2, docs/superpowers/specs/2026-11-29-role-access-audit-design.md).
+
+**Rules:**
+1. A capability is a name in `qml/helper/RolePolicy.js` `TABLE`. A QML gate is `RolePolicy.can(role, "name")`, never a role literal, and NO role literal is allowed in `AuthStore`, `DataModel` or a page. A lock such as "staff cannot change who sold this" is a capability (`reassignSeller`), never `!AuthStore.isStaffRole`: a negated role test is TRUE for an empty or unknown role, so it fails open (PR #228 review F2).
+2. Fail closed: `can()` is false for a non-string, an empty or unknown role, an unknown capability, and prototype names (`constructor`, `__proto__`): use `hasOwnProperty`, never `TABLE[name]` alone. Never write "everyone except X"; write who HAS it.
+3. A server or rules role list that mirrors a capability gets a parity test that PARSES the real file (`isOwnerOrAdmin` in `functions/index.js`, `REGISTER_ROLES`, `isLedgerReader` in the rules, `canManagePhotos`), as `rolePolicy.test.js` RP-13..15 do. Change the table, the server and the rules together.
+4. The matrix in the test is written out by hand, independent of the table, and also pins the owner's rulings (manager restocks; staff only approves their own pending orders). A test that derives its expectation from the code under test cannot fail.
+5. One definition of "mine". An order belongs to a staff login through the staff-record link (`appUid`) and nothing else; no guess by name. A login with no link is shown a notice (`AuthStore.staffUnlinked`, `StaffScope.UNLINKED_NOTICE`) and cannot sell: an empty page that looks like an error to retry is worse than a sentence that says what to do.
+6. Widening a role is a table row plus every UI entry point of the action: the card button, the dialog's own repeat of the check, and the DataModel gate. `RP-20` pins all three for restock.
+7. Client gating is not security. Say so in the matrix ("Enforced by" column) until the server enforces it (slice RA2).
+8. An empty list is not "nobody". `AuthStore.staffUnlinked` is claimed only when `StaffStore.listComplete` is true (every page in); while the roster loads, or after a failed load, the state is `staffLinkPending` with its own wording (`StaffScope.PENDING_NOTICE`). Set `hasMore = true` BEFORE blanking the list and in `clear()`, as `InventoryStore` does (PR #228 review F1).
+9. A locked picker never decides the value. For anyone who may not reassign the seller, New Order reads the seller from the link (`AuthStore.currentStaffId`), not from the combo; and the combo list is built by `StaffPicker.build` (the one builder, also used by order detail) so the person's own profile stays selectable when it is on leave or suspended. A hand-copied loop that skips non-active staff books "Sold by (none)" and the order vanishes from its author (PR #228 review F3).
+
+**The check:** `cd functions && node --test test/rolePolicy.test.js`. Hand mutants over the table, the gates and the wiring: 11 of 11 killed, plus 12 of 12 for the review fixes (RA1a test plan).
+

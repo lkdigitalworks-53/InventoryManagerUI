@@ -19,3 +19,7 @@ Use this section to tell people how to report a vulnerability.
 Tell them where to go, how often they can expect to get an update on a
 reported vulnerability, what to expect if the vulnerability is accepted or
 declined, etc.
+
+## Known limit: reads are not role-filtered (owner ruling 2026-11-30)
+`firestore.rules` lets every ACTIVE member read orders, `stock_batches` (cost prices) and staff documents, whatever their role. The app hides these from staff in the UI (`docs/ROLE-ACCESS.md`), and a modified client can read them anyway. The stock ledger (`stock_movements`) and the stock register are the exception: owner, admin and manager only. Writes are being moved behind the server in slice RA2 of `docs/superpowers/specs/2026-11-29-role-access-audit-design.md`; filtering reads would mean changing how the app loads data and is a later slice. Until then, do not treat staff accounts as untrusted-safe with respect to cost and order data.
+
