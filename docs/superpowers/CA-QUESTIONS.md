@@ -17,6 +17,9 @@ What the register must show, as we read Rule 56(2): opening balance, receipts, s
 | T3 | A reason is mandatory where the event is sensitive: loss, theft, destroyed, write-off, gift (at least 3 visible characters). Free sample, adjustment, receipt, sale and return keep it optional. | 2026-11-13 | Based on section 17(5)(h). See CA-11. | **KEEP.** Verified: the 8 Oct 2026 Council recommendation is not yet law, so credit on free samples is still blocked. See CA-11. |
 | T4 | The app is built for any kind of vendor, not only the first customer. | 2026-11-13 | See CA-15 and CA-16. | **KEEP with a scope statement:** traders and retailers, single place of business. Manufacturers and multi-place vendors are not supported yet. See CA-16, CA-17. |
 | T5 | Imported (CSV or marketplace) orders count as `sale` in the register when the order is completed. | 2026-11-18 | New in slice S2d-2. See CA-7. | **KEEP** and add a visible shortfall flag when stock was short. See CA-7. |
+| T6 | Vendors can be regular GST, composition or unregistered; the app serves all three. | 2026-12-01 | See CA-20. | **Needs F14** (GST status setting): without it the app lets two of the three charge tax. |
+| T7 | Prices can be entered either way: tax included, or tax added on top. | 2026-12-01 | See CA-21. | **Needs F15.** Today only "added on top" exists. |
+| T8 | A stock decrease made in Edit Product must have a reason. Recorded reading of "Force the reason": the reason is mandatory, the loss type is not forced. Replaces T1 for that case. | 2026-12-01 | See CA-8, KNOWN-ISSUES 194. | F1 must also put the reason on the ledger row. Trade-off: the register still shows the decrease as `adjustment`, which is weaker evidence than a named loss type. |
 
 ## 2. Questions that BLOCK work
 
@@ -283,9 +286,9 @@ The register is only part of the app's tax surface. The app also computes order 
 
 | ID | Change | From | Size | Lands in |
 |---|---|---|---|---|
-| F1 | A negative `adjustment` needs a reason (3 visible characters); the picker nudges a shortage to `loss`, `theft`, `destroyed` or `write_off` with a value; the Edit Product reason is sent to the ledger row | CA-8, T1 | M: server rule, client sends an explicit movement, delete and import paths decided, parity test | S2e-2 |
+| F1 | A negative `adjustment` needs a reason (3 visible characters); the picker nudges a shortage to `loss`, `theft`, `destroyed` or `write_off` with a value; the Edit Product reason is sent to the ledger row. Decided (T8): mandatory reason, type not forced | CA-8, T1 | M: server rule, client sends an explicit movement, delete and import paths decided, parity test | S2e-2 |
 | F2 | Delete of a product with stock is refused until the stock is cleared by a classified movement | CA-13 | S | S2e-2 |
-| F3 | Damaged return writes two rows in one operation: `sales_return` +N and `write_off` -N with an automatic reason | CA-4 | M | S2e-2 |
+| F3 | Damaged return writes two rows in one operation: `sales_return` +N and `write_off` -N with an automatic reason. The `adjustOrder` server rule (PR #225) accepts only `sale` and `sales_return`, so it must change too | CA-4 | M | S2e-2 |
 | F4 | New kind `opening`; product creation asks "stock you already had" or "just bought" | CA-3 | S server and client, M with the picker | before S4c |
 | F5 | Helper text on the gift and free-sample pickers (credit blocked unless the gift is a taxable supply, Rs 50,000 employee limit, dealer TDS, free-with-purchase is not a gift); optional one-tap preset reason for free samples | CA-11, CA-12 | XS | S2e-2 |
 | F6 | Register layout: net supplies line, gain and shortage columns, authentication line and header (legal name, GSTIN, address, period, page n of N) | CA-1, CA-2 | S; the header needs the pending tax-identity work (P2) | S4b-2, S4c |

@@ -23,8 +23,8 @@ Unchanged (no `firestore.rules`, storage rules or index change).
 Unchanged.
 
 ## 5. Regression tests
-Run in the sandbox 2026-11-30 on the branch merged with `main` @ `fcb2fe2`: functions suite 2486/2486; `.github`
-scripts suite 1234/1234; `node .github/scripts/skills-index.js --check` current (197 skills). QML, rules and emulator
+Run in the sandbox 2026-12-01 on the branch rebased onto `main` @ `fe281eb`: functions suite 2517/2517; `.github`
+scripts suite 1234/1234; `node .github/scripts/skills-index.js --check` current (198 skills). QML, rules and emulator
 E2E suites run in CI only; see the PR checks.
 
 ## 6. Doc-to-code checks (read in the code)
@@ -76,4 +76,4 @@ Use a test workspace. A "ledger row" is the newest document in `stock_movements`
 ## 8. Review steps (documents)
 16. Read `TAX-RULES-APPLICABILITY.md`; pick any row you doubt and open its source in `CA-QUESTIONS.md` section 9.
 17. Send the ten points of `CA-QUESTIONS.md` section 6 to a CA.
-18. Decide F1, F2, F3, F14 and the F15 helper text.
+18. F1, F14 and F15 were decided on 2026-12-01 (CA-QUESTIONS T6 to T8). Decide F2 and F3.

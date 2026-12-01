@@ -1,31 +1,30 @@
-# CHECKPOINT: PR #211 deep review + Indian tax research (sessions of 2026-11-29/30)
+# CHECKPOINT: PR #211 deep review + Indian tax research (sessions of 2026-11-29 to 12-01)
 
 Branch `docs/2026-11-21-ca-questions-review` (PR #211, base `main`). Resume from here.
 Request: full deep review of PR #211, fix in the same PR; research Indian tax rules that apply to
 this app as an expert CA would; answer and document the open questions; no parallel agents.
 
 ## Steps
-1. [done] Read the PR (3 commits, 10 docs files) and checked its claims against the code.
-2. [done] Web research (facts and links below).
-3. [done] Merged `main` @ `ab6b944` into the branch (merge, not rebase: no force push). 7 conflicts,
-   main's text kept, the PR's text re-added: Skill 180 -> 194, KNOWN-ISSUES 74-79 -> 174-179 (renumbered again in 4b),
-   ATOMIC section 18 -> **23**. Old checkpoints archived in `docs/superpowers/specs/` (`*-prev-CHECKPOINT.md`).
-4. [done] `CA-QUESTIONS.md` corrected, CA-20 to CA-25 and F14 to F18 added (`546c8b7`, pushed).
-4b. [done] Merged `main` @ `fcb2fe2` (#223, #224, #227) again; renumbered: Skill **196**, KNOWN-ISSUES **178-183**.
-   New entries will be **184+**. Main's checkpoint archived as `specs/2026-11-30-pr227-merged-prev-CHECKPOINT.md`.
-5. [done] `TAX-RULES-APPLICABILITY.md`; KNOWN-ISSUES 184-189 (181 rewritten), README, AGENTS, Skill 196 (+ index), ATOMIC section 23,
-   test plan + index row.
-6. [done] Suites: functions 2486/2486, scripts 1234/1234, index current. Pushed `dee12da`; CI all green, 6172/6172
-   (QML 3433, Functions 2486, Rules 129, E2E 124); PR #211 title and description updated; mergeable.
+1. [done] PR read and checked against the code; web research.
+2. [done] `CA-QUESTIONS.md` corrected and extended (CA-20 to CA-25, F14 to F18); `TAX-RULES-APPLICABILITY.md`;
+   KNOWN-ISSUES, README, AGENTS, Skill, ATOMIC status, test plan.
+3. [done] 2026-12-01: rebased onto `main` @ `fe281eb` (#225) as the owner asked, and force-pushed with a pinned lease
+   (`5710497` to `34565c8`). Merge commits were dropped by the rebase. Renumbered: **Skill 197, KNOWN-ISSUES 188-199,
+   ATOMIC section 24**. Main's checkpoint archived as `specs/2026-11-30-pr225-merged-prev-CHECKPOINT.md`.
+4. [done] Owner answers recorded (CA-QUESTIONS T6 to T8). Suites: functions 2517/2517, scripts 1234/1234, index current.
+5. [next] Check CI on the pushed head.
 
-**State: finished. Waiting for the owner's PR review.** If `main` moves again before merge, merge it and re-check the free
-Skill / KNOWN-ISSUES / ATOMIC section numbers.
+Rules: no code change without an owner go-ahead; do not install Qt; do not run the app.
 
-Rules: no code change without an owner decision (findings go to KNOWN-ISSUES); do not install Qt; do not run the app.
+## Owner decisions 2026-12-01
+- Vendors can be regular GST, composition or unregistered (F14 needed).
+- Offer both: tax included in the price, and tax on top (F15).
+- "Force the reason": Edit Product stock decrease needs a reason; read as no forced loss type (F1). Confirm.
 
-## Next (after this PR)
-Owner decisions, each its own branch: F1 (+ KI 184), F14, F15 helper text, F2, F3; F10 before any production tenant.
-Then CA one-pager (`CA-QUESTIONS.md` section 6).
+## Open before any design
+1. F14: what a workspace with no GST status does (recommended: ask once, block adding tax until answered).
+2. F15: one workspace setting (recommended) or per product; either way store the mode on each order line.
+3. F3: `checkAdjustOrder` (#225) allows only `sale` / `sales_return`; allow `write_off` before AO2?
 
 ## Review findings on the PR as it was (all handled in the docs)
 - A. CA-12 wrong: gift/sample credit is not blocked "either way". Circular 92/11/2019: credit IS available where the
