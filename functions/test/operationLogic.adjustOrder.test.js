@@ -442,15 +442,21 @@ test("G-1 the order-only rules live in operationLogic.js, not in the shared vali
     assert.ok(gateway.indexOf("adjustOrder") < 0, "the single-record validators know nothing of it");
 });
 
-test("G-2 DORMANT: no QML file sends the adjustOrder operation yet (the signal and the store function named adjustOrder are the OLD path); AO3 replaces this with a wiring guard", () => {
+test("G-2 DORMANT (AO2 keeps it): no QML file outside qml/helper names the adjustOrder op type or reaches the AdjustPlan planner yet (the signal and the store function named adjustOrder are the OLD path); AO3 replaces this with a wiring guard", () => {
     const root = path.join(__dirname, "..", "..", "qml");
     const hits = [];
+    const reach = [];
     (function walk(dir) {
         for (const name of fs.readdirSync(dir)) {
             const p = path.join(dir, name);
             if (fs.statSync(p).isDirectory()) walk(p);
-            else if (/\.(qml|js)$/.test(name) && /recordOperation\(\s*["']adjustOrder["']|["']adjustOrder:/.test(fs.readFileSync(p, "utf8"))) hits.push(path.relative(root, p));
+            else if (/\.(qml|js)$/.test(name) && path.relative(root, dir).split(path.sep)[0] !== "helper") {
+                const text = fs.readFileSync(p, "utf8");
+                if (/recordOperation\(\s*["']adjustOrder["']|["']adjustOrder:/.test(text)) hits.push(path.relative(root, p));
+                if (/AdjustPlan|adjustOrderKey|adjustOrderNonce|forAdjustOrder/.test(text)) reach.push(path.relative(root, p));
+            }
         }
     })(root);
-    assert.deepEqual(hits, [], "the op type is server-only until AO3");
+    assert.deepEqual(hits, [], "the op type is not sent until AO3");
+    assert.deepEqual(reach, [], "the planner is not reached until AO3");
 });

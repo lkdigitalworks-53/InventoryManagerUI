@@ -284,4 +284,15 @@ TestCase {
         compare(DI.describe({ opType: "createOrder", ops: [{ kind: "mint", counter: "order", bind: "ord" }] }).detail, "")
         compare(DI.describe({ opType: "createOrder", ops: [] }).title, "New order")
     }
+
+    // ── adjust order (atomic-ops AO2) ──────────────────────────────────────
+
+    function test_adjustOrder_label_names_the_order_edit_and_the_customer() {
+        var ops = [{ kind: "mutation", entity: "stock_batch", entityId: "B2", action: "update" },
+                   { kind: "mutation", entity: "order", entityId: "ORD-001", action: "update", after: { customer: "Asha", orderId: "ORD-001" } }]
+        var d = DI.describe({ opType: "adjustOrder", ops: ops })
+        compare(d.title, "Order edit")
+        compare(d.detail, "Asha")
+        compare(DI.describe({ opType: "adjustOrder", ops: [] }).title, "Order edit")
+    }
 }

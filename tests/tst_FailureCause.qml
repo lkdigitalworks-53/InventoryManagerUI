@@ -367,4 +367,21 @@ TestCase {
         compare(FC.forCreateOrder({ error: "brand-new-code" }, "x").kind, "unknown")
         compare(FC.forCreateOrder({ error: "<b>x</b>" }, "").text, "The server rejected this change")
     }
+
+    // ── adjust order (atomic-ops AO2) ──────────────────────────────────────
+
+    function test_forAdjustOrder_has_a_cause_for_each_code_an_edit_can_meet() {
+        compare(FC.forAdjustOrder({ error: "conflict" }, "").kind, "conflict")
+        verify(FC.forAdjustOrder({ error: "conflict" }, "").text.indexOf("Nothing was saved") > 0)
+        compare(FC.forAdjustOrder({ error: "not-found" }, "").kind, "missing")
+        compare(FC.forAdjustOrder({ error: "insufficient-quantity" }, "Tomato").kind, "stock")
+        compare(FC.forAdjustOrder({ error: "insufficient-quantity" }, "Tomato").text.indexOf("Tomato: stock ran out"), 0)
+        compare(FC.forAdjustOrder({ error: "operation-too-large" }, "").kind, "limit")
+        compare(FC.forAdjustOrder({ error: "request-id-in-use" }, "").kind, "duplicate")
+        compare(FC.forAdjustOrder({ error: "mint-exhausted" }, "").kind, "bug")
+        compare(FC.forAdjustOrder({ error: "invalid-adjustment" }, "").kind, "bug")
+        compare(FC.forAdjustOrder({ error: "brand-new-code" }, "x").kind, "unknown")
+        var junk = [null, undefined, "x", 5, {}]
+        for (var i = 0; i < junk.length; ++i) verify(FC.forAdjustOrder(junk[i], junk[i]).text.length > 0, "case " + i)
+    }
 }

@@ -5589,3 +5589,21 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 
 **The check:** `node --test .github/scripts/__tests__/importExportRole*.test.js` (20 cases); `tests/tst_AuthStore.qml` in CI. On a device: `test-plans/2026-11-30-ie1-staff-no-import-export-test-plan.md`.
 
+## Skill 199: A pure planner that replaces a multi-call writer is proven by running the OLD function bodies, and the old behaviours it copies are pinned and listed, not fixed
+
+**Why:** AO2 (the client plan for adjusting a completed order) replaces a dozen separate store calls with one list of ops. The risk is not the new code, it is a silent difference from the old arithmetic. Re-deriving the old numbers in the test only proves the test agrees with itself. Reading the old code for parity also showed four old behaviours that are wrong or doubtful (KNOWN-ISSUES 202-191); a parity slice must not quietly change money.
+
+**Rules:**
+1. Extract the REAL store function bodies (`extractFunction`) into a `vm` with stubs for the store singletons, call them with the same arguments the old path used, and compare the planner's rows key for key and value for value (drift guards D-1..D-5). Strip only `txId`, `timestamp`, `date`.
+2. A value computed by another realm (`vm`, the loaded helper) is not `deepEqual` to a plain literal: wrap with `plain()` before comparing.
+3. When a test fails, decide which side is wrong before touching either. Here 4 of 4 first failures were wrong expectations (float noise, a sign in the test's own call, a realm, a discount premise); the last one exposed an old behaviour (a flat discount does not scale) instead of a planner bug.
+4. Copy a doubtful old behaviour (newest sale row for the refund rate, flat discount) so the later swap is pure, pin it with a named test, write it into KNOWN-ISSUES with an example in numbers, and ask the owner. Fix it in its own slice.
+5. A silent skip in the old path (units added for a deleted product, nothing deducted) becomes a refusal in the planner; say so in the design table, because it is a behaviour change.
+6. Money outputs that are sums of `a / b * n` are rounded to cents at the boundary, and a test with a value that needs rounding (19.99 x 3 returns 20.99) kills the mutant that removes it.
+7. Run hand mutants with a backup/restore loop, one per rule (sign, floor, clamp, guard, cap, shape); every survivor becomes a test row, then re-run the mutant.
+8. A guard written for this event ("no QML names the op", "only these files import the add planner") is updated in the SAME commit with a comment, never skipped.
+9. The planner never reads a clock, a random source or a store: ids come from the nonce, times and the ledger come in as input, and a repeated call returns the same ops (the monkey asserts it).
+10. A planner that reads "absent" from a map must be told the map is COMPLETE, one flag per paginated store (`ledgerComplete`, `stockComplete`), refused unless exactly `true`; the caller derives it from the store's own `hasMore`/`listComplete`, never hard-codes it. Without it a half-loaded store turns a live product into a deleted one and a return into a write-off (PR #230 sweep, Skill 38's family).
+11. Free text that every row of one operation copies (reason, note) gets a cap at the planner, and an actor id must be non-empty. A lookup keyed by a field that can be empty (`productId`) is refused when two rows share the empty key, instead of silently giving the second row the first's numbers; a probe with TWO such rows found it, the single-row fixtures never could.
+
+**The check:** `cd functions && node --test test/adjustPlan.test.js` is 43/43; `node --test` is 2598/2598.
