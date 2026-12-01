@@ -49,4 +49,4 @@ Two minutes of rapid return / exchange / price edits on completed orders: no cra
 The plan itself, the single atomic save, the refusals offline and on a conflict.
 
 ## 5. CI result
-(filled after the sweep push; see CHECKPOINT)
+Head `1532e31` (PR #230 sweep + merge of `main`): **ALL GREEN 6333/6333** (QML 3478 including the new twin cases, Functions 2598, Rules 129, E2E 128; CI scripts job passed). The QML twin ran on the real `qmltestrunner` for the first time here.
