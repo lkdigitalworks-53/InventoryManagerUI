@@ -12,7 +12,9 @@ this app as an expert CA would; answer and document the open questions; no paral
    (`5710497` to `34565c8`). Merge commits were dropped by the rebase. Renumbered: **Skill 197, KNOWN-ISSUES 188-199,
    ATOMIC section 24**. Main's checkpoint archived as `specs/2026-11-30-pr225-merged-prev-CHECKPOINT.md`.
 4. [done] Owner answers recorded (CA-QUESTIONS T6 to T8). Suites: functions 2517/2517, scripts 1234/1234, index current.
-5. [next] Check CI on the pushed head.
+5. [done] CI on `c05f5eb`: all green, 6208/6208; PR #211 mergeable (clean) and its description updated.
+
+**State: waiting for the owner** (PR review, the three open points below).
 
 Rules: no code change without an owner go-ahead; do not install Qt; do not run the app.
 
