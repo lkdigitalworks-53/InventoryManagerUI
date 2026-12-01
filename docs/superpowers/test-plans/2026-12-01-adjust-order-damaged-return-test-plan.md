@@ -33,4 +33,4 @@ The app sends no `adjustOrder`, so the phone must behave exactly as before.
 Server check after deploy: the functions deploy job is green.
 
 ## 5. CI result
-Pending (see the pull request).
+PR #231: `c50e547` 6220/6220; after the `main` merge `04a99b3` 6273/6273 (QML, functions, rules, E2E all green; the new emulator case ran).
