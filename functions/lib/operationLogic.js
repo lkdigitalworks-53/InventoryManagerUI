@@ -43,7 +43,10 @@ const MAX_OPS = 200;
 // "createOrder" (NO1, design 2026-11-21-create-order-atomic-operation-design.md D-NO-2): no feed row (a new order writes none
 // today, D-NO-4): a `mint` of the order id and ONE create of the order doc. Unlike the two above it IS shape-checked (D-NO-5b, PR #208
 // review): checkCreateOrder pins the STRUCTURE (those two ops, the bare id token, orderId = id); the order's fields stay the planner's.
-const OP_TYPES = ["completeOrder", "restock", "addProduct", "createOrder"];
+// "adjustOrder" (AO1, design 2026-11-29-adjust-order-atomic-operation-design.md D-AO-1..8): a return, exchange, quantity, price or discount
+// change on a COMPLETED order, as ONE transaction: stock and batch deltas, the ledger rows, and the order update. Shape-checked
+// (D-AO-3, checkAdjustOrder): only those entities, one order update that stays `completed` and appends exactly one adjustments[] entry.
+const OP_TYPES = ["completeOrder", "restock", "addProduct", "createOrder", "adjustOrder"];
 
 // R5b (design 2026-11-12-r5b-activity-in-operation-design.md): the feed row of a restock is written INSIDE the
 // operation. The entity is named here and NOT in gatewayLogic's ENTITY_COLLECTIONS: lockLogic, batchMutationLogic
@@ -220,6 +223,10 @@ function validateOperationRequest(body) {
         const badOrder = checkCreateOrder(ops);
         if (badOrder) return badOrder;
     }
+    if (opType === "adjustOrder") {
+        const badAdjust = checkAdjustOrder(ops);
+        if (badAdjust) return badAdjust;
+    }
 
     // Write budget: one working doc + one audit entry per op, one marker, and
     // (conservatively) at least one movement row per op on inventory. A mint op is ONE write (its
@@ -253,6 +260,69 @@ function checkCreateOrder(ops) {
     const token = "{{" + m.bind + "}}";
     if (o.entityId !== token) return bad(1);
     if (!o.after || Object.prototype.toString.call(o.after) !== "[object Object]" || o.after.orderId !== token) return bad(1);
+    return null;
+}
+
+// Structure of an adjustOrder (AO1; D-AO-3..6). The planner (AO2) owns every FIELD of every doc and the money; this pins what no honest
+// planner ever breaks, so a buggy or hostile client cannot use the operation as a general-purpose write:
+//   - entities: ONE `order` update, `transaction` creates (the ledger is append-only), `stock_batch` deltas on qtyRemaining or creates
+//     (a drift-repair batch), `inventory` deltas on stock. No mint, no feed row, no deletes, nothing else (D-AO-3).
+//   - the order stays `completed` before and after (a reopen is NOT an adjustment) and its id does not change (D-AO-4).
+//   - adjustments[] grows by EXACTLY one object and the history before it is untouched (D-AO-5).
+//   - at least one ledger row, each naming this order, its own id, and a sale, return or price_adjust kind (D-AO-6).
+//   - a stock or batch delta is never zero and never carries a clamp, and a decrease carries a floor of 0 or more, so an adjustment can
+//     refuse but can never push stock or a batch below zero, nor land a quantity other than the planned one (D-AO-7). A stock delta names its movements, only `sale` or `sales_return` (D-AO-8):
+//     without them the server would derive an `adjustment` row, and a loss or gift row could ride in.
+// `ops` = the accepted ops, in order. Runs after every per-op rule, so the older error codes keep their precedence.
+function checkAdjustOrder(ops) {
+    const bad = (index) => ({ ok: false, status: 400, error: "invalid-adjustment", opIndex: index });
+    const isObject = (x) => Object.prototype.toString.call(x) === "[object Object]";
+    // one delta on ONE named field, never zero, never a clamp on it; a decrease needs a floor >= 0. The engine lifts ANY result below a clamp
+    // up to it, so on a decrease it hides a refusal and on an increase it stores a quantity nobody planned (PR #225 sweep F1, test B-11).
+    const deltaOk = (op, field) => {
+        const keys = Object.keys(op.deltas || {});
+        if (keys.length !== 1 || keys[0] !== field) return false;
+        const n = op.deltas[field];
+        if (n === 0 || has(op.clamps || {}, field)) return false;
+        if (n < 0) {
+            const floor = has(op.floors || {}, field) ? op.floors[field] : undefined;
+            if (typeof floor !== "number" || !isFinite(floor) || floor < 0) return false;
+        }
+        return true;
+    };
+    let orderAt = -1;
+    const ledgerAt = [];
+    for (let i = 0; i < ops.length; i++) {
+        const o = ops[i];
+        if (o.kind === "mint") return bad(i);
+        // `action`, `before` and `after` exist only on a mutation and `deltas` only on a delta, so a check on one also refuses the other kind.
+        if (o.entity === "order") {
+            if (orderAt >= 0 || o.action !== "update") return bad(i);
+            orderAt = i;
+        } else if (o.entity === "transaction") {
+            if (o.action !== "create" || o.before !== null) return bad(i);
+            ledgerAt.push(i);
+        } else if (o.entity === "stock_batch") {
+            if (o.kind === "delta") { if (!deltaOk(o, "qtyRemaining")) return bad(i); }
+            else if (o.action !== "create" || o.before !== null || !isObject(o.after) || o.after.batchId !== o.entityId) return bad(i);
+        } else if (o.entity === "inventory") {
+            if (!deltaOk(o, "stock") || !Array.isArray(o.movements) || o.movements.length === 0) return bad(i);
+            for (const m of o.movements) if (m.kind !== "sale" && m.kind !== "sales_return") return bad(i);
+        } else return bad(i);
+    }
+    if (orderAt < 0) return bad(0);
+    const ord = ops[orderAt];
+    const b = ord.before, a = ord.after;
+    if (!isObject(b) || !isObject(a) || b.status !== "completed" || a.status !== "completed" || a.orderId !== ord.entityId) return bad(orderAt);
+    const was = Array.isArray(b.adjustments) ? b.adjustments : (b.adjustments === undefined ? [] : null);
+    if (was === null || !Array.isArray(a.adjustments) || a.adjustments.length !== was.length + 1 || !isObject(a.adjustments[was.length])
+        || !_deepEqual(a.adjustments.slice(0, was.length), was)) return bad(orderAt);
+    if (ledgerAt.length === 0) return bad(orderAt);
+    for (const i of ledgerAt) {
+        const t = ops[i];
+        if (!isObject(t.after) || t.after.txId !== t.entityId || t.after.orderId !== ord.entityId
+            || ["sale", "return", "price_adjust"].indexOf(t.after.kind) < 0) return bad(i);
+    }
     return null;
 }
 

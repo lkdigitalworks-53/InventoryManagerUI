@@ -28,7 +28,7 @@ Its non-goal "multi-tenant switching UI" is what this doc now challenges (sectio
 - Q-RA-6: server enforcement covers WRITES; reads stay open and are documented as a known limit. RULED ("go with limit").
 
 ## Status (2026-11-30)
-- RA0 done. **RA1a built** (plan `plans/2026-11-30-ra1a-role-policy-staff-link.md`, test plan `test-plans/2026-11-30-ra1a-role-policy-test-plan.md`, Skill 196): one role table, manager restock, unlinked-staff notice and refusal, name-match deleted, fail-closed empty role.
+- RA0 done. **RA1a built** (plan `plans/2026-11-30-ra1a-role-policy-staff-link.md`, test plan `test-plans/2026-11-30-ra1a-role-policy-test-plan.md`, Skill 197): one role table, manager restock, unlinked-staff notice and refusal, name-match deleted, fail-closed empty role.
 - **RA1b next:** A3 (invite/add dialog picks or creates the staff profile; "Link to profile" for existing logins), wording when provisioning is unavailable.
 - RA2 writes-only enforcement, RA3 logins + the one-workspace refusal (`already-in-another-workspace`, leave and cleanup fixes), RA4 rest of the button pass.
 - Correction to RA-F8: the "Staff added" message does say login access is not enabled yet (`_provisionErrorMessage`), so it is not silent. The real gap is that nothing links the login later; that is RA1b's "Link to profile". RA-F7 (manager sees salary?) is still unchecked (RA4). M5 is already in KNOWN-ISSUES ("users delete denied by rules").

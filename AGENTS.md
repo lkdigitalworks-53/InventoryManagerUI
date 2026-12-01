@@ -12,7 +12,7 @@ re-entrancy/double-submit bug class — started 2026-09-15, cross-check any new 
 work against it).
 
 **Role access:** `docs/ROLE-ACCESS.md` is the per-role matrix (as built, with gaps marked); design and findings in
-`docs/superpowers/specs/2026-11-29-role-access-audit-design.md`. Change a role gate => change the table in `qml/helper/RolePolicy.js` (Skill 196), the matrix, and any server/rules mirror in the same PR; `functions/test/rolePolicy.test.js` pins them.
+`docs/superpowers/specs/2026-11-29-role-access-audit-design.md`. Change a role gate => change the table in `qml/helper/RolePolicy.js` (Skill 197), the matrix, and any server/rules mirror in the same PR; `functions/test/rolePolicy.test.js` pins them.
 
 ---
 
@@ -1096,3 +1096,5 @@ env.
 - A `ListView` / `GridView` delegate root never sets `x`, `y` or `anchors` (since Qt 6.7.1 a `ListView` resets the cross axis to 0 on every layout): make it `width: list.width` and put the side margin inside the row on an inner card, with the tap area and `Accessible.*` on that card. A guard test scans every view in `qml/`; `tests/tst_ListDelegatePlacement.qml` runs the behaviour. `Text` bound to data (names) is `Text.PlainText`. See Skill 195.
 - Every fixed advisory gets a floor in `.github/scripts/__tests__/dependencyPatchFloor.test.js`, with the advisory's first affected version as `from` (never a guess from the major number). Open on purpose: `uuid` through `firebase-admin` 12 (not reachable, KI 175) and `grpc-js` pinned by the `firebase` web SDK (dev only, KI 176).
 
+## Order adjustment operation (AO1, 2026-11-29)
+- `adjustOrder` is a server-only operation type (nothing in `qml/` sends it until AO3). Its structure is pinned in `functions/lib/operationLogic.js` `checkAdjustOrder` (error `invalid-adjustment`, an app bug in `FailureCause`); the planner (AO2) owns every field and amount. Only owner, admin and manager may send it (`canAdjustOrders` in `functions/index.js`). Decisions and open questions: `specs/2026-11-29-adjust-order-atomic-operation-design.md`; rules for adding a shape check: Skill 196.

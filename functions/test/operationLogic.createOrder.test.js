@@ -434,6 +434,6 @@ test("G-2 source pins: the order counter, the op type list and the feed's op typ
     const reg = fs.readFileSync(path.join(__dirname, "..", "lib", "counterRegistry.js"), "utf8");
     assert.match(reg, /order: \{\s*entity: "order",\s*collection: "orders",\s*counterName: function \(\) \{ return "orders"; \},\s*prefix: function \(\) \{ return "ORD-"; \}/);
     const ol = fs.readFileSync(path.join(__dirname, "..", "lib", "operationLogic.js"), "utf8");
-    assert.match(ol, /const OP_TYPES = \["completeOrder", "restock", "addProduct", "createOrder"\];/);
+    assert.match(ol, /const OP_TYPES = \["completeOrder", "restock", "addProduct", "createOrder", "adjustOrder"\];/);   // AO1 appended adjustOrder
     assert.match(ol, /const ACTIVITY_KIND_BY_OPTYPE = \{ restock: "product_restocked", addProduct: "product_added" \};/);
 });
