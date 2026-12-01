@@ -63,7 +63,7 @@ TestCase {
         var lines = _copy(_order().products)
         if (f) f(lines)
         var inp = { key: key, order: _order(), newLines: lines, reason: "changed mind", condition: "restock", note: "", actorUid: "u-1", now: iso, date: "2026-06-20",
-                    ledger: _ledger(), ledgerComplete: true, inventory: _inventory(), batches: _batches(), computeTotals: _totals }
+                    ledger: _ledger(), ledgerComplete: true, stockComplete: true, inventory: _inventory(), batches: _batches(), computeTotals: _totals }
         if (over) for (var k in over) inp[k] = over[k]
         return inp
     }
@@ -182,6 +182,16 @@ TestCase {
         compare(_build(nl, { reason: 5 }).reason, "bad-text")
         compare(_build(nl, { condition: "broken" }).reason, "bad-condition")
         compare(_build(nl, { ledgerComplete: false }).reason, "ledger-incomplete")
+        compare(_build(nl, { stockComplete: false }).reason, "stock-incomplete")
+        compare(_build(nl, { stockComplete: "yes" }).reason, "stock-incomplete")
+        compare(_build(nl, { actorUid: "" }).reason, "bad-text")
+        compare(_build(nl, { reason: new Array(502).join("r") }).reason, "text-too-long")
+        compare(_build(nl, { note: new Array(502).join("n") }).errors[0], "The note is too long. Use at most 500 characters")
+        verify(_build(nl, { note: new Array(501).join("n") }).ok)
+        var twoBare = _order()
+        twoBare.products = [{ name: "A", price: 10, quantity: 2, taxable: false, taxPercent: 0, discountType: "flat", discountValue: 0 },
+                            { name: "B", price: 20, quantity: 3, taxable: false, taxPercent: 0, discountType: "flat", discountValue: 0 }]
+        compare(_build(function(l) { l[0].quantity = 1 }, { order: twoBare }).reason, "bad-order")
         compare(_build(nl, { inventory: null }).reason, "bad-inventory")
         compare(_build(nl, { computeTotals: null }).reason, "bad-inventory")
         compare(_build(function(l) { l[0].quantity = 1.5 }).reason, "bad-lines")

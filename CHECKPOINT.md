@@ -11,10 +11,11 @@
 - [x] 1. Clone, read AGENTS rules, PR #230 metadata: 1 commit, 22 files, +1767/-22, `mergeable_state: dirty` (branch based on #225, main moved by #228 RA1a and #229 IE1).
 - [x] 2. Merge `origin/main` into the branch (merge, not rebase: no force-push). Code files merged clean; 6 doc files conflicted.
 - [x] 3. Doc conflicts resolved, both sides kept. COLLISIONS renumbered: AO2 Skill 197 -> **199** (main owns 197 RolePolicy, 198 IE1); AO2 KNOWN-ISSUES 188-192 -> **202-206** (main owns 188, 200, 201). References fixed in AGENTS, README, STATUS section 24, design doc. Skills index regenerated.
-- [ ] 4. Push merge commit (so PR is mergeable and this checkpoint is remote).
-- [ ] 5. Run scripts + functions suites on the merged tree (no app build, no Qt).
-- [ ] 6. Deep review: AdjustPlan.js, OperationKeys/FailureCause/DescribeItem changes, tests, QML twins, drift guards, role gate vs RA1a `RolePolicy`.
-- [ ] 7. Fix findings with tests, test plan update, docs.
+- [x] 4. Pushed merge commit `8f970c3` (PR mergeable again).
+- [x] 5. RUN on merged tree: scripts 1254/1254, functions 2595/2595 (baseline).
+- [x] 6. Deep review done (planner read in full, small helpers, tests, twins, linter on changed lines, server limits). Findings: F1 a half-loaded inventory/batch store reads as "deleted product" (return written off) or "gone batch" (cost-0 repair batch); F2 no cap on reason/note and empty actorUid accepted (400 KB note built a 1.6 MB request); F3 two lines with no productId share one `OrderMath.allocate` entry (second line gets the first's money; `buildSaleDocs` has the same hole, pre-existing); F4 dead `_str`; F5 server does not verify `adjustments[n].actorUid` (AO1, documented only); F6 test plan not in the test-plans index, stale counts. QML linter hits on changed lines are all test-twin style (65 `var`, TestCase root): accepted, repo convention, a blind `var`->`let` could break a redeclared name that only CI can see.
+- [x] 7a. CODE fixes F1-F4 in `AdjustPlan.js` (`stockComplete` flag, `MAX_TEXT` 500, empty actor refused, name-only duplicate refused, dead `_str` deleted) + tests R-7, R-8, R-9, R-1 extended, QML twin extended. RUN: adjustPlan 43/43, functions 2598/2598, scripts 1254/1254, 6/6 new hand mutants killed.
+- [ ] 7b. DOCS: design D-AJ-13..15 + owner questions decided, test plan counts + index row, KNOWN-ISSUES 207-209, Skill 199 rules, AGENTS, README, STATUS.
 - [ ] 8. Push, read CI, update PR description, final done/next.
 
 ## Notes for the next session

@@ -25,6 +25,9 @@
 // cannot drift apart. Dormant until AO3 wires DataModel._tryAdjustOrder to it.
 
 var MAX_OPS = 200
+// Our own cap, not a server limit: every ledger row of one adjustment carries a copy of the reason and note, so an unbounded
+// text would multiply into the request (sweep of PR #230, KNOWN-ISSUES 207).
+var MAX_TEXT = 500
 var REPAIR_NOTE = "Adjustment (drift repair)"
 
 function _refuse(reason, extra) {
@@ -35,7 +38,6 @@ function _refuse(reason, extra) {
 function _has(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key) }
 function _isNum(n) { return typeof n === "number" && isFinite(n) }
 function _isObj(v) { return v !== null && typeof v === "object" && !Array.isArray(v) }
-function _str(v) { return typeof v === "string" ? v : "" }
 function _money(x) { return Math.round(x * 100) / 100 }
 function _whole(n) { return _isNum(n) && n >= 0 && Math.floor(n) === n }
 // Typed free text as stored: trimmed, `{{` / `}}` neutralised (the server refuses braces in any stored string).
@@ -131,6 +133,9 @@ function _lineDiscAmt(ln) {
 //   ledger       the ledger entries of this order, in the store's order (newest first)
 //   ledgerComplete  true only when the whole ledger has been read (TransactionStore.hasMore is false); the order's
 //                tax and total are summed from it
+//   stockComplete   true only when inventory AND batches have been read in full (InventoryStore.listComplete and no
+//                StockBatchStore.hasMore). A product missing from a half-loaded store would read as DELETED (its return
+//                written off, nothing restocked) and a missing batch as GONE (a cost-0 repair batch): unknown is not absent
 //   inventory    { productId: { stock, taxable, taxPercent, category } } for every product of the order
 //   batches      { productId: [ { batchId, supplierId, qtyRemaining, unitCost } ] } oldest first, zeroed ones included
 //   computeTotals(lines) -> { subtotal, discount, tax, taxBreakdown, total, itemCount }   OrdersStore.computeOrderTotals
@@ -139,8 +144,8 @@ function _lineDiscAmt(ln) {
 //      or { ok: true, key, opType, ops, orderAfter, txDocs, refundAmount, notRestocked: [name], legacyTotals,
 //           predicted: { stock, batches, created } }
 //      or { ok: false, reason, errors?, index? } with reason one of: bad-key, bad-order, not-completed, bad-time, bad-text,
-//         bad-condition, ledger-incomplete, bad-lines, bad-inventory, product-gone, out-of-stock, reserved-text,
-//         too-many-ops, too-large. A refused input builds nothing and changes nothing (the input is never modified).
+//         bad-condition, text-too-long, ledger-incomplete, stock-incomplete, bad-lines, bad-inventory, product-gone, out-of-stock,
+//         reserved-text, too-many-ops, too-large. A refused input builds nothing and changes nothing (the input is never modified).
 function build(input) {
     var inp = _isObj(input) ? input : {}
     if (!Keys.isAdjustOrderKey(inp.key)) return _refuse("bad-key")
@@ -149,15 +154,20 @@ function build(input) {
     if (!_isObj(order) || typeof order.orderId !== "string" || order.orderId.length === 0 || !Array.isArray(order.products)) return _refuse("bad-order")
     if (order.status !== "completed") return _refuse("not-completed")
     if (!AP.isIsoInstant(inp.now) || !AP.isIsoDate(inp.date)) return _refuse("bad-time")
-    if (typeof inp.reason !== "string" || typeof inp.note !== "string" || typeof inp.actorUid !== "string") return _refuse("bad-text")
+    if (typeof inp.reason !== "string" || typeof inp.note !== "string" || typeof inp.actorUid !== "string" || inp.actorUid.length === 0) return _refuse("bad-text")
     var condition = typeof inp.condition === "string" ? inp.condition : ""
     if (condition !== "" && condition !== "restock" && condition !== "damaged") return _refuse("bad-condition")
     if (inp.ledgerComplete !== true || !Array.isArray(inp.ledger)) return _refuse("ledger-incomplete")
+    if (inp.stockComplete !== true) return _refuse("stock-incomplete")
     if (!_isObj(inp.inventory) || !_isObj(inp.batches) || typeof inp.computeTotals !== "function") return _refuse("bad-inventory")
     var orderId = order.orderId
     var now = inp.now
     var reason = _typed(inp.reason)
     var note = _typed(inp.note)
+    var longText = []
+    if (reason.length > MAX_TEXT) longText.push("The reason is too long. Use at most " + MAX_TEXT + " characters")
+    if (note.length > MAX_TEXT) longText.push("The note is too long. Use at most " + MAX_TEXT + " characters")
+    if (longText.length > 0) return _refuse("text-too-long", { errors: longText })
     var actorUid = inp.actorUid
     var ledger = []
     for (var li = 0; li < inp.ledger.length; ++li) if (_isObj(inp.ledger[li])) ledger.push(inp.ledger[li])
@@ -168,10 +178,14 @@ function build(input) {
     if (!Array.isArray(newLines)) return _refuse("bad-lines", { index: -1 })
     var seen = {}
     var idx
+    var nameOnly = 0
     for (idx = 0; idx < oldLines.length; ++idx) {
         var ol = oldLines[idx]
         if (!_isObj(ol) || !_whole(ol.quantity) || !_isNum(ol.price)) return _refuse("bad-order")
         if (!_lineKey(ol) || _has(seen, _lineKey(ol))) return _refuse("bad-order")
+        // OrderMath.allocate results are looked up by productId below (as TransactionStore.buildSaleDocs does): two lines with
+        // no productId would share one entry and the second would get the first's money. One such line is safe, two are not.
+        if (!ol.productId && ++nameOnly > 1) return _refuse("bad-order")
         seen[_lineKey(ol)] = true
     }
     seen = {}

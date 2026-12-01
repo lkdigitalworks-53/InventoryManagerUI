@@ -77,7 +77,7 @@ function world(over) {
 }
 function inputOf(w, newLines, over) {
     return Object.assign({ key: KEY, order: w.order, newLines, reason: "customer changed mind", condition: "restock", note: "", actorUid: "u-1", now: ISO, date: DAY,
-        ledger: w.ledger, ledgerComplete: true, inventory: w.inventory, batches: w.batches, computeTotals: store.totals }, over || {});
+        ledger: w.ledger, ledgerComplete: true, stockComplete: true, inventory: w.inventory, batches: w.batches, computeTotals: store.totals }, over || {});
 }
 const edit = (w, f) => { const ls = JSON.parse(JSON.stringify(w.order.products)); f(ls); return ls; };
 const plan = (w, newLines, over) => plain(AJ.build(inputOf(w, newLines, over)));
@@ -469,6 +469,7 @@ test("R-1 bad key, bad order, not completed, bad time, bad text, bad condition, 
     assert.equal(refused(w, nl, { now: "2026-06-20" }).reason, "bad-time");
     assert.equal(refused(w, nl, { date: ISO }).reason, "bad-time");
     for (const f of ["reason", "note", "actorUid"]) assert.equal(refused(w, nl, { [f]: 5 }).reason, "bad-text", f);
+    assert.equal(refused(w, nl, { actorUid: "" }).reason, "bad-text", "an adjustment nobody is accountable for is not recorded");
     assert.equal(refused(w, nl, { condition: "broken" }).reason, "bad-condition");
     for (const bad of [false, undefined, "yes"]) assert.equal(refused(w, nl, { ledgerComplete: bad }).reason, "ledger-incomplete");
     assert.equal(refused(w, nl, { ledger: null }).reason, "ledger-incomplete");
@@ -550,6 +551,50 @@ test("R-6 a doc over Firestore's size limit is refused here", () => {
 });
 
 // ---------------------------------------------------------------------------- reflect
+
+test("R-7 (sweep of PR #230) reason and note are capped at 500 characters AFTER trimming and brace neutralising; every ledger row would carry a copy", () => {
+    const w = world();
+    const nl = edit(w, (l) => { l[0].quantity = 4; });
+    assert.equal(refused(w, nl, { reason: "r".repeat(500), note: "n".repeat(500) }).ok, true, "exactly 500 is fine");
+    assert.equal(refused(w, nl, { reason: "  " + "r".repeat(500) + "  " }).ok, true, "spaces around the text do not count");
+    const a = refused(w, nl, { reason: "r".repeat(501) });
+    assert.equal(a.reason, "text-too-long");
+    assert.deepEqual(a.errors, ["The reason is too long. Use at most 500 characters"]);
+    const b = refused(w, nl, { note: "n".repeat(501) });
+    assert.deepEqual(b.errors, ["The note is too long. Use at most 500 characters"]);
+    const both = refused(w, nl, { reason: "r".repeat(501), note: "n".repeat(501) });
+    assert.equal(both.errors.length, 2, "both are reported at once");
+    assert.equal(refused(w, nl, { note: "x".repeat(400000) }).reason, "text-too-long", "the 400 KB note that used to build a 1.6 MB request");
+});
+
+test("R-8 (sweep of PR #230) stockComplete must be exactly true: a half-loaded inventory or batch store would turn a live product into a deleted one", () => {
+    const w = world();
+    const nl = edit(w, (l) => { l[0].quantity = 3; });
+    for (const bad of [false, undefined, null, "yes", 1, {}]) assert.equal(refused(w, nl, { stockComplete: bad }).reason, "stock-incomplete", String(bad));
+    // The reason this flag exists: with the product missing from a PARTIAL inventory the return is planned as a write-off.
+    const partial = world(); delete partial.inventory["PRD-001"];
+    const wrong = plan(partial, edit(partial, (l) => { l[0].quantity = 3; }));
+    assert.deepEqual(wrong.notRestocked, ["Tomato"], "complete store, product really gone: written off (Q-AJ-2)");
+    assert.equal(refused(partial, edit(partial, (l) => { l[0].quantity = 3; }), { stockComplete: false }).reason, "stock-incomplete", "partial store: refused, not written off");
+    // the check comes after the ledger check and before any line work, so an incomplete store never reaches the lines
+    assert.equal(refused(w, [], { stockComplete: false }).reason, "stock-incomplete");
+    assert.equal(refused(w, nl, { stockComplete: false, ledgerComplete: false }).reason, "ledger-incomplete");
+});
+
+test("R-9 (sweep of PR #230) two lines with no productId would share one allocation (the second gets the first's money): refused; one such line is safe", async () => {
+    const mk = (extra) => [Object.assign({ name: "Custom A", price: 10, quantity: 2, taxable: false, taxPercent: 0, discountType: "flat", discountValue: 0 }, extra),
+                           { name: "Custom B", price: 20, quantity: 3, taxable: false, taxPercent: 0, discountType: "flat", discountValue: 0 }];
+    const two = world({ lines: mk() });
+    assert.equal(refused(two, edit(two, (l) => { l[0].quantity = 1; })).reason, "bad-order", "return from A would be priced as B");
+    assert.equal(refused(two, edit(two, (l) => { l[1].quantity = 2; })).reason, "bad-order", "even the line that happens to come out right");
+    const one = world({ lines: [mk()[0], line({ productId: "PRD-002", name: "Onion", price: 30, quantity: 2, taxable: false, taxPercent: 0 })] });
+    const p = plan(one, edit(one, (l) => { l[0].quantity = 1; }));
+    assert.equal(p.ok, true, JSON.stringify(p));
+    const ret = p.txDocs.find((d) => d.kind === "return");
+    assert.equal(ret.net, -10, "one name-only line: the unit is priced at its own 10");
+    assert.deepEqual(p.notRestocked, ["Custom A"]);
+    assert.equal((await apply(dbOf(one), p)).ok, true, "the real server accepts it");
+});
 
 test("F-1 reflect reads the server's own answer into the stored order, rows, stock and batches", async () => {
     const w = world();
@@ -666,7 +711,7 @@ test("M-2 MONKEY: junk inputs never throw and never produce an ok plan", () => {
     const rnd = prng(7);
     const junk = [undefined, null, 0, -1, NaN, "", "x", "{{", [], {}, [[]], { products: 5 }, () => 1, true, 1e308, { a: { b: [1, 2, { c: null }] } }];
     const w = world();
-    const fields = ["key", "order", "newLines", "reason", "condition", "note", "actorUid", "now", "date", "ledger", "ledgerComplete", "inventory", "batches", "computeTotals"];
+    const fields = ["key", "order", "newLines", "reason", "condition", "note", "actorUid", "now", "date", "ledger", "ledgerComplete", "stockComplete", "inventory", "batches", "computeTotals"];
     for (let i = 0; i < 400; i++) {
         const inp = inputOf(w, edit(w, (l) => { l[0].quantity = 3; }));
         const n = 1 + Math.floor(rnd() * 3);
