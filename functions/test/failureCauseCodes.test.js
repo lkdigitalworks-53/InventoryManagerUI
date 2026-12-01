@@ -44,7 +44,12 @@ test("C-2 every server code is a known person-facing cause or an app bug, for co
         const rest = plain(FC.forRestock({ error: code }, "P"));
         const add = plain(FC.forAddProduct({ error: code }, "P"));
         const ord = plain(FC.forCreateOrder({ error: code }, "P"));
-        assert.ok(comp.text && rest.text && add.text && ord.text, code);
+        const adj = plain(FC.forAdjustOrder({ error: code }, "P"));
+        assert.ok(comp.text && rest.text && add.text && ord.text && adj.text, code);
+        // an adjustment (AO2) reads an existing order and stock like a completion: the same cause for every code a completion
+        // explains, except mint-exhausted (it mints nothing, so it is an app bug there); every other code is a bug
+        if (Object.prototype.hasOwnProperty.call(COMPLETION_KIND, code)) assert.equal(adj.kind, COMPLETION_KIND[code], "adjust order " + code);
+        else assert.equal(adj.kind, "bug", "adjust order " + code);
         // a new order, like an add, reads no existing record and consumes no stock (NO2): same kind as the add for every code
         assert.equal(ord.kind, add.kind, "create order " + code);
         if (Object.prototype.hasOwnProperty.call(COMPLETION_KIND, code)) {

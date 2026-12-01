@@ -105,4 +105,31 @@ TestCase {
         verify(!OK.isRestockKey("createOrder:1781000000000-abcdefabcdef"))
         verify(!OK.isAddProductKey("createOrder:1781000000000-abcdefabcdef"))
     }
+
+    // ── adjust order (atomic-ops AO2) ──────────────────────────────────────
+
+    function test_adjustOrderKey_accepts_a_plain_token_only_and_is_not_fooled_by_another_key() {
+        var n = "1781000000000-abcdefabcdef"
+        compare(OK.adjustOrderKey(n), "adjustOrder:" + n)
+        var bad = ["", "a/b", "a~b", "a b", "é", null, undefined, 5]
+        for (var i = 0; i < bad.length; ++i) compare(OK.adjustOrderKey(bad[i]), "", String(bad[i]))
+        verify(OK.isAdjustOrderKey("adjustOrder:" + n))
+        var other = ["", "adjustOrder:", "restock:" + n, "addProduct:" + n, "createOrder:" + n, "completeOrder:ORD-001:1", "AdjustOrder:" + n, null, 5]
+        for (var j = 0; j < other.length; ++j) verify(!OK.isAdjustOrderKey(other[j]), String(other[j]))
+        verify(!OK.isCreateOrderKey("adjustOrder:" + n))
+    }
+
+    function test_adjust_ids_carry_the_nonce_and_refuse_junk() {
+        var n = "1781000000000-abcdefabcdef"
+        compare(OK.adjustTxId(n, "r", 0), "tx-r-adj-" + n + "-0")
+        compare(OK.adjustTxId(n, "s", 2), "tx-s-adj-" + n + "-2")
+        compare(OK.adjustTxId(n, "pa", 1), "tx-pa-adj-" + n + "-1")
+        compare(OK.adjustRepairBatchId(n, 3), "BAT-RPR-ADJ-" + n + "-3")
+        compare(OK.adjustTxId("", "r", 0), "")
+        compare(OK.adjustTxId(n, "x", 0), "")
+        compare(OK.adjustTxId(n, "r", -1), "")
+        compare(OK.adjustTxId(n, "r", 1.5), "")
+        compare(OK.adjustRepairBatchId("a b", 0), "")
+        compare(OK.adjustRepairBatchId(n, -1), "")
+    }
 }

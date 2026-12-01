@@ -1,21 +1,23 @@
-# CHECKPOINT: 2026-11-30 PR #225 (AO1 adjustOrder) full review sweep - resume here
+# CHECKPOINT: 2026-12-01 AO2 (adjust-order client plan, pure and dormant) - resume here
 
-**Branch:** `feat/2026-11-29-ao1-adjust-order-server-op` (PR #225), head before the sweep `127aedf`.
-**Ask (2026-11-30):** full deep sweep of PR #225 (superpowers code review, qt-qml-review, ponytail audit), fixes in the same PR, no parallel agents, quality and product robustness first, done/next at the end. Caveman mode.
-**Commit email:** `lkdigitalworks@gmail.com` (Project instructions in force; KNOWN-ISSUES 178 awaits the owner's confirmation).
-**Previous checkpoint archived:** `docs/superpowers/specs/2026-11-30-ao1-built-prev-CHECKPOINT.md`.
+**Branch:** `feat/2026-12-01-ao2-adjust-order-client-plan` (base `main` @ `a3d7a71`-era tip, PR #225 merged).
+**Ask (2026-12-01):** take the next task of the atomic-operations roadmap after PR #225: design in-session, implement, quality and product robustness first, work split to finish in one turn, out-of-scope findings documented, done/next shown at the end. Caveman-full replies.
+**Commit email:** `taher.lkdw@gmail.com` (the task prompt: every commit, "do not consider previous commits"). Q-AO-5 said `lkdigitalworks@gmail.com`; KNOWN-ISSUES 178 note and Q-AJ-3 ask the owner to confirm one.
+**Previous checkpoint archived:** `docs/superpowers/specs/2026-12-01-ao2-built-prev-CHECKPOINT.md`.
+**Skills invoked:** superpowers:brainstorming (design in-session, decisions D-AJ-1..12), qt-qml (helper rules, ES5, no reserved words), qt-ui-design (no UI in this slice; n/a), ponytail (smallest change: pure layer only, no store edits).
 
 ## Steps
-- [x] 1. Fresh clone; PR read (5 commits, 17 files). Baseline functions 2516/2516.
-- [x] 2. Read `checkAdjustOrder` against the engine (`applyOperation`), the shared validators, `movementLogic`, the real client writers (`_tryAdjustOrder`, `TransactionStore` builders, `StockBatchStore` restore/consume/topUp, `CompletionPlan` repair ids, `OrdersStore` import), the role gate and every new test.
-- [x] 3. F1 FIXED: clamp on an increase passed and stored an unplanned quantity. Test first (V-6 +6 rows, B-11 red), then a one-line fix in `deltaOk`; monkey invariant tightened; emulator shape case +1 row.
-- [x] 4. Gate wording corrected (index.js comment, handler test header, design D-AO-9); KNOWN-ISSUES 183.
-- [x] 5. `invalid-adjustment` pinned in `failureCauseCodes` C-1 and `tst_FailureCause` R3b.
-- [x] 6. Docs: design (D-AO-7, D-AO-9, section 6 C-AO-1..4, Q-AO-5 note), KNOWN-ISSUES 178 note + 183-186, test plan, Skill 196 (rule 4, rule 9), STATUS section 23.
-- [x] 7. RUN: functions 2517/2517, CI scripts 1199/1199. QML and emulator rows are CI only.
-- [x] 8. Pushed; merged main twice (#224 DEP1: AO1 known issues 174-182 to 178-186; #227: AO1 skill to 196). CI on `398a670` ALL GREEN 6208/6208 (QML 3434, Functions 2517, Rules 129, E2E 128 incl. the clamp row); CI scripts 1234/1234 local.
-- [x] 9a. Owner answers 2026-11-30: Q-AO-1 yes, Q-AO-2 NO staff import/export of any data, Q-AO-3 refuse offline, Q-AO-4 refuse on conflict, Q-AO-5 `lkdigitalworks@gmail.com` in every commit message. Recorded in the design, KNOWN-ISSUES 178/179, new 187 (staff can import/export today: slice IE1, own PR).
-- [ ] 9b. Owner: review and merge; deploy functions when convenient (dormant).
+- [x] 1. Fresh clone; roadmap (`ATOMIC-OPERATIONS-STATUS.md` section 23) says AO2 is next; no AO2 branch existed.
+- [x] 2. Read the AO1 design, `checkAdjustOrder`, `_tryAdjustOrder`, `OrderAdjust`, `OrderMath`, the `TransactionStore` builders, `StockBatchStore` restore/consume/topUp, `OrdersStore.applyAdjustment`, the existing planners and their tests.
+- [x] 3. Design: `specs/2026-12-01-ao2-adjust-order-client-plan-design.md` (D-AJ-1..12, Q-AJ-1..3).
+- [x] 4. Keys and ids, `forAdjustOrder`, label (`OperationKeys.js`, `FailureCause.js`, `DescribeItem.js`).
+- [x] 5. `qml/helper/AdjustPlan.js` (`build`, `reflect`, `totalsFromEntries`).
+- [x] 6. Tests: `functions/test/adjustPlan.test.js` 40/40 RUN; drift guards vs the real store bodies; 600-edit monkey through the real server; 30/30 hand mutants (1 survivor -> B-19 -> killed); `tests/tst_AdjustPlan.qml` + 3 twins extended (harness green, real runner in CI).
+- [x] 7. Two older guards updated for this event (`addProductPlan` G-1, `adjustOrder` G-2); `failureCauseCodes` C-2 widened.
+- [x] 8. Docs: design, test plan, Skill 197 + index, KNOWN-ISSUES 188-192 and the 178 note, STATUS section 24, AGENTS, README.
+- [x] 9. RUN: functions 2557/2557, CI scripts 1234/1234, skills index current.
+- [ ] 10. Pushed; CI result to be read and recorded in the test plan section 5.
+- [ ] 11. Owner: review and merge; veto D-AJ-1..12; answer Q-AJ-1 (money), Q-AJ-2, Q-AJ-3 (commit email).
 
 ## Next slice
-AO2 client pure layer, now with the carried requirements C-AO-1 (no empty adjustment is ever sent) and C-AO-2 (nonce-derived repair-batch ids) built and tested; C-AO-3/4 belong to AO3.
+AO3: wire `DataModel._tryAdjustOrder` (and the import path) to `AdjustPlan`: complete ledger read, one `recordOperation("adjustOrder", ..., { awaitServer: true })`, `reflect` into the stores, `forAdjustOrder` in the dialog, refuse offline (Q-AO-3) and on conflict (Q-AO-4), C-AO-3/4, replace the dormancy guard with a wiring guard. Keep parity with KNOWN-ISSUES 190/191 in AO3's first PR unless the owner rules otherwise.

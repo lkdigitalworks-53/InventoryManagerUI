@@ -134,6 +134,31 @@ function forCreateOrder(rejection, name) {
     return forRejection(rejection, name)
 }
 
+// Same as forRejection, for a rejected ADJUST ORDER operation (atomic-ops AO2; return, exchange, quantity, price or discount
+// change of a COMPLETED order). A rejection writes nothing, so every text here may say "nothing was saved". `name` = the
+// product the rejected op touches ("" when unknown). A conflict means the order itself changed elsewhere: the edit is refused
+// and the person reopens the order, nothing is re-planned (owner answer Q-AO-4). An adjustment mints nothing, so
+// mint-exhausted is an app bug here.
+function forAdjustOrder(rejection, name) {
+    var code = (rejection && typeof rejection === "object") ? _str(rejection.error) : ""
+    var who = _str(name)
+    switch (code) {
+    case "conflict":
+        return { kind: "conflict", text: "This order was changed on another device. Nothing was saved. Close it, open it again and redo the edit" }
+    case "not-found":
+        return { kind: "missing", text: "The order, a product or a stock batch this edit needs was deleted on another device. Nothing was saved" }
+    case "insufficient-quantity":
+        return { kind: "stock", text: (who ? who + ": " : "") + "stock ran out before this edit could be saved. Nothing was saved" }
+    case "operation-too-large":
+        return { kind: "limit", text: "This edit changes too many lines to save in one step. Nothing was saved. Edit fewer lines at a time" }
+    case "request-id-in-use":
+        return { kind: "duplicate", text: "This request was already used for a different change. Try again" }
+    case "mint-exhausted":
+        return _bug(code)
+    }
+    return forRejection(rejection, name)
+}
+
 // The one wording for "the server refused your membership" (HTTP 403 `no-tenant-context`), shared by a
 // stuck write (forWriteError) and a lock acquire (lockState below) so the two can never drift. Never
 // "try again": retrying cannot help until an owner or admin restores the member.

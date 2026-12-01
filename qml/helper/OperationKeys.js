@@ -114,3 +114,40 @@ function createOrderKey(nonce) {
 function isCreateOrderKey(key) {
     return typeof key === "string" && key.indexOf("createOrder:") === 0 && createOrderKey(key.substring(12)) === key
 }
+
+// ---- adjust order (atomic-ops AO2, design 2026-12-01-ao2-adjust-order-client-plan-design.md) ----
+//
+// Same rules as the add and create keys: made ONCE at the tap, kept with the queued operation, so a resend replays the
+// first result (design AO1 D-AO-2: a random nonce, NOT derived from order + adjustments.length, because two phones adjusting
+// one order would share a derived key and the second would be told "done" for a change that never applied; the order's
+// `before` is the cross-device guard instead). The server enforces the prefix `adjustOrder:` for opType adjustOrder.
+function adjustOrderNonce(nowMs, random) {
+    return restockNonce(nowMs, random)
+}
+
+function adjustOrderKey(nonce) {
+    return _validNonce(nonce) ? "adjustOrder:" + nonce : ""
+}
+
+function isAdjustOrderKey(key) {
+    return typeof key === "string" && key.indexOf("adjustOrder:") === 0 && adjustOrderKey(key.substring(12)) === key
+}
+
+// Ids of the rows and batches one adjustment writes. All carry the operation nonce, so a replay (same key) produces the
+// same ids, two adjustments of one order never collide, and none can collide with a completion's `tx-s-<order>-<epoch>-<line>`
+// or the old random `tx-r-<ms>-<n>` ids (the segment after the tag is "adj", never a number). `tag` is "r" (return),
+// "s" (sale of added units) or "pa" (price_adjust); `index` counts the rows of that tag in this adjustment, from 0.
+// "" for a bad nonce, tag or index, so a caller can never send an id it built from junk.
+function adjustTxId(nonce, tag, index) {
+    if (!_validNonce(nonce) || (tag !== "r" && tag !== "s" && tag !== "pa")) return ""
+    if (typeof index !== "number" || !isFinite(index) || index < 0 || Math.floor(index) !== index) return ""
+    return "tx-" + tag + "-adj-" + nonce + "-" + index
+}
+
+// A batch the adjustment has to invent: a sellable one for returned units whose original batch is gone or never existed
+// (a pre-FIFO line), or an already-consumed one for added units the batches cannot cover (same idea as repairBatchId).
+function adjustRepairBatchId(nonce, index) {
+    if (!_validNonce(nonce)) return ""
+    if (typeof index !== "number" || !isFinite(index) || index < 0 || Math.floor(index) !== index) return ""
+    return "BAT-RPR-ADJ-" + nonce + "-" + index
+}
