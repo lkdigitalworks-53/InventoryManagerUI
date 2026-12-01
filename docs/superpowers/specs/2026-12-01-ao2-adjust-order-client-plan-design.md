@@ -23,7 +23,7 @@ Branch `feat/2026-12-01-ao2-adjust-order-client-plan`. Server contract: `specs/2
 | D-AJ-3 | `refundAmount` | Rounded to cents | Keep the raw float of today. The raw sum of `(net + tax) / qty * n` carries noise (20.9895 for 20.99) and is stored on the order's `adjustments[]`; rounding is the number the cashier hands over |
 | D-AJ-4 | Return of a deleted product | Written off: the ledger row is written, nothing is restocked, `notRestocked` names the product so AO3 can say so. Adding units of a deleted product is REFUSED (`product-gone`) | Refuse both. Today the return is written off and the add is silently skipped (nothing deducted: units given away free). Refusing the add fixes a real hole; refusing the return would trap an order |
 | D-AJ-5 | A lineage batch that is gone, or a pre-FIFO line | A clearly labelled SELLABLE repair batch with a literal id (what `restoreFifo` / `topUpOldest` made, now with a deterministic id) | Skip the restore: stock would exceed the batch total forever |
-| D-AJ-6 | Order with no `sale` row in the ledger | `tax` and `total` come from the lines and `legacyTotals: true` is returned | Today `totalsForOrder` always returns an object, so the order's total becomes the sum of the NEW rows only (see KNOWN-ISSUES 189). Dev state has no such orders; the fallback costs 3 lines |
+| D-AJ-6 | Order with no `sale` row in the ledger | `tax` and `total` come from the lines and `legacyTotals: true` is returned | Today `totalsForOrder` always returns an object, so the order's total becomes the sum of the NEW rows only (see KNOWN-ISSUES 203). Dev state has no such orders; the fallback costs 3 lines |
 | D-AJ-7 | Inputs the old path let through | Refused with a reason: duplicate or key-less lines, fractional or negative quantities, price above 1e9, bad discount, condition other than "", restock, damaged, braces in any stored string (`reserved-text`), stock too low (the old wording), a ledger not fully read | Keep lenient. Each of these either throws late on the server (a stuck write after the screen said done) or stores something the app cannot read back |
 | D-AJ-8 | Nothing to adjust | `{ ok: true, noop: true }`, nothing is sent (C-AO-1: the server refuses an adjustment with no ledger row) | Send and let the server refuse |
 | D-AJ-9 | `reflect(results)` | Reads ONLY the server's answer (works after a relaunch, when the plan is gone); refuses anything that is not exactly one order update plus at least one ledger row | Trust the plan. A half-understood answer must never reach the local store |
@@ -36,13 +36,13 @@ Branch `feat/2026-12-01-ao2-adjust-order-client-plan`. Server contract: `specs/2
 `build({ key, order, newLines, reason, condition, note, actorUid, now, date, ledger, ledgerComplete, inventory, batches, computeTotals })`.
 `order` is the stored order exactly as the store holds it (it is the compare-and-set `before`). `ledger` is that order's entries in the store's order (NEWEST FIRST: `firstSaleEvent` depends on it). `ledgerComplete` is true only when the whole ledger was read (`TransactionStore.hasMore` false): the order's tax and total are summed from it. `batches[productId]` is oldest first and includes zeroed batches. The input is never modified.
 
-## 4. Things the sweep of the old path showed (not fixed here; KNOWN-ISSUES 188..193)
+## 4. Things the sweep of the old path showed (not fixed here; KNOWN-ISSUES 202..206)
 
-The planner copies four behaviours of the old code on purpose, for parity, and the tests pin them: the refund rate reads the NEWEST sale row of the product (190), a flat line discount does not scale when quantity drops (191), `_stampedCategoryFor` is first-match (harmless), and the order's tax and total come from the ledger sum. They are listed so AO3 and the owner can decide with the money in view.
+The planner copies four behaviours of the old code on purpose, for parity, and the tests pin them: the refund rate reads the NEWEST sale row of the product (204), a flat line discount does not scale when quantity drops (205), `_stampedCategoryFor` is first-match (harmless), and the order's tax and total come from the ledger sum. They are listed so AO3 and the owner can decide with the money in view.
 
 ## 5. Questions for the owner (defaults in bold; none blocks the merge)
 
-- Q-AJ-1 (money): AO3 should keep parity with 190 in its first PR **(yes)**, then a separate slice changes the refund to the weighted average of ALL sale rows of the product, if you rule that the current rate is wrong.
+- Q-AJ-1 (money): AO3 should keep parity with 204 in its first PR **(yes)**, then a separate slice changes the refund to the weighted average of ALL sale rows of the product, if you rule that the current rate is wrong.
 - Q-AJ-2: a return of a deleted product is written off, not restocked, and AO3 says so in a toast **(yes)**.
 - Q-AJ-3 (process): the task prompt of this session says every commit carries `taher.lkdw@gmail.com` and "do not consider previous commits"; Q-AO-5 (2026-11-30) said `lkdigitalworks@gmail.com`. This slice follows the newer, explicit instruction. Please confirm one for good (KNOWN-ISSUES 178).
 

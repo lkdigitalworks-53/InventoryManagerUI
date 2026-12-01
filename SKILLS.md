@@ -5554,9 +5554,44 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 
 **The check:** `cd functions && node --test test/operationLogic.adjustOrder.test.js test/index.handlers.adjustOrderRole.test.js` is 31/31; `node --test` is 2517/2517.
 
-## Skill 197: A pure planner that replaces a multi-call writer is proven by running the OLD function bodies, and the old behaviours it copies are pinned and listed, not fixed
+## Skill 197: One table says who may do what; every gate asks it, and a role that is empty or unknown gets nothing
 
-**Why:** AO2 (the client plan for adjusting a completed order) replaces a dozen separate store calls with one list of ops. The risk is not the new code, it is a silent difference from the old arithmetic. Re-deriving the old numbers in the test only proves the test agrees with itself. Reading the old code for parity also showed four old behaviours that are wrong or doubtful (KNOWN-ISSUES 188-191); a parity slice must not quietly change money.
+**Why:** the role rules lived in four places that could drift: `AuthStore` flags, about ten `_hasAnyRole([...])` literals in `DataModel`, the gateway, and `firestore.rules`. Three flags (`canViewFinancials`, `canViewSuppliers`, `canOpenProductDetail`) were written `role !== "staff"`, which is TRUE for an empty or misspelled role: an unknown role saw cost and supplier data. Separately, "my order" meant two different things: New Order guessed the seller by display name, the Orders page filtered by the staff link, so a staff login with no linked profile booked sales it could never see (RA-F1/F2, docs/superpowers/specs/2026-11-29-role-access-audit-design.md).
+
+**Rules:**
+1. A capability is a name in `qml/helper/RolePolicy.js` `TABLE`. A QML gate is `RolePolicy.can(role, "name")`, never a role literal, and NO role literal is allowed in `AuthStore`, `DataModel` or a page. A lock such as "staff cannot change who sold this" is a capability (`reassignSeller`), never `!AuthStore.isStaffRole`: a negated role test is TRUE for an empty or unknown role, so it fails open (PR #228 review F2).
+2. Fail closed: `can()` is false for a non-string, an empty or unknown role, an unknown capability, and prototype names (`constructor`, `__proto__`): use `hasOwnProperty`, never `TABLE[name]` alone. Never write "everyone except X"; write who HAS it.
+3. A server or rules role list that mirrors a capability gets a parity test that PARSES the real file (`isOwnerOrAdmin` in `functions/index.js`, `REGISTER_ROLES`, `isLedgerReader` in the rules, `canManagePhotos`), as `rolePolicy.test.js` RP-13..15 do. Change the table, the server and the rules together.
+4. The matrix in the test is written out by hand, independent of the table, and also pins the owner's rulings (manager restocks; staff only approves their own pending orders). A test that derives its expectation from the code under test cannot fail.
+5. One definition of "mine". An order belongs to a staff login through the staff-record link (`appUid`) and nothing else; no guess by name. A login with no link is shown a notice (`AuthStore.staffUnlinked`, `StaffScope.UNLINKED_NOTICE`) and cannot sell: an empty page that looks like an error to retry is worse than a sentence that says what to do.
+6. Widening a role is a table row plus every UI entry point of the action: the card button, the dialog's own repeat of the check, and the DataModel gate. `RP-20` pins all three for restock.
+7. Client gating is not security. Say so in the matrix ("Enforced by" column) until the server enforces it (slice RA2).
+8. An empty list is not "nobody". `AuthStore.staffUnlinked` is claimed only when `StaffStore.listComplete` is true (every page in); while the roster loads, or after a failed load, the state is `staffLinkPending` with its own wording (`StaffScope.PENDING_NOTICE`). Set `hasMore = true` BEFORE blanking the list and in `clear()`, as `InventoryStore` does (PR #228 review F1).
+9. A locked picker never decides the value. For anyone who may not reassign the seller, New Order reads the seller from the link (`AuthStore.currentStaffId`), not from the combo; and the combo list is built by `StaffPicker.build` (the one builder, also used by order detail) so the person's own profile stays selectable when it is on leave or suspended. A hand-copied loop that skips non-active staff books "Sold by (none)" and the order vanishes from its author (PR #228 review F3).
+
+**The check:** `cd functions && node --test test/rolePolicy.test.js`. Hand mutants over the table, the gates and the wiring: 11 of 11 killed, plus 12 of 12 for the review fixes (RA1a test plan).
+
+## Skill 198: A role decision is an allow-list flag, bound at every entry point, closed and guarded when access ends, and pinned by scans of the buttons and the sinks
+
+**Why:** IE1. The owner decided staff get no import or export. The app showed Import/Export to every role on two pages, and a staff export carried cost and supplier columns that staff cannot see anywhere else.
+
+**Rules:**
+1. The decision is an allow-list row in `RolePolicy.js` (Skill 197), never `role !== "staff"`: an empty, unknown or wrong-case role must get nothing. Pin the flag's exact expression and the row's role grid in a test.
+2. Bind every entry point (`visible: root.canX`) and default the page property to `false`, so a page someone forgets to wire shows nothing rather than everything.
+3. Find the ONE place the action actually runs (every export builder is called only from `exportSheet.onFormatSelected`) and refuse there first: a role can drop while a sheet is open. Prove "only from there" in the test by counting callers.
+4. An import refuses at every step where time passes: before the file picker, when the picked file comes back, and at write time before the first write, with a message and no partial write.
+5. The scan counts the entry points per file. A new button fails the test until it is bound and listed, so the rule cannot rot silently.
+6. Say in the docs what a client gate does NOT close (the same writes through the server endpoints) and log the server half separately.
+7. Kill a mutant for every rule (unbind, default true, unwired page, each guard removed, a guard that falls through, the `!==` flag, a new unbound button).
+8. Hiding the button is not enough once a sheet is open: bind an `allowed` property to ONE predicate and close on it (`onAllowedChanged`). The predicate covers every way access ends (`AuthService.mayImportExport`: role AND no access block, since a removed member keeps the old role on the device).
+9. Check what a still-permitted role can actually finish. A manager may open the products import, but the overwrite handler refuses them: do not send those writes, and do not count them as done.
+10. Scan for the sinks, not only the buttons (who calls the writer, the reader, the bulk upsert), and anchor the gate pattern so `|| true` cannot pass. Run the real function bodies against stubs when the page cannot load in a test runner.
+
+**The check:** `node --test .github/scripts/__tests__/importExportRole*.test.js` (20 cases); `tests/tst_AuthStore.qml` in CI. On a device: `test-plans/2026-11-30-ie1-staff-no-import-export-test-plan.md`.
+
+## Skill 199: A pure planner that replaces a multi-call writer is proven by running the OLD function bodies, and the old behaviours it copies are pinned and listed, not fixed
+
+**Why:** AO2 (the client plan for adjusting a completed order) replaces a dozen separate store calls with one list of ops. The risk is not the new code, it is a silent difference from the old arithmetic. Re-deriving the old numbers in the test only proves the test agrees with itself. Reading the old code for parity also showed four old behaviours that are wrong or doubtful (KNOWN-ISSUES 202-191); a parity slice must not quietly change money.
 
 **Rules:**
 1. Extract the REAL store function bodies (`extractFunction`) into a `vm` with stubs for the store singletons, call them with the same arguments the old path used, and compare the planner's rows key for key and value for value (drift guards D-1..D-5). Strip only `txId`, `timestamp`, `date`.

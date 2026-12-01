@@ -84,6 +84,8 @@ QtObject {
     // Skill 39's "residual trade-off" note.
     property bool _resetPending: false
     property var _cursor: null
+    // True only when every page is in: an empty `staff` before this means "not loaded", never "nobody" (AuthStore.staffUnlinked).
+    readonly property bool listComplete: !hasMore && !loadingMore && !_resetPending
 
     function _daysAgoText(dateStr) {
         var d = new Date(dateStr)
@@ -358,6 +360,7 @@ QtObject {
 
     function clear() {
         _cancelRefresh()
+        hasMore = true   // nothing is loaded now, so the link must read "not known yet", not "none"
         staff = []
         activities = []
         removedNames = ({})
@@ -419,9 +422,9 @@ QtObject {
     function _resetAndFetch() {
         _cancelRefresh()
         if (loadingMore) { _resetPending = true; return }
+        hasMore = true   // before the roster is blanked, so listComplete is never true over an empty list
         staff = []
         activities = []
-        hasMore = true
         _cursor = null
         _fetchFromFirebase()
         _fetchRemovedFromFirebase(true)

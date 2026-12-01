@@ -204,4 +204,6 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 194: A Dependabot alert is ranked by what it can reach, fixed with the smallest lockfile change, and pinned by a floor test
 - 195: A ListView owns its delegate's position, so a delegate never sets `x` or anchors; the side margin lives inside the row
 - 196: A shape check on an open op type pins what every honest planner keeps; test the validator's pass-through, and delete a check the normalised op already implies
-- 197: A pure planner that replaces a multi-call writer is proven by running the OLD function bodies, and the old behaviours it copies are pinned and listed, not fixed
+- 197: One table says who may do what; every gate asks it, and a role that is empty or unknown gets nothing
+- 198: A role decision is an allow-list flag, bound at every entry point, closed and guarded when access ends, and pinned by scans of the buttons and the sinks
+- 199: A pure planner that replaces a multi-call writer is proven by running the OLD function bodies, and the old behaviours it copies are pinned and listed, not fixed

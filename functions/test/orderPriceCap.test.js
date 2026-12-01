@@ -188,6 +188,7 @@ function sheet(lines = cart()) {
     let rows = [], selected = [];
     const ctx = {
         OrderFlow: OF, Picker: NP, Object, Number, String, Math, Array, Intl, isNaN, isFinite, parseFloat,
+        AuthStore: { staffUnlinked: false }, StaffScope: { UNLINKED_NOTICE: "" },
         busy: false, _priceErrors: {}, _discountErrors: {}, _staffIds: [""],
         customerField: { text: "Asha" }, emailField: { text: "" }, phoneField: { text: "" }, errorLabel: { text: "" },
         channelCombo: { currentIndex: -1 }, staffCombo: { currentIndex: 0 }, OrderChannelStore: { channels: [] },

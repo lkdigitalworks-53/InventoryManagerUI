@@ -1,0 +1,158 @@
+# Role access audit and role logins - design (v3, 2026-11-30; every question ruled; RA1a built)
+
+Date 2026-11-29. Branch `feat/2026-11-29-role-access-audit`. Target matrix: `docs/ROLE-ACCESS.md`.
+Evidence below is from reading source; nothing was built or run (owner rule). Confirm each finding on a device or in
+CI before calling it fixed.
+
+## Existing docs (checked 2026-11-30; the first pass of this audit missed them)
+| Doc | What it holds | Status |
+|---|---|---|
+| `specs/2026-06-16-staff-role-restrictions-design.md` | APPROVED: what staff may and may not see; `appUid` link; client-only enforcement, server gap stated on purpose | Built. It is the source of the staff rows in `ROLE-ACCESS.md`. |
+| `specs/2026-06-12-staff-add-invite-uid-design.md` | Add Staff vs Invite by UID, copy-your-UID row | Built |
+| `specs/2026-10-24-s2f-authz-hardening-design.md`, `2026-10-26-s2f7-provision-member-design.md` | Member doc is the authority; provisionMember rules; peer-admin hierarchy | Built (#160-#165) |
+| `specs/2026-10-25-multi-role-login-design.md` + `-CHECKPOINT.md` | DRAFT, D1-D8 open, slices L1-L6, cross-actor matrix X1-X13, questions Q0-Q7. Owner said "after compliance features". | **Not approved, not built.** L3 (session lifecycle, #180) and L4a (refresh, #182) shipped from its sibling designs. |
+| `KNOWN-ISSUES.md` "No way to log in as staff / admin / manager" | `Gateway.provisioningAvailable` is still `false` (`Gateway.qml` L42) | Open |
+
+So: RA2 below IS slice L2 and RA3 contains L1 + L5. This doc does not replace the multi-role-login design; it
+supplies the owner rulings it was waiting for and adds what it lacked (the RA-F1/F2 staff-link bug, multi-workspace).
+Its non-goal "multi-tenant switching UI" is what this doc now challenges (section "Multi-workspace").
+
+## Owner rulings (2026-11-30)
+- Q-RA-1: real logins per role, created in the app. NO "view as role" switcher. No role picker on the login screen
+  (the role comes from the server's member doc, never from the user). RULED (owner: "correct").
+- Q-RA-2: server enforcement IN (= slice L2). RULED yes.
+- Q-RA-3: keep the staff-record link, guarantee it, show a visible unlinked notice, delete the name-match fallback. RULED yes.
+- Q-RA-4: manager may restock; may not add, edit or delete products. RULED yes.
+- Q-MT-1: ONE workspace per login for now (option a). RULED. Multi-workspace stays a separate future design.
+- Q-RA-5: A3. A staff login must be tied to a staff profile at invite time (pick an unlinked one or create one), plus a one-time "Link to profile" action. RULED.
+- Q-RA-6: server enforcement covers WRITES; reads stay open and are documented as a known limit. RULED ("go with limit").
+
+## Status (2026-11-30)
+- RA0 done. **RA1a built** (plan `plans/2026-11-30-ra1a-role-policy-staff-link.md`, test plan `test-plans/2026-11-30-ra1a-role-policy-test-plan.md`, Skill 197): one role table, manager restock, unlinked-staff notice and refusal, name-match deleted, fail-closed empty role.
+- **RA1b next:** A3 (invite/add dialog picks or creates the staff profile; "Link to profile" for existing logins), wording when provisioning is unavailable.
+- RA2 writes-only enforcement, RA3 logins + the one-workspace refusal (`already-in-another-workspace`, leave and cleanup fixes), RA4 rest of the button pass.
+- Correction to RA-F8: the "Staff added" message does say login access is not enabled yet (`_provisionErrorMessage`), so it is not silent. The real gap is that nothing links the login later; that is RA1b's "Link to profile". RA-F7 (manager sees salary?) is still unchecked (RA4). M5 is already in KNOWN-ISSUES ("users delete denied by rules").
+
+## Intent
+Make each of the four roles see and do exactly what the matrix says, on every screen and button, and make that hold
+even against a modified client. Then let people log in as each role without hand-editing. Why: staff report an empty
+Orders list; the role rules live in several places that can drift; role logins put real people behind those rules.
+
+Goals: one role table; staff always see their own orders; every button matches the matrix; server enforces what the UI hides.
+Non-goals: new roles, per-user custom permissions, production rollout (AGENTS rule 4: there is no production).
+Anti-goal: a UI that hides things the server still hands out (looks safe, is not).
+
+## Findings
+| ID | Sev | Finding | Evidence |
+|---|---|---|---|
+| RA-F1 | High | Staff see no orders when their login is not linked to a staff record. Link (`appUid`) is stamped only on the success path of `provisionStaffCredentials`. A member created through Invite Member, a failed provision, or a missing roster never gets it. `currentStaffId` is `""`, `ownOrders` returns `[]` (fail-closed), so Orders, Activity and the Profile count are all empty with no message. Matches the reported bug. | `AuthStore.currentStaffId`, `StaffScope.ownOrders`, `AuthService.qml` ~968, `InviteMemberDialog.qml` (no staffId) |
+| RA-F2 | High | Two definitions of "my order". New Order picks the staff by `currentStaffId`, then by a display-name match; the Orders page filters by `currentStaffId` only. An unlinked staff's order is stamped with a namesake or with `""` and is invisible to its author. | `NewOrderDialog.qml` ~140-150 vs `OrdersPage.qml` ~436 |
+| RA-F3 | High (security) | Role limits are mostly UI + `DataModel` only. Gateway enforces only: staff delete, `removed_staff`, photo cascade deletes, member provisioning, stock register. Not enforced server-side: delete/adjust/reopen order, add/update/restock product, add/update staff. Rules let any active member read orders, stock batches (cost) and staff. A staff token can do all of it through the endpoints. "Staff see own orders" is cosmetic. | `functions/index.js` `isOwnerAdminOnlyWrite`, `firestore.rules` generic read |
+| RA-F4 | Med | Manager can delete and adjust orders but cannot add or restock products. A gateway comment says restock paths are used by "non-owner roles". Intended or accidental? | `AuthStore.qml` flags, `DataModel.qml` gates, `functions/index.js` L190 |
+| RA-F5 | Med | Role lists are retyped in `AuthStore`, ~12 `_hasAnyRole` literals in `DataModel`, the gateway and the rules. Only the stock register has a parity test (`REGISTER_ROLES`). | Skill 142 rule 7 |
+| RA-F6 | Low | Tabs are not role-gated; staff reach Analysis (scoped to own sales). Fine if intended, but undocumented. | `Main.qml` ~370 comment |
+| RA-F7 | Low, verify | Manager sees the Staff roster. Is salary shown to a manager? Not checked. | `StaffPage`, `StaffDetailDialog` |
+| RA-F8 | Med | `provisioning-unavailable` shows "Staff added" and moves on: a staff record with no login and no retry, which feeds RA-F1. | `AuthService.qml` ~958 |
+
+## Decisions (ruled above; text kept for the trade-offs)
+**Q-RA-1. What does "login as different roles" mean?**
+- (a) Owner creates a login per role from inside the app (Add Staff / Invite) - already half-built; mostly RA-F1/F8 fixes plus a role picker.
+- (b) A role-aware login: after sign-in the app lands on a role home screen and shows who/what role you are.
+- (c) "View as role" switcher for the owner, to test the matrix without three accounts.
+Trade-off: (a) is real access, small. (b) is UX polish, small. (c) is the cheapest way to test but is a privilege-escalation surface if the client alone decides (a modified client could switch itself). My pick: (a) first, (b) cheap add-on, (c) NOT in the app; test with three real accounts. Say which you meant.
+
+**Q-RA-2. Is server enforcement (RA-F3) in this feature?**
+- In: gateway + rules + tests. Cost: biggest slice, touches restock/FIFO paths the gateway comment says non-owners use, needs a deploy to prove. Benefit: the matrix becomes true.
+- Out: UI fixes only. Cost: any staff token can still delete orders and read cost. Fine only while there are no real users.
+My pick: IN, as its own slice RA2, BEFORE role logins ship to real people. Fix the UI first (RA1, small, fast), then enforce.
+
+**Q-RA-3. How is a staff login tied to "my orders" (RA-F1/F2)?**
+- A: keep the staff-record link. Guarantee a record exists for every staff login (create or link at invite), delete the name-match fallback, and show a visible "your login is not linked, ask an admin" notice instead of an empty list. Keeps the business meaning "sold by me", including orders a manager books for you.
+- B: scope by the creator's uid on each order. Needs no roster, survives record deletion. But it changes the meaning: orders a manager attributes to staff X become invisible to X, and orders X books for someone else stay visible.
+- C: both (creator OR attributed). Most complete, most schema and test cost.
+My pick: A. The root defect is a silent fail-closed lookup; A fixes the lookup and makes the failure loud. B quietly changes what "mine" means.
+
+**Q-RA-4. Manager scope (RA-F4).** Can a manager add and restock products? Today no. In a shop the manager is usually the one who receives stock. If yes, `canManageInventory` and 4 DataModel gates change; if no, the gateway comment about non-owner restock needs checking. My pick: yes for restock only, no for add/edit/delete product. Your call.
+
+Defaults I took without asking (veto any): RolePolicy.js becomes the single role table with a parity test against the gateway and rules; staff keep the Analysis tab (own sales only); no new roles; commit email `tsadmin@gmail.com`.
+
+## How a staff member logs in after being added (Q1 answered)
+Today: **they cannot.** `provisioningAvailable = false` stops both Add Staff (with email + password) and Invite by UID before any
+request is sent; the staff record saves, the login does not (KNOWN-ISSUES, `Gateway.qml` L42). Dev workaround: create the Auth
+user and the `users/{uid}` + `members/{uid}` docs by hand in the console.
+After L1 (flip the flag, and only after L2 per the old design's R1): owner adds staff with email + temporary password -> the staff
+member opens the SAME login screen, signs in with email + password -> `_loadUserProfile` reads `users/{uid}`, then the member doc
+-> role and workspace come from the member doc. There is deliberately no role-based login screen: a role chosen by the user is
+either cosmetic or an escalation request. What we add is a role badge on landing, the visible "login not linked" notice, and a
+forced password change on first login (old design D2/L5).
+
+## Multi-workspace: what happens when one login belongs to several tenants
+Facts (read from source, not run):
+- M1. `users/{uid}` holds `tenants[]` but ONE active `tenantId`. There is no workspace picker or switcher anywhere (grep found none).
+- M2. `provisionMember` on an EXISTING account adds the tenant to `tenants[]` but keeps the old active `tenantId`
+  (`functions/index.js` ~L866: "never yank a user out of a workspace they're already active in"). So a person already in shop A who
+  is added to shop B as staff signs in, lands in A, and can never reach B. The member doc exists, the access is dead.
+- M3. `leaveCurrentTenant` sets `tenantId = ""` even when `tenants[]` still lists other shops. The next sign-in goes to
+  "Create your workspace", not to the other shop.
+- M4. A member suspended or removed in the shop their pointer names sees the blocked screen with only Retry/Sign out
+  (`AccessBlockedPage`), even if they are active in another shop. VERIFY on device.
+- M5. Staff delete calls `cleanupStaffAuthDocs`, which tries to delete `users/{uid}`; rules say `users` delete is `false`, so
+  that call can only fail (a console warning). VERIFY; if true it is dead code that reads as protection.
+- M6. Safe by design: the `users/{uid}` pointer is user-writable but only for navigation; the member doc decides authority
+  (Skill 142). So a client-driven switch is not a privilege hole as long as every switch re-verifies the member doc.
+- M7. Open cost of switching: stores, outbox and pending mints are per session. `2026-10-26-pending-mints-tenant-scope-design.md`
+  exists, and Skill 142 rule 11 records two earlier cross-shop leaks (name, roster) from late answers. A switch must flush
+  every store, drop stale callbacks and scope the outbox, or one shop's data shows in another.
+
+**Q-MT-1. One workspace per login, or several?**
+- (a) ONE per login for now. `provisionMember` refuses an email that already has an active membership elsewhere
+  (`already-in-another-workspace`, shown in plain words); an account with no workspace may be added. Fix M3 (leave goes to
+  onboarding only when `tenants[]` is empty), M5 (delete dead cleanup). Small, closes M2 loudly instead of silently. Cost: an owner
+  cannot be staff elsewhere with the same email; a consultant needs one email per shop.
+- (b) SEVERAL, with a picker at sign-in when `tenants[]` has more than one, and "Switch workspace" in Profile. Cost: a full feature
+  (picker UI, flush-on-switch, outbox and mint scoping, blocked-screen escape per M4, cross-shop leak tests). Benefit: matches what
+  the server already half-does.
+- (c) Several, but the last-used shop opens and you switch from Profile; no sign-in picker. Smaller than (b), same flush cost.
+My pick: (a) now, because the product has no production and no stated multi-shop user (AGENTS rule 4), and (b)/(c) is an
+independent project that would swallow this feature's slice budget. I would write (b) up as its own design, not build it here.
+Push back if you already know a person must work in two shops.
+
+**Q-RA-5. A staff login must be tied to a staff profile (Q-RA-3). How is the tie made at invite time?**
+- A1: Invite stays access-only; an admin links the login to a roster entry afterwards. Risk: forgetting it leaves the person
+  with an empty app (the notice makes it visible, not impossible).
+- A2: Invite auto-creates a minimal staff record. Risk: duplicates when the roster entry already exists (owner added the person
+  first, then invited).
+- A3: When the role is staff, the Invite/Add dialog must pick an existing unlinked profile or create one; no staff login without a
+  profile. Plus a one-time "Link to profile" action for logins that already exist. More dialog work, no empty state.
+My pick: A3.
+
+Defaults I am taking unless you veto: temporary password + forced change at first login (old D2/L5); staff keep the Analysis tab
+(own Current + Sold only, per the approved 2026-06-16 design); server table lives in `functions/lib/rolePolicy.js` with a client
+mirror and a parity test (same pattern as `REGISTER_ROLES`), which replaces my earlier "client-only RolePolicy.js".
+
+## Approaches for RA1 (client)
+1. Patch each gate in place. Smallest diff, leaves RA-F5 to drift again.
+2. `RolePolicy.js` (pure, `.pragma library`, same shape as `MemberPolicy.js` / `StockRegisterModel.js`), `AuthStore` flags and `DataModel` gates read it, parity test pins gateway + rules. Medium diff, kills the drift class. **Pick.**
+3. Generate flags from a JSON matrix shared with the functions. Cleanest, but a build step the repo does not have.
+
+## Slices (each fits one chat turn; order matters)
+- RA0 (done): audit + this design.
+- RA1 client, no server change: RA-F1/F2/F8 (A3 link, notice, delete name-match, no silent "Staff added"), manager restock (Q-RA-4),
+  client `RolePolicy.js` mirror + `AuthStore`/`DataModel` read it, button pass on screens already read, tests + test plan.
+- RA2 server (= old L2): `functions/lib/rolePolicy.js`, `authorize()` in every endpoint, `role-not-allowed`, staffId binding for
+  staff sales, rules review for orders/stock_batches/staff reads (old D4: decide read scope, see Q-RA-6 below), parity + handler + rules tests.
+- RA3 logins (= old L1 + L5 + Q-MT-1): flip `provisioningAvailable` only after RA2; first-login password change; role badge;
+  workspace behaviour per Q-MT-1; emulator E2E "owner provisions staff -> staff signs in".
+- RA4: remaining button-by-button pass, cross-actor matrix X1-X13 as emulator E2E, two-device test plan.
+
+**Q-RA-6 (needed before RA2).** Old design D4: rules let every active member READ orders, cost and staff. Accept and write it in
+`SECURITY.md` (UI-only hiding), or filter reads server-side? Given you answered "yes" to server enforcement for writes I need
+to know if reads are included. Filtering reads is a rewrite of how the app loads orders and stock batches (direct Firestore
+REST today); my pick is writes enforced now, reads documented as a known limit, reads in a later slice. Reversible, but
+say if you want it in.
+
+## Out of scope, noticed
+- Previous checkpoint named `lkdwtaher@gmail.com` as commit email; this session uses `tsadmin@gmail.com`. Owner to confirm.
+- Remote branch `feature/staff-login-provisioning` may overlap RA3; not reviewed.
+- Old multi-role-login design assumed PRs #159-#161 merged; they are (#160-#165). Its Q0 is already answered in-file (2026-10-31).
+- Rules comment says `stock_batches` (cost prices) is readable by every member (KNOWN-ISSUES, P1 S4a item 19): overlaps RA-F3.

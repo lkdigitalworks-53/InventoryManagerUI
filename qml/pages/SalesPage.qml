@@ -22,6 +22,8 @@ Item {
     property bool canViewFinancials: true
     property bool canViewSuppliers: true
     property bool canViewAllSales: true
+    // Import and export buttons (KNOWN-ISSUES 188). Default false: a page nobody wired shows neither.
+    property bool canImportExport: false
     property string currentStaffId: ""
     property string currentStaffName: ""
 
@@ -247,6 +249,7 @@ Item {
             IconActionButton {
                 variant: "glass"
                 iconName: "export"
+                visible: root.canImportExport
                 label: qsTr("Export analysis")
                 // Multi-sheet workbook: one sheet per report view (bug 11).
                 onClicked: root.exportRequested(root.buildAnalysisWorkbook())

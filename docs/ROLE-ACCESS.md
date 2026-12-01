@@ -1,0 +1,54 @@
+# Role access (as built, 2026-11-29)
+
+Status: **the client matches this table as of RA1a (2026-11-30, review fixes 2026-12-01), read from source and Node-tested, not yet seen on a device.** The one table in code is `qml/helper/RolePolicy.js` (Skill 197); a parity test pins it to the server and rules. This is the matrix the owner approved. Rows marked WARN are gaps still open (server enforcement of writes is slice RA2); they are listed in `docs/superpowers/specs/2026-11-29-role-access-audit-design.md` (RA-F1..F8). Where this file and the code disagree, the code is the bug: change the table in `RolePolicy.js`, this file and the server/rules together.
+
+Roles (the only four; `functions/index.js` VALID_ROLES, `firestore.rules` roleIsValid, `AccessState.js`):
+`owner`, `admin`, `manager`, `staff`. A member must also be `status == active`.
+
+Who enforces what: **UI** = `AuthStore` flags bound in `Main.qml`; **Client** = `DataModel.qml` `_can(capability)` gate;
+**Server** = Cloud Function gateway; **Rules** = `firestore.rules`. Only Server/Rules stop a modified client.
+
+| Capability | owner | admin | manager | staff | Enforced by |
+|---|---|---|---|---|---|
+| See Orders list | all | all | all | **own only** (`staffId` = linked staff record). A staff login with NO linked record (once the staff list has loaded) sees a notice, an empty list, and cannot place an order; while the staff list is still loading, New Order refuses with a \"not loaded yet, try again\" sentence | UI only |
+| Create order | yes | yes | yes | yes if linked, attributed to self (picker locked); no name-guess any more | UI only |
+| Change who an order is sold by ("Sold by" picker, New Order and order detail) | yes | yes | yes | no, sells as their own linked profile | UI only |
+| Approve a PENDING order | all | all | all | own | UI only |
+| Bulk approve all | yes | yes | yes | no | UI only |
+| Delete order | yes | yes | yes | no | UI + Client; WARN not Server |
+| Adjust order / reopen completed | yes | yes | yes | no | UI + Client; WARN not Server |
+| Open order detail | yes | yes | yes | own only | UI only |
+| See Stock list | yes | yes | yes | yes, no cost, no supplier | UI only |
+| Open product detail / edit dialog | yes | yes | yes | no | UI only |
+| Add / edit / delete product | yes | yes | no | no | UI + Client; WARN not Server (photo cascade delete: owner/admin on Server) |
+| Restock a product | yes | yes | **yes** (owner ruling 2026-11-30) | no | UI + Client (card button, dialog check, DataModel); WARN not Server |
+| Dashboard | yes | yes | yes | yes, no financial KPIs | UI only |
+| Analysis (Sales) tab | yes | yes | yes | own sales only, no financials, no suppliers | UI only |
+| Financial views (Value, Purchased, Revenue, Profit, cost) | yes | yes | yes | no | UI only |
+| Supplier names anywhere | yes | yes | yes | no | UI only |
+| See Staff page | yes | yes | yes | no | UI only |
+| Add / edit staff | yes | yes | no | no | UI + Client; WARN not Server |
+| Delete staff | yes | yes | no | no | UI + Client + Server |
+| Invite member / create staff login | yes | yes | no | no | UI + Client + Server |
+| Roles a member may hand out | admin, manager, staff | manager, staff | none | none | Client + Server + Rules |
+| Change / remove a member | any non-owner | manager, staff only | no | no | Client + Rules (judged on target's CURRENT role) |
+| Import and export spreadsheets (any data) | yes | yes | yes | **no** (owner ruling 2026-11-30) | UI + Client (buttons, sheets, picked file); WARN not Server. A manager's products import still ADDS new products (open owner call, KNOWN-ISSUES 188) |
+| Stock register (ledger) | yes | yes | yes | no | UI + Server + Rules (the model for the rest) |
+| Rename workspace | yes | no | no | no | UI + Rules |
+| Leave workspace | no (would orphan it) | yes | yes | yes | UI + Rules |
+| Read orders / stock batches / staff docs directly | yes | yes | yes | **yes** WARN | Rules allow any active member |
+
+## Not yet audited at button level (RA4)
+Order detail sub-actions (the Sold-by picker is `enabled: canReassignSeller`; other buttons unchecked), staff detail (is salary visible
+to manager?), restock dialog entry points, Activity feed rows, notification routing, FAB per tab.
+
+## Login and workspace (as built)
+- One login screen for every role (email/password or Google). Role and workspace come from the server's member doc, never from the user.
+- Creating a non-owner login is **not possible yet**: `Gateway.provisioningAvailable = false` (`Gateway.qml` L42). See the design.
+- `users/{uid}` has ONE active `tenantId` plus `tenants[]`; there is no workspace switcher. Adding an existing account to a second
+  shop adds it to `tenants[]` only, so that membership is unreachable. Target decision: Q-MT-1 in the design.
+
+## Rules of the table
+- Fail closed: an empty, unknown or misspelled role has NO capability. (Before RA1a an empty role saw financial, supplier and product-detail data.)
+- The orders a staff member "owns" are the ones whose `staffId` is the staff record linked to their login (`appUid`). Nothing else links them.
+- Client rows say "UI only" because a modified client can ignore the UI. Slice RA2 moves writes to the server; **reads** (orders, cost batches, staff) stay open to every active member by the owner's ruling of 2026-11-30 and are listed in `SECURITY.md`.

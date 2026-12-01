@@ -604,7 +604,9 @@ App {
                         canApprovePending: AuthStore.canApprovePending
                         canDeleteOrders: AuthStore.canDeleteOrders
                         canViewAllSales: AuthStore.canViewAllSales
+                        canImportExport: AuthStore.canImportExport
                         currentStaffId:  AuthStore.currentStaffId
+                        staffUnlinked:   AuthStore.staffUnlinked
                         onAddOrderClicked: newOrderDlg.open()
                         onOrderDetailsClicked: function(orderId) { orderDetail.openFor(orderId) }
                         onDeleteOrderClicked: function(orderId) {
@@ -650,8 +652,10 @@ App {
                         anchors.fill: parent
                         compact: app.compact
                         canManageInventory: AuthStore.canManageInventory
+                        canRestock: AuthStore.canRestock
                         canOpenProductDetail: AuthStore.canOpenProductDetail
                         canViewFinancials: AuthStore.canViewFinancials
+                        canImportExport: AuthStore.canImportExport
                         onAddProductClicked: addProductDlg.open()
                         onRestockClicked: function(pid) { restockDlg.openFor(pid) }
                         onViewProductClicked: function(pid) { editProductDlg.openFor(pid, false) }
@@ -704,6 +708,7 @@ App {
                         canViewFinancials: AuthStore.canViewFinancials
                         canViewSuppliers:  AuthStore.canViewSuppliers
                         canViewAllSales:   AuthStore.canViewAllSales
+                        canImportExport:   AuthStore.canImportExport
                         currentStaffId:    AuthStore.currentStaffId
                         currentStaffName:  AuthStore.displayName
                         // SalesPage hands us the active-view payload here so
@@ -1211,6 +1216,7 @@ App {
             showBackButton: true
             canManageStaff: AuthStore.canManageStaff
             canInviteMembers: AuthStore.canInviteMembers
+            canImportExport: AuthStore.canImportExport
             onBackRequested: staffPageOverlay.close()
             onAddStaffClicked: addStaffDlg.open()
             onStaffActionsRequested: staffActionSheet.open()
@@ -1336,7 +1342,15 @@ App {
         id: exportSheet
         // `kind` is set by the caller before open(): "orders" | "products" | "sales" | "staff".
         property string kind: "orders"
+        // IE1 (KNOWN-ISSUES 188, 200): closes by itself when the session may no longer export.
+        readonly property bool allowed: AuthService.mayImportExport
+        onAllowedChanged: if (!allowed) close()
         onFormatSelected: function(format) {
+            if (!AuthService.mayImportExport) {   // last check before any file is built
+                app.successMessage = qsTr("Export is not available for your account")
+                successToastTimer.restart()
+                return
+            }
             switch (kind) {
                 case "products": app._exportProducts(); break
                 case "orders":   app._exportOrders();   break

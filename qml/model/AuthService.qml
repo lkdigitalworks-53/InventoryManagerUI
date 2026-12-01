@@ -23,6 +23,9 @@ QtObject {
     // "unverified" | "moved" (AccessState). Main.qml shows AccessBlockedPage while this is non-empty (S2f-3).
     property string accessBlock: ""
     property string accessTenantName: ""
+    // IE1: may this session move spreadsheet data now? The role allows it AND no access-blocked screen is up (a removed
+    // or suspended member keeps the old role on the device, and an open sheet draws above that screen).
+    readonly property bool mayImportExport: AuthStore.canImportExport && accessBlock.length === 0
     // Bumped by every profile load and by sign-out: a late answer from an older load must not apply.
     property int _profileSeq: 0
     // True while a SILENT re-check (resume, token refresh, reconnect) is out. Unlike profileResolved it covers

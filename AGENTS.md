@@ -11,6 +11,9 @@ Each agent is scoped to a specific domain, enabling efficient parallel developme
 re-entrancy/double-submit bug class — started 2026-09-15, cross-check any new async orchestration
 work against it).
 
+**Role access:** `docs/ROLE-ACCESS.md` is the per-role matrix (as built, with gaps marked); design and findings in
+`docs/superpowers/specs/2026-11-29-role-access-audit-design.md`. Change a role gate => change the table in `qml/helper/RolePolicy.js` (Skill 197), the matrix, and any server/rules mirror in the same PR; `functions/test/rolePolicy.test.js` pins them.
+
 ---
 
 ## Session & Sandbox Conventions (established 2026-08-30)
@@ -1096,9 +1099,14 @@ env.
 ## Order adjustment operation (AO1, 2026-11-29)
 - `adjustOrder` is a server-only operation type (nothing in `qml/` sends it until AO3). Its structure is pinned in `functions/lib/operationLogic.js` `checkAdjustOrder` (error `invalid-adjustment`, an app bug in `FailureCause`); the planner (AO2) owns every field and amount. Only owner, admin and manager may send it (`canAdjustOrders` in `functions/index.js`). Decisions and open questions: `specs/2026-11-29-adjust-order-atomic-operation-design.md`; rules for adding a shape check: Skill 196.
 
+## Import and export by role (IE1, 2026-11-30)
+- Staff never import or export (owner decision). `AuthStore.canImportExport` reads the `importExport` row of `RolePolicy.js` (owner, admin, manager; Skill 197). Every Import/Export header button binds `visible: root.canImportExport`, each page's property defaults to `false`, and `Main.qml` wires the four pages.
+- Guards and open sheets read `AuthService.mayImportExport` (the role flag AND no access block): `ImportPreviewDialog` and the export format sheet close themselves when it turns false. Every export builder is called only from `exportSheet.onFormatSelected`, which refuses first; `ImportPreviewDialog` refuses in `pickAndStart`, `importFromUserPath` and `_apply`. A manager's product overwrites are not sent (`canManageInventory`).
+- A new import/export entry point or `XlsxService` caller must go through those two paths; `.github/scripts/__tests__/importExportRoleGate.test.js` fails until it does (Skill 198). The server half is open (KNOWN-ISSUES 188, 201).
+
 ## Order adjustment client plan (AO2, 2026-12-01)
-- `qml/helper/AdjustPlan.js` is the pure planner for the `adjustOrder` operation (branch `feat/2026-12-01-ao2-adjust-order-client-plan`, Skill 197): `build(input)` -> `{ ok, noop }` | plan `{ ops, orderAfter, txDocs, refundAmount, notRestocked, legacyTotals, predicted }` | `{ ok: false, reason }`; `reflect(results)` reads the server's answer; `totalsFromEntries` is the ledger sum. DORMANT: nothing outside `qml/helper` imports it until AO3 (guard `operationLogic.adjustOrder.test.js` G-2).
+- `qml/helper/AdjustPlan.js` is the pure planner for the `adjustOrder` operation (branch `feat/2026-12-01-ao2-adjust-order-client-plan`, Skill 199): `build(input)` -> `{ ok, noop }` | plan `{ ops, orderAfter, txDocs, refundAmount, notRestocked, legacyTotals, predicted }` | `{ ok: false, reason }`; `reflect(results)` reads the server's answer; `totalsFromEntries` is the ledger sum. DORMANT: nothing outside `qml/helper` imports it until AO3 (guard `operationLogic.adjustOrder.test.js` G-2).
 - Ids carry the operation nonce (`OperationKeys.adjustTxId`, `adjustRepairBatchId`). The caller passes the complete ledger of the order newest first, `batches` oldest first with zeroed ones, `computeTotals` (= `OrdersStore.computeOrderTotals`) and the local day; the planner reads no clock or store.
-- The ledger row builders in the planner are copies, held to the real `TransactionStore` builders by the drift guards in `functions/test/adjustPlan.test.js` (D-1..D-5). Change one side and that test fails; consolidate after AO3 (KNOWN-ISSUES 192).
-- Parity decisions copied from the old path and listed for the owner: KNOWN-ISSUES 190 (refund rate reads the newest sale row) and 191 (flat discount does not scale). Do not "fix" them inside AO3's swap.
+- The ledger row builders in the planner are copies, held to the real `TransactionStore` builders by the drift guards in `functions/test/adjustPlan.test.js` (D-1..D-5). Change one side and that test fails; consolidate after AO3 (KNOWN-ISSUES 206).
+- Parity decisions copied from the old path and listed for the owner: KNOWN-ISSUES 204 (refund rate reads the newest sale row) and 205 (flat discount does not scale). Do not "fix" them inside AO3's swap.
 

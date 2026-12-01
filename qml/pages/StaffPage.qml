@@ -14,6 +14,8 @@ Item {
     property bool compact: false
     property bool canManageStaff: true
     property bool canInviteMembers: false
+    // Import and export buttons (KNOWN-ISSUES 188). Default false: a page nobody wired shows neither.
+    property bool canImportExport: false
 
     signal addStaffClicked()
     signal inviteMemberClicked()
@@ -76,6 +78,7 @@ Item {
             IconActionButton {
                 variant: "glass"
                 iconName: "export"
+                visible: root.canImportExport
                 label: qsTr("Export staff")
                 onClicked: root.exportRequested()
             }

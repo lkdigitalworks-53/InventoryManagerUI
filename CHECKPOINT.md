@@ -1,23 +1,22 @@
-# CHECKPOINT: 2026-12-01 AO2 (adjust-order client plan, pure and dormant) - resume here
+# CHECKPOINT: 2026-12-01 PR #230 (AO2) full sweep - resume here
 
-**Branch:** `feat/2026-12-01-ao2-adjust-order-client-plan` (base `main` @ `a3d7a71`-era tip, PR #225 merged).
-**Ask (2026-12-01):** take the next task of the atomic-operations roadmap after PR #225: design in-session, implement, quality and product robustness first, work split to finish in one turn, out-of-scope findings documented, done/next shown at the end. Caveman-full replies.
-**Commit email:** `taher.lkdw@gmail.com` (the task prompt: every commit, "do not consider previous commits"). Q-AO-5 said `lkdigitalworks@gmail.com`; KNOWN-ISSUES 178 note and Q-AJ-3 ask the owner to confirm one.
-**Previous checkpoint archived:** `docs/superpowers/specs/2026-12-01-ao2-built-prev-CHECKPOINT.md`.
-**Skills invoked:** superpowers:brainstorming (design in-session, decisions D-AJ-1..12), qt-qml (helper rules, ES5, no reserved words), qt-ui-design (no UI in this slice; n/a), ponytail (smallest change: pure layer only, no store edits).
+**Branch:** `feat/2026-12-01-ao2-adjust-order-client-plan` (PR #230). Fixes go on this same branch (owner: "add fixes in the same PR"), no new branch.
+**Ask (2026-12-01):** full deep sweep of PR #230 (superpowers requesting-code-review, qt-qml-review, ponytail-audit), fixes in the same PR, no parallel agents, decide open questions (document what does not fit), quality and product robustness first, done/next at the end. Caveman-full replies.
+**Session rules (owner):** clone repo each session; push without asking; branch work; do NOT build or run the app; do NOT install Qt tools (CI is the QML verifier); every commit message contains `tsadmin@gmail.com`; tests + test plan for every change; docs/skills/agents/readme updated as needed; scope small so another account can resume from the remote branch.
+**Commit email:** this session `tsadmin@gmail.com` (in the message text and git identity). Earlier PR commit used `taher.lkdw@gmail.com`; before that `lkdigitalworks@gmail.com`, `allibaas1998@gmail.com`. Four emails now: owner must pick one (KNOWN-ISSUES 178 note, Q-AJ-3).
+**Previous checkpoints archived:** `docs/superpowers/specs/2026-12-01-ao2-sweep-prev-CHECKPOINT.md` (AO2 as built, pre-sweep), `2026-12-01-ie1-merged-prev-CHECKPOINT.md` (main after #229), `2026-12-01-ao2-built-prev-CHECKPOINT.md` (older).
+**Skills used:** requesting-code-review (inline, no subagent: owner said no parallel agents), qt-qml-review (linter + 6 missions done in sequence by hand), ponytail-audit (report format), ponytail full.
 
 ## Steps
-- [x] 1. Fresh clone; roadmap (`ATOMIC-OPERATIONS-STATUS.md` section 23) says AO2 is next; no AO2 branch existed.
-- [x] 2. Read the AO1 design, `checkAdjustOrder`, `_tryAdjustOrder`, `OrderAdjust`, `OrderMath`, the `TransactionStore` builders, `StockBatchStore` restore/consume/topUp, `OrdersStore.applyAdjustment`, the existing planners and their tests.
-- [x] 3. Design: `specs/2026-12-01-ao2-adjust-order-client-plan-design.md` (D-AJ-1..12, Q-AJ-1..3).
-- [x] 4. Keys and ids, `forAdjustOrder`, label (`OperationKeys.js`, `FailureCause.js`, `DescribeItem.js`).
-- [x] 5. `qml/helper/AdjustPlan.js` (`build`, `reflect`, `totalsFromEntries`).
-- [x] 6. Tests: `functions/test/adjustPlan.test.js` 40/40 RUN; drift guards vs the real store bodies; 600-edit monkey through the real server; 30/30 hand mutants (1 survivor -> B-19 -> killed); `tests/tst_AdjustPlan.qml` + 3 twins extended (harness green, real runner in CI).
-- [x] 7. Two older guards updated for this event (`addProductPlan` G-1, `adjustOrder` G-2); `failureCauseCodes` C-2 widened.
-- [x] 8. Docs: design, test plan, Skill 197 + index, KNOWN-ISSUES 188-192 and the 178 note, STATUS section 24, AGENTS, README.
-- [x] 9. RUN: functions 2557/2557, CI scripts 1234/1234, skills index current.
-- [ ] 10. Pushed; CI result to be read and recorded in the test plan section 5.
-- [ ] 11. Owner: review and merge; veto D-AJ-1..12; answer Q-AJ-1 (money), Q-AJ-2, Q-AJ-3 (commit email).
+- [x] 1. Clone, read AGENTS rules, PR #230 metadata: 1 commit, 22 files, +1767/-22, `mergeable_state: dirty` (branch based on #225, main moved by #228 RA1a and #229 IE1).
+- [x] 2. Merge `origin/main` into the branch (merge, not rebase: no force-push). Code files merged clean; 6 doc files conflicted.
+- [x] 3. Doc conflicts resolved, both sides kept. COLLISIONS renumbered: AO2 Skill 197 -> **199** (main owns 197 RolePolicy, 198 IE1); AO2 KNOWN-ISSUES 188-192 -> **202-206** (main owns 188, 200, 201). References fixed in AGENTS, README, STATUS section 24, design doc. Skills index regenerated.
+- [ ] 4. Push merge commit (so PR is mergeable and this checkpoint is remote).
+- [ ] 5. Run scripts + functions suites on the merged tree (no app build, no Qt).
+- [ ] 6. Deep review: AdjustPlan.js, OperationKeys/FailureCause/DescribeItem changes, tests, QML twins, drift guards, role gate vs RA1a `RolePolicy`.
+- [ ] 7. Fix findings with tests, test plan update, docs.
+- [ ] 8. Push, read CI, update PR description, final done/next.
 
-## Next slice
-AO3: wire `DataModel._tryAdjustOrder` (and the import path) to `AdjustPlan`: complete ledger read, one `recordOperation("adjustOrder", ..., { awaitServer: true })`, `reflect` into the stores, `forAdjustOrder` in the dialog, refuse offline (Q-AO-3) and on conflict (Q-AO-4), C-AO-3/4, replace the dormancy guard with a wiring guard. Keep parity with KNOWN-ISSUES 190/191 in AO3's first PR unless the owner rules otherwise.
+## Notes for the next session
+- If this file still shows step 4 open, the merge commit may not be on the remote: run `git fetch` and compare.
+- Open owner questions stay in `specs/2026-12-01-ao2-adjust-order-client-plan-design.md` (Q-AJ-1..3) until decided in step 7.

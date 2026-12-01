@@ -3,6 +3,8 @@ import QtQuick
 import QtCore
 
 import "../helper/SettingsPath.js" as SettingsPath
+import "../helper/RolePolicy.js" as RolePolicy
+import "../helper/StaffScope.js" as StaffScope
 
 QtObject {
     id: root
@@ -30,27 +32,30 @@ QtObject {
     property string country: ""
     property string postalCode: ""
 
-    readonly property bool canManageInventory: role === "owner" || role === "admin"
-    readonly property bool canManageStaff: role === "owner" || role === "admin"
-    readonly property bool canDeleteOrders: role === "owner" || role === "admin" || role === "manager"
-    readonly property bool canApproveAll: role === "owner" || role === "admin" || role === "manager"
+    // Every flag reads RolePolicy.js, the one role table (docs/ROLE-ACCESS.md). No role literal belongs here.
+    readonly property bool canManageInventory: RolePolicy.can(role, "manageInventory")
+    readonly property bool canRestock: RolePolicy.can(role, "restock")
+    readonly property bool canManageStaff: RolePolicy.can(role, "manageStaff")
+    readonly property bool canDeleteOrders: RolePolicy.can(role, "deleteOrders")
+    readonly property bool canApproveAll: RolePolicy.can(role, "approveAll")
+    readonly property bool canReassignSeller: RolePolicy.can(role, "reassignSeller")
     // Approving PENDING orders. Includes staff so they can clear their own
-    // backlog when auto-approve is off — but the Orders page scopes the action
+    // backlog when auto-approve is off, but the Orders page scopes the action
     // to each role's visible order set, so staff only ever approve their own.
-    readonly property bool canApprovePending: role === "owner" || role === "admin" || role === "manager" || role === "staff"
-    readonly property bool canViewSales: role === "owner" || role === "admin" || role === "manager"
-    readonly property bool canViewStaff: role === "owner" || role === "admin" || role === "manager"
-    readonly property bool canInviteMembers: role === "owner" || role === "admin"
+    readonly property bool canApprovePending: RolePolicy.can(role, "approvePending")
+    readonly property bool canViewSales: RolePolicy.can(role, "viewSales")
+    readonly property bool canViewStaff: RolePolicy.can(role, "viewStaff")
+    readonly property bool canInviteMembers: RolePolicy.can(role, "inviteMembers")
+    // Spreadsheet import and export of any data (owner decision 2026-11-30, KNOWN-ISSUES 188): never staff.
+    readonly property bool canImportExport: RolePolicy.can(role, "importExport")
 
     // ── Staff-role restriction flags ─────────────────────────────────────
-    // Every flag is permissive (true) for non-staff, so owner/admin/manager
-    // behavior is unchanged. Client-side UI gating only (server enforcement is
-    // the separately-planned P0 gateway).
-    readonly property bool isStaffRole:          role === "staff"
-    readonly property bool canViewFinancials:    role !== "staff"  // Value/Purchased/Revenue/Profit, cost, revenue
-    readonly property bool canViewSuppliers:     role !== "staff"  // supplier names anywhere
-    readonly property bool canViewAllSales:      role !== "staff"  // others' sales; staff see only their own
-    readonly property bool canOpenProductDetail: role !== "staff"  // the product detail/edit dialog
+    // Fail closed: an empty or unknown role (signed out, profile still loading) gets none of these, where they used to
+    // be true for anything that was not exactly "staff". Client-side UI gating; the server boundary is RA2.
+    readonly property bool canViewFinancials:    RolePolicy.can(role, "viewFinancials")  // Value/Purchased/Revenue/Profit, cost
+    readonly property bool canViewSuppliers:     RolePolicy.can(role, "viewSuppliers")   // supplier names anywhere
+    readonly property bool canViewAllSales:      RolePolicy.can(role, "viewAllSales")    // others' sales; staff see only their own
+    readonly property bool canOpenProductDetail: RolePolicy.can(role, "openProductDetail") // the product detail/edit dialog
 
     // The logged-in user's own staffId, resolved from the staff roster by
     // appUid. "" for non-staff / unlinked users. Referencing StaffStore.staff
@@ -60,6 +65,11 @@ QtObject {
         var _s = StaffStore.staff   // reactivity tie — re-resolve on roster change
         return StaffStore.findByAppUid(uid)
     }
+
+    // A staff login with no staff profile linked (RA-F1): the Orders page shows a notice, New Order refuses.
+    // Only claimed once the staff roster has fully loaded; before that it is staffLinkPending (never both).
+    readonly property bool staffUnlinked: StaffScope.unlinkedStaff(role, currentStaffId, StaffStore.listComplete)
+    readonly property bool staffLinkPending: StaffScope.linkPending(role, currentStaffId, StaffStore.listComplete)
 
     property Settings _settings: Settings {
         category: "AuthStore"

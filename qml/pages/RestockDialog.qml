@@ -98,18 +98,14 @@ BottomSheet {
     //  - if it was thrown after busy was set and before the answer, busy is cleared so the sheet cannot stick.
     function _confirm() {
         if (busy) return
-        // Defense in depth: the Restock button itself is already hidden
-        // from non-owner/admin users (InventoryPage's canManage, bound to
-        // AuthStore.canManageInventory — same role set as onRestockProduct's
-        // gate), so this isn't reachable via the normal UI today. But this
-        // dialog calls InventoryStore.restock directly, bypassing the
-        // logic.restockProduct signal (and its RBAC check) entirely — if
-        // this dialog is ever opened from anywhere else, or the button's
-        // visibility binding is ever forgotten in a future refactor,
-        // nothing else stands in the way. Mirrors onRestockProduct's exact
-        // check rather than relying solely on the button being hidden.
-        if (!AuthStore.canManageInventory) {
-            Toast.show("Only owner/admin can restock products")
+        // Defense in depth: the Restock button itself is already hidden from roles that may not restock
+        // (InventoryPage's canRestock, bound to AuthStore.canRestock, the same capability as onRestockProduct's gate),
+        // so this isn't reachable via the normal UI. But this dialog calls InventoryStore.restock directly, bypassing
+        // the logic.restockProduct signal (and its RBAC check) entirely: if this dialog is ever opened from anywhere
+        // else, or the button's visibility binding is forgotten in a refactor, nothing else stands in the way. So it
+        // repeats the check here.
+        if (!AuthStore.canRestock) {
+            Toast.show("Only owner, admin or manager can restock products")
             return
         }
         var settled = false

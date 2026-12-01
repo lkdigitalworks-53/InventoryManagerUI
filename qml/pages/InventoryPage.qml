@@ -13,8 +13,12 @@ Item {
 
     property bool compact: false
     property bool canManageInventory: true
+    // Restock is wider than the rest of inventory management: managers receive stock (owner ruling 2026-11-30).
+    property bool canRestock: true
     property bool canOpenProductDetail: true
     property bool canViewFinancials: true
+    // Import and export buttons (KNOWN-ISSUES 188). Default false: a page nobody wired shows neither.
+    property bool canImportExport: false
 
     signal addProductClicked()
     signal restockClicked(string productId)
@@ -58,12 +62,14 @@ Item {
             IconActionButton {
                 variant: "glass"
                 iconName: "import"
+                visible: root.canImportExport
                 label: qsTr("Import products")
                 onClicked: root.importRequested()
             },
             IconActionButton {
                 variant: "glass"
                 iconName: "export"
+                visible: root.canImportExport
                 label: qsTr("Export products")
                 onClicked: root.exportRequested()
             }
@@ -157,6 +163,7 @@ Item {
                         Layout.fillWidth: true
                         product: modelData
                         canManage: root.canManageInventory
+                        canRestock: root.canRestock
                         canOpenDetail: root.canOpenProductDetail
                         onViewClicked:    if (root.canOpenProductDetail) root.viewProductClicked(modelData.productId)
                         onEditClicked:    root.editProductClicked(modelData.productId)
@@ -218,6 +225,7 @@ Item {
         id: card
         property var product
         property bool canManage: true
+        property bool canRestock: true
         property bool canOpenDetail: true
 
         signal viewClicked()
@@ -332,7 +340,7 @@ Item {
                         id: restockBtn
                         Layout.preferredHeight: dp(28)
                         Layout.preferredWidth: restockLbl.implicitWidth + dp(20)
-                        visible: card.canManage
+                        visible: card.canRestock
                         radius: dp(Constants.radiusPill)
                         color: restockArea.pressed
                                 ? Qt.rgba(0.06, 0.72, 0.51, 0.22)
