@@ -1101,5 +1101,6 @@ env.
 
 ## Import and export by role (IE1, 2026-11-30)
 - Staff never import or export (owner decision). `AuthStore.canImportExport` is an allow-list (owner, admin, manager). Every Import/Export header button binds `visible: root.canImportExport`, each page's property defaults to `false`, and `Main.qml` wires the four pages.
-- Every export builder is called only from `exportSheet.onFormatSelected`, which refuses first; `ImportPreviewDialog` refuses in `pickAndStart` and again in `_apply` before any write. A new import/export entry point must do the same, and `.github/scripts/__tests__/importExportRoleGate.test.js` fails until it is bound and listed (Skill 197). The server half is open (KNOWN-ISSUES 188).
+- Guards and open sheets read `AuthService.mayImportExport` (the role flag AND no access block): `ImportPreviewDialog` and the export format sheet close themselves when it turns false. Every export builder is called only from `exportSheet.onFormatSelected`, which refuses first; `ImportPreviewDialog` refuses in `pickAndStart`, `importFromUserPath` and `_apply`. A manager's product overwrites are not sent (`canManageInventory`).
+- A new import/export entry point or `XlsxService` caller must go through those two paths; `.github/scripts/__tests__/importExportRoleGate.test.js` fails until it does (Skill 197). The server half is open (KNOWN-ISSUES 188, 201).
 
