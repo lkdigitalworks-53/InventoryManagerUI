@@ -18,6 +18,7 @@ var TABLE = {
     deleteOrders: NOT_STAFF,
     adjustOrders: NOT_STAFF,        // adjust an order, reopen a completed one
     approveAll: NOT_STAFF,          // bulk approve every pending order
+    reassignSeller: NOT_STAFF,      // change who an order is sold by (New Order and order detail "Sold by" pickers)
     approvePending: ROLES,          // staff too, scoped to their own orders by the page
     viewSales: NOT_STAFF,
     viewStaff: NOT_STAFF,

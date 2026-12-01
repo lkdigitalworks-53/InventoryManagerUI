@@ -38,6 +38,7 @@ QtObject {
     readonly property bool canManageStaff: RolePolicy.can(role, "manageStaff")
     readonly property bool canDeleteOrders: RolePolicy.can(role, "deleteOrders")
     readonly property bool canApproveAll: RolePolicy.can(role, "approveAll")
+    readonly property bool canReassignSeller: RolePolicy.can(role, "reassignSeller")
     // Approving PENDING orders. Includes staff so they can clear their own
     // backlog when auto-approve is off, but the Orders page scopes the action
     // to each role's visible order set, so staff only ever approve their own.
@@ -49,7 +50,6 @@ QtObject {
     // ── Staff-role restriction flags ─────────────────────────────────────
     // Fail closed: an empty or unknown role (signed out, profile still loading) gets none of these, where they used to
     // be true for anything that was not exactly "staff". Client-side UI gating; the server boundary is RA2.
-    readonly property bool isStaffRole:          role === "staff"
     readonly property bool canViewFinancials:    RolePolicy.can(role, "viewFinancials")  // Value/Purchased/Revenue/Profit, cost
     readonly property bool canViewSuppliers:     RolePolicy.can(role, "viewSuppliers")   // supplier names anywhere
     readonly property bool canViewAllSales:      RolePolicy.can(role, "viewAllSales")    // others' sales; staff see only their own
@@ -65,7 +65,9 @@ QtObject {
     }
 
     // A staff login with no staff profile linked (RA-F1): the Orders page shows a notice, New Order refuses.
-    readonly property bool staffUnlinked: StaffScope.unlinkedStaff(role, currentStaffId)
+    // Only claimed once the staff roster has fully loaded; before that it is staffLinkPending (never both).
+    readonly property bool staffUnlinked: StaffScope.unlinkedStaff(role, currentStaffId, StaffStore.listComplete)
+    readonly property bool staffLinkPending: StaffScope.linkPending(role, currentStaffId, StaffStore.listComplete)
 
     property Settings _settings: Settings {
         category: "AuthStore"

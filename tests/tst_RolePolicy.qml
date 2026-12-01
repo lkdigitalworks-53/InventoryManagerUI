@@ -16,6 +16,7 @@ TestCase {
         deleteOrders:      [1, 1, 1, 0],
         adjustOrders:      [1, 1, 1, 0],
         approveAll:        [1, 1, 1, 0],
+        reassignSeller:    [1, 1, 1, 0],
         approvePending:    [1, 1, 1, 1],
         viewSales:         [1, 1, 1, 0],
         viewStaff:         [1, 1, 1, 0],
@@ -86,17 +87,31 @@ TestCase {
         }
     }
 
-    // ---- StaffScope.unlinkedStaff ----
-    function test_only_a_staff_login_with_no_profile_is_unlinked() {
-        compare(Scope.unlinkedStaff("staff", ""), true)
-        compare(Scope.unlinkedStaff("staff", undefined), true)
-        compare(Scope.unlinkedStaff("staff", null), true)
-        compare(Scope.unlinkedStaff("staff", "STF-001"), false)
+    // ---- StaffScope.unlinkedStaff / linkPending (PR #228 review F1) ----
+    function test_only_a_staff_login_with_no_profile_and_a_loaded_roster_is_unlinked() {
+        compare(Scope.unlinkedStaff("staff", "", true), true)
+        compare(Scope.unlinkedStaff("staff", undefined, true), true)
+        compare(Scope.unlinkedStaff("staff", null, true), true)
+        compare(Scope.unlinkedStaff("staff", "STF-001", true), false)
         var others = ["owner", "admin", "manager", "", "x"]
         for (var i = 0; i < others.length; ++i) {
-            compare(Scope.unlinkedStaff(others[i], ""), false)
-            compare(Scope.unlinkedStaff(others[i], "STF-001"), false)
+            compare(Scope.unlinkedStaff(others[i], "", true), false)
+            compare(Scope.unlinkedStaff(others[i], "STF-001", true), false)
+            compare(Scope.linkPending(others[i], "", false), false)
         }
+    }
+    function test_roster_still_loading_is_pending_never_unlinked() {
+        var states = [false, undefined, null, "true", 1]
+        for (var i = 0; i < states.length; ++i) {
+            compare(Scope.unlinkedStaff("staff", "", states[i]), false)
+            compare(Scope.linkPending("staff", "", states[i]), true)
+            compare(Scope.linkPending("staff", "STF-001", states[i]), false)
+        }
+        compare(Scope.linkPending("staff", "", true), false)
+    }
+    function test_pending_notice_says_to_retry() {
+        verify(Scope.PENDING_NOTICE.indexOf("not loaded yet") >= 0)
+        verify(Scope.PENDING_NOTICE.indexOf("try again") >= 0)
     }
     function test_notice_says_what_is_wrong_and_what_to_do() {
         verify(Scope.UNLINKED_NOTICE.indexOf("not linked to a staff profile") >= 0)

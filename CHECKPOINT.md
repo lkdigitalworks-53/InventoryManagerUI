@@ -1,8 +1,8 @@
-# CHECKPOINT: 2026-11-30 RA1a built - resume here
+# CHECKPOINT: 2026-12-01 RA1a built, PR #228 review sweep fixed - resume here
 
 **Branch:** `feat/2026-11-29-role-access-audit`, cut from `main` @ `ab6b944` (#222 merged).
 **Ask (2026-11-29):** audit every screen/button against the 4 roles, fix bugs (staff cannot see orders etc.), write a role-access document, THEN design "login as different roles". Design in-session, implement only after the owner rules on the open decisions. Caveman chat mode. Grill the owner, trade every decision off, advise honestly.
-**Commit rule:** every commit message carries `tsadmin@gmail.com` (this session's owner ask; the previous checkpoint said `lkdwtaher@gmail.com` - owner to confirm which is right).
+**Commit rule:** the 2026-12-01 review session used `dextran52@gmail.com` in every commit message (owner's ask in that session). The RA1a commits before it say `tsadmin@gmail.com`; the owner has not settled which address is right (KNOWN-ISSUES 111/118/174, Q-AO-5).
 **Rules in force:** no build or run; no Qt in the sandbox (CI is the oracle); always a branch; push without asking; PAT per command, never in `.git/config`; short scope per chat turn; remote branch must always be resumable by another account.
 **Previous checkpoints archived:** `docs/superpowers/specs/2026-11-29-pr222-merged-prev-CHECKPOINT.md` (NO3c), `docs/superpowers/specs/2026-11-30-dep1-merged-prev-CHECKPOINT.md` (DEP1, PR #224 merged into `main` @ `a079775`; its checkpoint was written by another session with commit email `taher.lkdw@gmail.com`). Branch merged with `origin/main` @ `a079775` before the PR.
 
@@ -19,11 +19,20 @@
 - [x] 7a. RA1a BUILT (design approved by those rulings): `qml/helper/RolePolicy.js` (the one table), AuthStore flags + DataModel gates read it, manager restock (card, dialog, DataModel), `AuthStore.staffUnlinked` + Orders notice + New Order refusal, name-match deleted, empty role fails closed.
 - [x] 7b. Tests: `functions/test/rolePolicy.test.js` 27 cases, `tests/tst_RolePolicy.qml` 11 (CI only), 4 pin files updated. RUN: functions 2499/2499 (was 2472), scripts 1199/1199, 11/11 hand mutants killed. NOT run: QML, linter, device.
 - [x] 7c. Docs: plan, test plan (+ README index row, 13-step device list), ROLE-ACCESS.md updated, Skill 196 + index, SECURITY.md reads limit, KNOWN-ISSUES + AGENTS pointers, design v3.
-- [ ] 7d. OWNER: CI result for this branch, then the device list in the RA1a test plan.
-- [ ] 7e. RA1b: A3 dialog work (pick or create staff profile at invite, Link to profile, provisioning-unavailable wording).
+- [x] 7d. 2026-12-01 REVIEW SWEEP of PR #228 (skills: requesting-code-review, qt-qml-review, ponytail-audit; inline, no parallel agents). CI on the old head was green 6201/6201. Merged `origin/main` (#227 took Skill 195): this Skill is now **196**, checkpoints combined, main's archived as `specs/2026-11-30-register-align-merged-prev-CHECKPOINT.md`. Pushed `ead756d`.
+- [x] 7e. Linter on the changed lines: only ORD-1 style and `var` (repo convention). `qmllint` not available. Findings and fixes (all in this PR):
+  - F1 (must): `staffUnlinked` was true while the staff roster loaded or after a failed load, so a linked staff saw a false "not linked" card and a wrong New Order refusal. Fix: `StaffStore.listComplete` (like `InventoryStore`), `hasMore = true` before blanking and in `clear()`, `StaffScope.linkPending` + `PENDING_NOTICE`, `AuthStore.staffLinkPending`.
+  - F2 (must): both Sold-by combos were `enabled: !AuthStore.isStaffRole` (true for an empty role). Fix: capability `reassignSeller`, `AuthStore.canReassignSeller`, `isStaffRole` deleted.
+  - F3 (must): `NewOrderDialog._refreshStaff` was a hand copy that skipped non-active staff, so a linked staff on leave booked "Sold by (none)" (invisible order). Fix: reuse `StaffPicker.build`; a login that may not reassign books `currentStaffId` read from the link.
+  - F4/F5: ROLE-ACCESS.md stale (`_hasAnyRole`, garbled intro) fixed; test header count fixed.
+  - F6: server proof `functions/test/index.handlers.managerRestock.test.js` (5): manager restock passes the gateway; product delete in an operation is 400 for all; staff delete in an operation is 403 for manager and staff.
+- [x] 7f. RUN: functions 2510/2510, `.github/scripts` 1234/1234, skills index current (196). 12/12 hand mutants for the fixes + 1 gateway mutant killed. NOT run: QML twin (13 cases), linter, device.
+- [x] 7g. Docs: Skill 196 rules 1, 8, 9 + check line; ROLE-ACCESS.md (new row, `_can`); KNOWN-ISSUES review-sweep paragraph (open owner calls a-e); test plan (counts, RP-28..32, MR, device steps 14-17, evidence); test-plans README row.
+- [ ] 7h. OWNER: CI on the new head, then the device list in the RA1a test plan (steps 14-17 are new). Owner calls still open: KNOWN-ISSUES review-sweep (a) offline cold start, (b) on-leave staff selling, (c) page defaults, (d) role literals in profile pages, (e) import button for staff.
+- [ ] 7i. RA1b: A3 dialog work (pick or create staff profile at invite, Link to profile, provisioning-unavailable wording).
 - [ ] 8. RA2 (server): gateway + rules enforcement, parity tests.
 - [ ] 9. RA3: login as roles (shape depends on Q-RA-1).
 - [ ] 10. RA4: remaining button-by-button pass, device test plan.
 
 ## Next
-CI on PR, then RA1b. Then RA2 (writes), RA3 (logins, one-workspace refusal, flip provisioning only after RA2), RA4. No open owner question.
+CI on the PR head, owner device list, owner calls (a)-(e) in KNOWN-ISSUES, then RA1b. Then RA2 (writes), RA3 (logins, one-workspace refusal, flip provisioning only after RA2), RA4. No open owner question.

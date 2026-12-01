@@ -1,19 +1,18 @@
 # Role access (as built, 2026-11-29)
 
-Status: **client side matches this table as of RA1a (2026-11-30), read from source and Node-tested, not yet seen on a device.** The one table in code is `qml/helper/RolePolicy.js` (Skill 196); a parity test pins it to the server and rules. WARN rows are gaps still open (server enforcement is slice RA2). Rows marked WARN are gaps; they are listed in
-`docs/superpowers/specs/2026-11-29-role-access-audit-design.md` (RA-F1..F8). This is the TARGET matrix the owner approved. Where this file and the code disagree, the code is the
-bug; change the table in `RolePolicy.js`, this file and the server/rules together.
+Status: **the client matches this table as of RA1a (2026-11-30, review fixes 2026-12-01), read from source and Node-tested, not yet seen on a device.** The one table in code is `qml/helper/RolePolicy.js` (Skill 196); a parity test pins it to the server and rules. This is the matrix the owner approved. Rows marked WARN are gaps still open (server enforcement of writes is slice RA2); they are listed in `docs/superpowers/specs/2026-11-29-role-access-audit-design.md` (RA-F1..F8). Where this file and the code disagree, the code is the bug: change the table in `RolePolicy.js`, this file and the server/rules together.
 
 Roles (the only four; `functions/index.js` VALID_ROLES, `firestore.rules` roleIsValid, `AccessState.js`):
 `owner`, `admin`, `manager`, `staff`. A member must also be `status == active`.
 
-Who enforces what: **UI** = `AuthStore` flags bound in `Main.qml`; **Client** = `DataModel.qml` `_hasAnyRole` gate;
+Who enforces what: **UI** = `AuthStore` flags bound in `Main.qml`; **Client** = `DataModel.qml` `_can(capability)` gate;
 **Server** = Cloud Function gateway; **Rules** = `firestore.rules`. Only Server/Rules stop a modified client.
 
 | Capability | owner | admin | manager | staff | Enforced by |
 |---|---|---|---|---|---|
-| See Orders list | all | all | all | **own only** (`staffId` = linked staff record). A staff login with NO linked record sees a notice, an empty list, and cannot place an order | UI only |
+| See Orders list | all | all | all | **own only** (`staffId` = linked staff record). A staff login with NO linked record (once the staff list has loaded) sees a notice, an empty list, and cannot place an order; while the staff list is still loading, New Order refuses with a \"not loaded yet, try again\" sentence | UI only |
 | Create order | yes | yes | yes | yes if linked, attributed to self (picker locked); no name-guess any more | UI only |
+| Change who an order is sold by ("Sold by" picker, New Order and order detail) | yes | yes | yes | no, sells as their own linked profile | UI only |
 | Approve a PENDING order | all | all | all | own | UI only |
 | Bulk approve all | yes | yes | yes | no | UI only |
 | Delete order | yes | yes | yes | no | UI + Client; WARN not Server |
@@ -39,7 +38,7 @@ Who enforces what: **UI** = `AuthStore` flags bound in `Main.qml`; **Client** = 
 | Read orders / stock batches / staff docs directly | yes | yes | yes | **yes** WARN | Rules allow any active member |
 
 ## Not yet audited at button level (RA4)
-Order detail sub-actions (price edit is `enabled: !isStaffRole`, other buttons unchecked), staff detail (is salary visible
+Order detail sub-actions (the Sold-by picker is `enabled: canReassignSeller`; other buttons unchecked), staff detail (is salary visible
 to manager?), restock dialog entry points, Activity feed rows, notification routing, import/export buttons, FAB per tab.
 
 ## Login and workspace (as built)

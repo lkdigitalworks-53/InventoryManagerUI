@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 import "../components"
 import "../helper/StaffScope.js" as StaffScope
+import "../helper/StaffPicker.js" as StaffPicker
 import "../helper"
 import "../model"
 import "../helper/NewOrderPicker.js" as Picker
@@ -44,25 +45,24 @@ BottomSheet {
         _discountErrors = OrderFlow.prunePriceErrors(_discountErrors, selectedProducts)
     }
 
-    // Mirror of StaffStore filtered to active members. Index 0 is the
-    // empty "(no staff)" row so the user can leave it unattributed.
+    // Mirror of StaffStore filtered to active members. Index 0 is the empty "(no staff)" row so the user can leave it
+    // unattributed. Built by StaffPicker.build, the same builder as the order detail dialog: the preferred id (the
+    // signed-in person's own profile) stays selectable even when that profile is on leave or suspended, so a locked
+    // combo can never fall back to "none" and book an order nobody can see (review of PR #228, F3).
     property var _staffIds: [""]
     property var _staffLabels: [qsTr("Sold by (none)")]
     function _refreshStaff(preferredId) {
-        var ids = [""]
-        var labels = [qsTr("Sold by (none)")]
-        var src = StaffStore.staff || []
-        for (var i = 0; i < src.length; ++i) {
-            var s = src[i]
-            if (s.status && s.status !== "active") continue
-            ids.push(s.staffId || s.id || "")
-            labels.push(s.name || qsTr("(unnamed)"))
-        }
-        _staffIds = ids
-        _staffLabels = labels
+        var built = StaffPicker.build(StaffStore.staff, preferredId, {
+            noneLabel: qsTr("Sold by (none)"),
+            unnamedLabel: qsTr("(unnamed)"),
+            removedLabel: qsTr("(removed)"),
+            labelFor: function(id) { return StaffStore.displayName(id) }
+        })
+        _staffIds = built.ids
+        _staffLabels = built.labels
         if (typeof staffCombo !== "undefined") {
-            staffCombo.model = labels
-            staffCombo.currentIndex = preferredId ? Math.max(0, ids.indexOf(preferredId)) : 0
+            staffCombo.model = built.labels
+            staffCombo.currentIndex = built.index
         }
     }
 
@@ -203,7 +203,7 @@ BottomSheet {
                 // Staff accounts sell as themselves — the field is pre-set to
                 // their own record and locked so they can't attribute a sale
                 // to someone else. Owner/admin/manager keep it editable.
-                enabled: !AuthStore.isStaffRole
+                enabled: AuthStore.canReassignSeller
                 displayText: currentIndex > 0
                         ? currentText
                         : qsTr("Sold by (none)")
@@ -629,7 +629,9 @@ BottomSheet {
         _settleFieldEdit()
         var errs = []
         // A staff login with no staff profile cannot sell: the order would carry no seller and be invisible to its author.
+        // Roster still loading (or its load failed): the link is not known yet, so say that instead of claiming "unlinked".
         if (AuthStore.staffUnlinked) errs.push(StaffScope.UNLINKED_NOTICE)
+        else if (AuthStore.staffLinkPending) errs.push(StaffScope.PENDING_NOTICE)
         if (!customerField.text || customerField.text.length < 2) errs.push("Enter a valid customer name")
         if (selectedProducts.length === 0) errs.push("Add at least one product")
         for (var k = 0; k < selectedProducts.length; ++k) {
@@ -670,9 +672,10 @@ BottomSheet {
         // default is an explicit user-pinned choice (Manage channels), not the
         // "last used" — so placing an order on a non-default channel doesn't
         // silently repin the picker for next time.
-        var staffId = staffCombo.currentIndex > 0
-                ? _staffIds[staffCombo.currentIndex]
-                : ""
+        // Whoever may not reassign the seller sells as their own linked profile, read from the link, never from a locked combo.
+        var staffId = !AuthStore.canReassignSeller
+                ? (AuthStore.currentStaffId || "")
+                : (staffCombo.currentIndex > 0 ? _staffIds[staffCombo.currentIndex] : "")
 
         // Set synchronously, before the fire-and-forget emit below — closes
         // the exact window the original bug lived in. BottomSheet's primary

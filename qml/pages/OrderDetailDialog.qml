@@ -717,7 +717,7 @@ BottomSheet {
                 // Staff can't reassign who sold an order — matches the lock in
                 // NewOrderDialog so the attribution can't be changed after the
                 // fact from a staff account.
-                enabled: !AuthStore.isStaffRole
+                enabled: AuthStore.canReassignSeller
                 displayText: currentIndex > 0
                              ? currentText
                              : qsTr("Sold by (none)")
