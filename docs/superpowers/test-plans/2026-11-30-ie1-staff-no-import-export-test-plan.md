@@ -9,7 +9,7 @@ Honesty note: Node tests RUN here against the real QML text; the flag's role gri
 - `SalesPage` and `StaffPage` (one export each) are reachable by managers and up only; they get the same binding so the rule holds if page access ever changes.
 
 ## 1. The change
-- `AuthStore.canImportExport`: an allow-list, `owner`, `admin`, `manager` (an empty or unknown role gets nothing).
+- `AuthStore.canImportExport`: the `importExport` row of `qml/helper/RolePolicy.js`, `owner`, `admin`, `manager` (an empty or unknown role gets nothing). Before the rebase onto #228 it was a literal allow-list in `AuthStore`.
 - All 6 Import/Export header buttons: `visible: root.canImportExport`; each page's property defaults to `false`; `Main.qml` wires `AuthStore.canImportExport` into the four pages.
 - `AuthService.mayImportExport`: that flag AND `accessBlock` empty. `ImportPreviewDialog` and the export format sheet close themselves when it turns false (a `busy` import, which is reserving ids, is left to finish).
 - Guards: `exportSheet.onFormatSelected` (the one place every export builder is called from) refuses with "Export is not available for your account"; `pickAndStart` returns; `importFromUserPath` (the picker's answer) reads nothing; `_apply` writes nothing. Import message: "Import is not available for your account".
@@ -19,16 +19,16 @@ Honesty note: Node tests RUN here against the real QML text; the flag's role gri
 ## 2. Unit tests
 | File | Cases | Run? | Covers |
 |---|---|---|---|
-| `.github/scripts/__tests__/importExportRoleGate.test.js` | 10 | RUN 10/10 | IE1-1 exact allow-list; IE1-2 all 6 buttons; IE1-3 each binds `root.canImportExport` (`\|\| x` fails); IE1-4 page default `false`; IE1-5 Main wiring; IE1-6 export guard first, returns, one caller per builder; IE1-7 import guards before open and before write; IE1-8 `XlsxService` writers and reader and the bulk upserts only behind the two choke points; IE1-9 sheets opened only from gated page signals; IE1-10 scanner self-check |
+| `.github/scripts/__tests__/importExportRoleGate.test.js` | 10 | RUN 10/10 | IE1-1 flag reads the table, table grid; IE1-2 all 6 buttons; IE1-3 each binds `root.canImportExport` (`\|\| x` fails); IE1-4 page default `false`; IE1-5 Main wiring; IE1-6 export guard first, returns, one caller per builder; IE1-7 import guards before open and before write; IE1-8 `XlsxService` writers and reader and the bulk upserts only behind the two choke points; IE1-9 sheets opened only from gated page signals; IE1-10 scanner self-check |
 | `.github/scripts/__tests__/importExportRoleBehaviour.test.js` (new) | 10 | RUN 10/10 | the real function bodies against recording stubs. IB-1 `mayImportExport` for 7 roles x 6 block states; IB-2 pick; IB-3 picked file after a drop (also an empty path, and a new file releasing an old lock); IB-4 write refused, both modes; IB-5 owner/admin overwrites applied; IB-6 manager overwrites not sent, counted or hidden (2, 1, 0); IB-7 no second orders write while booking; IB-8 / IB-9 sheets close themselves (not a busy import); IB-10 every format against every refused session |
 
 Mutants (RUN, 16 of 16 killed in the sweep): block ignored; each of the three import guards removed; second-tap guard removed; button left enabled; lock never released (finish, new file); manager overwrite sent; overwrite not subtracted; busy sheet closed; export sheet left open; export guard falls through; widened button binding; new writer in a page; ungated signal emitter. The first slice's 8 mutants covered unbind, default `true`, unwired page, guards and the `!==` flag.
 
 ## 3. Functional tests
-`tests/tst_AuthStore.qml` +3 cases (CI only): role grid (owner, admin, manager true; staff, empty, `auditor`, `Owner` false), a runtime role change, and `mayImportExport` against every access-block state.
+`tests/tst_RolePolicy.qml` matrix gains the `importExport` row; `functions/test/rolePolicy.test.js` RP-01..RP-17 pin it in Node. `tests/tst_AuthStore.qml` +3 cases (CI only): role grid (owner, admin, manager true; staff, empty, `auditor`, `Owner` false), a runtime role change, and `mayImportExport` against every access-block state.
 
 ## 4. Rules, E2E, regression
-Rules, server, deploy: untouched (QML only). E2E: none (no server or data shape change). Regression after merging `main` (#225): scripts suite **1254/1254**, functions **2517/2517**, both RUN. QML linter on changed lines: 0 findings (qmllint not available here). Not covered: the server still lets a staff token make the same writes and read the same documents (KNOWN-ISSUES 188), and the limits in 201.
+Rules, server, deploy: untouched (QML only). E2E: none (no server or data shape change). Regression after merging `main` (#225): scripts suite **1254/1254**, functions **2517/2517**, both RUN. After the rebase onto `bb5f292` (#228): scripts **1254/1254**, functions **2555/2555**, both RUN; 5 of 5 table mutants killed (staff allowed, manager dropped, row removed, wrong capability, literal flag). QML linter on changed lines: no findings after one `var` to `let` in the test (qmllint not available here). Not covered: the server still lets a staff token make the same writes and read the same documents (KNOWN-ISSUES 188), and the limits in 201.
 
 ## 5. On-device test plan (owner). Build of this branch, a dev tenant with a manager login and a staff login.
 ### Happy path

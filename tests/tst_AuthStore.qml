@@ -131,7 +131,7 @@ TestCase {
         AuthStore.role = "manager"
         verify(AuthService.mayImportExport)
         const blocks = ["removed", "suspended", "role", "unverified", "moved"]
-        for (var i = 0; i < blocks.length; ++i) {
+        for (let i = 0; i < blocks.length; ++i) {
             AuthService.accessBlock = blocks[i]   // the device still holds the old role
             verify(AuthStore.canImportExport)
             verify(!AuthService.mayImportExport, blocks[i])

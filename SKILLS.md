@@ -5576,7 +5576,7 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 **Why:** IE1. The owner decided staff get no import or export. The app showed Import/Export to every role on two pages, and a staff export carried cost and supplier columns that staff cannot see anywhere else.
 
 **Rules:**
-1. Write the flag as an allow-list (`role === "owner" || ... `), never `role !== "staff"`: an empty, unknown or wrong-case role must get nothing. Pin the exact expression in a test.
+1. The decision is an allow-list row in `RolePolicy.js` (Skill 197), never `role !== "staff"`: an empty, unknown or wrong-case role must get nothing. Pin the flag's exact expression and the row's role grid in a test.
 2. Bind every entry point (`visible: root.canX`) and default the page property to `false`, so a page someone forgets to wire shows nothing rather than everything.
 3. Find the ONE place the action actually runs (every export builder is called only from `exportSheet.onFormatSelected`) and refuse there first: a role can drop while a sheet is open. Prove "only from there" in the test by counting callers.
 4. An import refuses at every step where time passes: before the file picker, when the picked file comes back, and at write time before the first write, with a message and no partial write.

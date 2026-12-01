@@ -32,7 +32,7 @@ Who enforces what: **UI** = `AuthStore` flags bound in `Main.qml`; **Client** = 
 | Invite member / create staff login | yes | yes | no | no | UI + Client + Server |
 | Roles a member may hand out | admin, manager, staff | manager, staff | none | none | Client + Server + Rules |
 | Change / remove a member | any non-owner | manager, staff only | no | no | Client + Rules (judged on target's CURRENT role) |
-| Import and export spreadsheets (any data) | yes | yes | yes | **no** (owner ruling 2026-11-30) | UI + Client (buttons, sheets, picked file); WARN not Server |
+| Import and export spreadsheets (any data) | yes | yes | yes | **no** (owner ruling 2026-11-30) | UI + Client (buttons, sheets, picked file); WARN not Server. A manager's products import still ADDS new products (open owner call, KNOWN-ISSUES 188) |
 | Stock register (ledger) | yes | yes | yes | no | UI + Server + Rules (the model for the rest) |
 | Rename workspace | yes | no | no | no | UI + Rules |
 | Leave workspace | no (would orphan it) | yes | yes | yes | UI + Rules |

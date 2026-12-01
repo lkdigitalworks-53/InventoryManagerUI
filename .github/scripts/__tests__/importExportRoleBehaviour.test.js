@@ -9,6 +9,8 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { load } = require('../../../functions/test/testSupport/qmlHelpers');
+const RolePolicy = load('RolePolicy.js');   // the flags ask the one role table
 
 const REPO = path.resolve(__dirname, '..', '..', '..');
 const rd = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8').replace(/\r\n/g, '\n');
@@ -39,8 +41,8 @@ const MAY_EXPR = boolExpr(rd('qml/model/AuthService.qml'), 'mayImportExport');
 const session = { role: 'owner', accessBlock: '' };
 function flags() {
   const AuthStore = {
-    get canImportExport() { return vm.runInNewContext(AUTH_EXPR, { role: session.role }); },
-    get canManageInventory() { return vm.runInNewContext(INV_EXPR, { role: session.role }); },
+    get canImportExport() { return vm.runInNewContext(AUTH_EXPR, { RolePolicy, role: session.role }); },
+    get canManageInventory() { return vm.runInNewContext(INV_EXPR, { RolePolicy, role: session.role }); },
   };
   const AuthService = {
     get mayImportExport() { return vm.runInNewContext(MAY_EXPR, { AuthStore, accessBlock: session.accessBlock }); },
