@@ -11,7 +11,7 @@
 - [x] 3. Fixes: `AuthService.mayImportExport`, sheets self-close, picked-file guard, export refusal message, manager overwrite summary, orders double-import lock (KNOWN-ISSUES 200).
 - [x] 4. Tests: scan 10, behaviour 10 (new), `tst_AuthStore` +1; 16/16 mutants killed. RUN: scripts 1254/1254, functions 2517/2517. QML lint 0 findings on changed lines.
 - [x] 5. Docs: test plan (device steps 1 to 12), KNOWN-ISSUES 187 closed, 188, 200, 201, Skill 197, README, AGENTS, test-plan index.
-- [ ] 6. Push, CI.
+- [x] 6. Pushed `e1d15a2`; CI ALL GREEN 6217/6217 (QML 3443, Functions 2517, Rules 129, E2E 128; CI scripts job passed). PR description updated.
 - [ ] 7. Owner: device steps 1 to 12; decide whether managers keep products import (KNOWN-ISSUES 201e).
 
 ## Merge notes
