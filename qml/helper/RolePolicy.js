@@ -28,7 +28,8 @@ var TABLE = {
     viewSuppliers: NOT_STAFF,
     viewAllSales: NOT_STAFF,        // staff see their own sales only
     openProductDetail: NOT_STAFF,
-    viewRegister: NOT_STAFF         // the stock register (ledger)
+    viewRegister: NOT_STAFF,        // the stock register (ledger)
+    importExport: NOT_STAFF         // spreadsheet import and export of any data (owner decision 2026-11-30)
 }
 
 function can(role, capability) {

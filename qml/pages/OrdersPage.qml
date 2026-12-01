@@ -22,6 +22,8 @@ Item {
     // staff member only ever clears their OWN pending backlog.
     property bool canApprovePending: true
     property bool canDeleteOrders: false
+    // Import and export buttons (KNOWN-ISSUES 188). Default false: a page nobody wired shows neither.
+    property bool canImportExport: false
     property bool canViewAllSales: true
     property string currentStaffId: ""
     // A staff login with no staff profile linked (AuthStore.staffUnlinked): the list is empty by design, so say why.
@@ -73,12 +75,14 @@ Item {
             IconActionButton {
                 variant: "glass"
                 iconName: "import"
+                visible: root.canImportExport
                 label: qsTr("Import orders")
                 onClicked: root.importRequested()
             },
             IconActionButton {
                 variant: "glass"
                 iconName: "export"
+                visible: root.canImportExport
                 label: qsTr("Export orders")
                 onClicked: root.exportRequested()
             },

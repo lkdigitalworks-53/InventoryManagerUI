@@ -5571,3 +5571,21 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 
 **The check:** `cd functions && node --test test/rolePolicy.test.js`. Hand mutants over the table, the gates and the wiring: 11 of 11 killed, plus 12 of 12 for the review fixes (RA1a test plan).
 
+## Skill 198: A role decision is an allow-list flag, bound at every entry point, closed and guarded when access ends, and pinned by scans of the buttons and the sinks
+
+**Why:** IE1. The owner decided staff get no import or export. The app showed Import/Export to every role on two pages, and a staff export carried cost and supplier columns that staff cannot see anywhere else.
+
+**Rules:**
+1. The decision is an allow-list row in `RolePolicy.js` (Skill 197), never `role !== "staff"`: an empty, unknown or wrong-case role must get nothing. Pin the flag's exact expression and the row's role grid in a test.
+2. Bind every entry point (`visible: root.canX`) and default the page property to `false`, so a page someone forgets to wire shows nothing rather than everything.
+3. Find the ONE place the action actually runs (every export builder is called only from `exportSheet.onFormatSelected`) and refuse there first: a role can drop while a sheet is open. Prove "only from there" in the test by counting callers.
+4. An import refuses at every step where time passes: before the file picker, when the picked file comes back, and at write time before the first write, with a message and no partial write.
+5. The scan counts the entry points per file. A new button fails the test until it is bound and listed, so the rule cannot rot silently.
+6. Say in the docs what a client gate does NOT close (the same writes through the server endpoints) and log the server half separately.
+7. Kill a mutant for every rule (unbind, default true, unwired page, each guard removed, a guard that falls through, the `!==` flag, a new unbound button).
+8. Hiding the button is not enough once a sheet is open: bind an `allowed` property to ONE predicate and close on it (`onAllowedChanged`). The predicate covers every way access ends (`AuthService.mayImportExport`: role AND no access block, since a removed member keeps the old role on the device).
+9. Check what a still-permitted role can actually finish. A manager may open the products import, but the overwrite handler refuses them: do not send those writes, and do not count them as done.
+10. Scan for the sinks, not only the buttons (who calls the writer, the reader, the bulk upsert), and anchor the gate pattern so `|| true` cannot pass. Run the real function bodies against stubs when the page cannot load in a test runner.
+
+**The check:** `node --test .github/scripts/__tests__/importExportRole*.test.js` (20 cases); `tests/tst_AuthStore.qml` in CI. On a device: `test-plans/2026-11-30-ie1-staff-no-import-export-test-plan.md`.
+

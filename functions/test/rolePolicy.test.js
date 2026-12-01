@@ -31,7 +31,8 @@ const EXPECTED = {
     viewSuppliers:     [1, 1, 1, 0],
     viewAllSales:      [1, 1, 1, 0],
     openProductDetail: [1, 1, 1, 0],
-    viewRegister:      [1, 1, 1, 0]
+    viewRegister:      [1, 1, 1, 0],
+    importExport:      [1, 1, 1, 0]    // IE1, owner decision 2026-11-30
 };
 
 test("RP-01 every role x every capability matches the approved matrix", () => {
@@ -152,7 +153,8 @@ test("RP-16 AuthStore: each can* flag is exactly RolePolicy.can(role, <capabilit
         canDeleteOrders: "deleteOrders", canApproveAll: "approveAll", canReassignSeller: "reassignSeller", canApprovePending: "approvePending",
         canViewSales: "viewSales", canViewStaff: "viewStaff", canInviteMembers: "inviteMembers",
         canViewFinancials: "viewFinancials", canViewSuppliers: "viewSuppliers", canViewAllSales: "viewAllSales",
-        canOpenProductDetail: "openProductDetail"
+        canOpenProductDetail: "openProductDetail",
+        canImportExport: "importExport"
     });
     for (const cap of Object.values(flags)) assert.ok(RP.capabilities().includes(cap), cap);
 });

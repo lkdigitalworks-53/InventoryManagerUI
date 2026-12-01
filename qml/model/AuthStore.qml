@@ -46,6 +46,8 @@ QtObject {
     readonly property bool canViewSales: RolePolicy.can(role, "viewSales")
     readonly property bool canViewStaff: RolePolicy.can(role, "viewStaff")
     readonly property bool canInviteMembers: RolePolicy.can(role, "inviteMembers")
+    // Spreadsheet import and export of any data (owner decision 2026-11-30, KNOWN-ISSUES 188): never staff.
+    readonly property bool canImportExport: RolePolicy.can(role, "importExport")
 
     // ── Staff-role restriction flags ─────────────────────────────────────
     // Fail closed: an empty or unknown role (signed out, profile still loading) gets none of these, where they used to
