@@ -4,8 +4,8 @@
 // Before IE1 the Inventory and Orders headers showed Import and Export to every role and Main.qml opened the sheets
 // with no role check: a staff products export wrote Cost Price and Supplier (hidden from staff everywhere else), a
 // staff orders export held every order, a staff products import created products.
-// These tests are static (the Felgo pages cannot load under qmltestrunner). The flag itself runs in real Qt in
-// tests/tst_AuthStore.qml (role grid). The device check is docs/superpowers/test-plans/2026-11-30-ie1-staff-no-import-export-test-plan.md.
+// This file is the static wiring scan (the Felgo pages cannot load under qmltestrunner); the guard behaviour runs in
+// importExportRoleBehaviour.test.js. The flags run in real Qt in tests/tst_AuthStore.qml. The device check is docs/superpowers/test-plans/2026-11-30-ie1-staff-no-import-export-test-plan.md.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -21,9 +21,11 @@ function blank(src) {
   return src.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`/g,
     (m) => m.replace(/[^\n]/g, ' '));
 }
-// Comments only blanked: strings stay, so `iconName: "export"` can be matched.
+// Comments only blanked: strings stay, so `iconName: "export"` can be matched. Strings are matched too, so a "//"
+// inside one ("https://…") is not read as the start of a comment.
 function noComments(src) {
-  return src.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (m) => m.replace(/[^\n]/g, ' '));
+  return src.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`/g,
+    (m) => (m[0] === '/' ? m.replace(/[^\n]/g, ' ') : m));
 }
 function close(text, open) {
   let d = 0;
@@ -62,6 +64,8 @@ function fnBody(src, name) {
 }
 const firstStatement = (body) => body.trim().split('\n')[0].trim();
 
+// `root.canImportExport`, alone or narrowed with `&&`. `|| anything` would widen it, so it does not pass.
+const GATED_RE = /^root\.canImportExport(\s*&&[^|?]+)?$/;
 const BUTTON_RE = /iconName:\s*"(import|export)"/g;
 const buttons = [];
 for (const f of qmlFiles(path.join(REPO, 'qml'))) {
@@ -91,7 +95,7 @@ test('IE1-3 every import or export button is visible only with root.canImportExp
   for (const b of buttons) {
     const vis = b.block.match(/^\s*visible\s*:\s*([^\n]+)$/m);
     assert.ok(vis, b.file + ': the ' + b.kind + ' button has no visible binding');
-    assert.match(vis[1].trim(), /^root\.canImportExport\b/, b.file + ': the ' + b.kind + ' button must bind visible to root.canImportExport');
+    assert.match(vis[1].trim(), GATED_RE, b.file + ': the ' + b.kind + ' button must bind visible to root.canImportExport');
   }
 });
 
@@ -118,7 +122,10 @@ test('IE1-6 the one export choke point (exportSheet.onFormatSelected) refuses fi
   assert.ok(at >= 0);
   const open = main.indexOf('{', at);
   const body = main.slice(open + 1, close(blank(main), open));
-  assert.match(firstStatement(body), /^if\s*\(\s*!\s*AuthStore\.canImportExport\s*\)\s*return\b/);
+  assert.match(firstStatement(body), /^if\s*\(\s*!\s*AuthService\.mayImportExport\s*\)\s*\{/);
+  const guard = body.slice(0, close(blank(body), body.indexOf('{')) + 1);
+  assert.match(guard, /\breturn\b/, 'the guard must return');
+  assert.doesNotMatch(guard, /_export|XlsxService/, 'the guard must not export');
   // every export builder is reached only from there
   for (const fn of ['_exportProducts', '_exportOrders', '_exportSalesReport', '_exportStaff']) {
     const calls = (blank(rd('qml/Main.qml')).match(new RegExp('\\b' + fn + '\\s*\\(', 'g')) || []).length;
@@ -126,13 +133,59 @@ test('IE1-6 the one export choke point (exportSheet.onFormatSelected) refuses fi
   }
 });
 
-test('IE1-7 the import dialog refuses at pick time and again at write time, writing nothing', () => {
+test('IE1-7 the import dialog refuses at pick, at file read and at write time, before anything else', () => {
   const dlg = rd('qml/pages/ImportPreviewDialog.qml');
-  assert.match(firstStatement(fnBody(dlg, 'pickAndStart')), /^if\s*\(\s*!\s*AuthStore\.canImportExport\s*\)\s*return\b/);
+  assert.match(firstStatement(fnBody(dlg, 'pickAndStart')), /^if\s*\(\s*!\s*AuthService\.mayImportExport\s*\)\s*return\b/);
+  const pick = fnBody(dlg, 'importFromUserPath');
+  assert.ok(pick.indexOf('AuthService.mayImportExport') >= 0 && pick.indexOf('AuthService.mayImportExport') < pick.indexOf('open()'));
   const apply = fnBody(dlg, '_apply');
-  assert.match(firstStatement(apply), /^if\s*\(\s*!\s*AuthStore\.canImportExport\s*\)\s*\{/);
-  const guard = apply.slice(0, close(blank(apply), apply.indexOf('{')) + 1);
-  assert.match(guard, /\breturn\b/, 'the write-time guard must return');
-  assert.doesNotMatch(guard, /upsertMany|logic\.|OrdersStore\.|InventoryStore\./, 'the guard must not write');
-  assert.ok(apply.indexOf('upsertMany') > apply.indexOf('return'), 'the guard runs before the first write');
+  assert.ok(apply.indexOf('AuthService.mayImportExport') >= 0 && apply.indexOf('AuthService.mayImportExport') < apply.indexOf('upsertMany'));
+});
+
+// Every place in qml/ where `re` matches code (comments and strings ignored), as "file" or "file:function".
+function codeSites(re) {
+  const out = [];
+  for (const f of qmlFiles(path.join(REPO, 'qml'))) {
+    const code = blank(fs.readFileSync(f, 'utf8'));
+    const fns = [...code.matchAll(/\bfunction\s+(\w+)\s*\(/g)].map((m) => ({
+      name: m[1], from: m.index, to: close(code, code.indexOf('{', m.index)),
+    }));
+    for (const m of code.matchAll(re)) {
+      if (/function\s+$/.test(code.slice(0, m.index))) continue;   // the definition itself
+      if (/signal\s+$/.test(code.slice(0, m.index))) continue;     // the signal declaration
+      const owner = fns.filter((x) => x.from < m.index && x.to > m.index).pop();   // innermost
+      out.push(path.relative(REPO, f) + (owner ? ':' + owner.name : ''));
+    }
+  }
+  return out.sort();
+}
+
+test('IE1-8 spreadsheet files are written and read only behind the two choke points', () => {
+  assert.deepEqual(codeSites(/\bXlsxService\.write\w*\s*\(/g), [
+    'qml/Main.qml:_exportOrders', 'qml/Main.qml:_exportProducts', 'qml/Main.qml:_exportSalesReport',
+    'qml/Main.qml:_exportSalesReport', 'qml/Main.qml:_exportStaff',
+  ], 'a new writer must go through exportSheet.onFormatSelected');
+  assert.deepEqual(codeSites(/\bXlsxService\.read\w*\s*\(/g), ['qml/pages/ImportPreviewDialog.qml:_loadFile']);
+  assert.deepEqual(codeSites(/\b_loadFile\s*\(/g), ['qml/pages/ImportPreviewDialog.qml:importFromUserPath']);
+  assert.deepEqual(codeSites(/\b(?:InventoryStore|OrdersStore)\.upsertMany\s*\(/g),
+    ['qml/pages/ImportPreviewDialog.qml:_apply', 'qml/pages/ImportPreviewDialog.qml:_apply']);
+});
+
+test('IE1-9 the sheets are opened only from the gated page signals', () => {
+  // Main.qml is the only opener; each opener sits in a page's onImportRequested / onExportRequested handler.
+  assert.deepEqual(codeSites(/\bimportDlg\.(?:pickAndStart|open)\s*\(/g), ['qml/Main.qml', 'qml/Main.qml']);
+  assert.deepEqual(codeSites(/\bimportDlg\.importFromUserPath\s*\(/g).length, 1);
+  assert.equal(codeSites(/\bexportSheet\.open\s*\(/g).length, 4);
+  // and each of those signals is emitted only by a button the scan above checks
+  assert.equal(codeSites(/\b(?:import|export)Requested\s*\(/g).length, buttons.length);
+  for (const b of buttons) assert.match(blank(b.block), new RegExp('\\.' + b.kind + 'Requested\\s*\\('), b.file);
+});
+
+test('IE1-10 scanner self-check: a widened binding, a URL string and a comment are read correctly', () => {
+  assert.match('root.canImportExport', GATED_RE);
+  assert.match('root.canImportExport && root.ready', GATED_RE);
+  assert.doesNotMatch('root.canImportExport || true', GATED_RE);
+  assert.doesNotMatch('root.canImportExport && a || true', GATED_RE);
+  assert.doesNotMatch('!root.canImportExport', GATED_RE);
+  assert.equal(noComments('a: "https://x" // gone').trimEnd(), 'a: "https://x"');
 });

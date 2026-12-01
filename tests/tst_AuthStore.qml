@@ -125,6 +125,23 @@ TestCase {
         verify(AuthStore.canImportExport)
     }
 
+    // IE1: the guards and the open sheets read AuthService.mayImportExport (role AND no access block).
+    function test_mayImportExport_needs_the_role_and_no_access_block() {
+        AuthService.accessBlock = ""   // touch AuthService first: its construction calls AuthStore.loadSession()
+        AuthStore.role = "manager"
+        verify(AuthService.mayImportExport)
+        const blocks = ["removed", "suspended", "role", "unverified", "moved"]
+        for (var i = 0; i < blocks.length; ++i) {
+            AuthService.accessBlock = blocks[i]   // the device still holds the old role
+            verify(AuthStore.canImportExport)
+            verify(!AuthService.mayImportExport, blocks[i])
+        }
+        AuthService.accessBlock = ""
+        verify(AuthService.mayImportExport)
+        AuthStore.role = "staff"
+        verify(!AuthService.mayImportExport)
+    }
+
     function test_loadSession_with_no_persisted_data_starts_unauthenticated() {
         AuthStore.loadSession()
 

@@ -1342,8 +1342,15 @@ App {
         id: exportSheet
         // `kind` is set by the caller before open(): "orders" | "products" | "sales" | "staff".
         property string kind: "orders"
+        // IE1 (KNOWN-ISSUES 188, 200): closes by itself when the session may no longer export.
+        readonly property bool allowed: AuthService.mayImportExport
+        onAllowedChanged: if (!allowed) close()
         onFormatSelected: function(format) {
-            if (!AuthStore.canImportExport) return   // KNOWN-ISSUES 188: the button is hidden; this catches a role lowered mid-sheet
+            if (!AuthService.mayImportExport) {   // last check before any file is built
+                app.successMessage = qsTr("Export is not available for your account")
+                successToastTimer.restart()
+                return
+            }
             switch (kind) {
                 case "products": app._exportProducts(); break
                 case "orders":   app._exportOrders();   break

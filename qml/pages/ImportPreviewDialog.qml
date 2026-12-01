@@ -22,7 +22,7 @@ BottomSheet {
     sheetTitle: mode === "products" ? "Import products" : "Import orders"
     holdsRefresh: true   // edit form: the background list refresh waits while it is open
     primaryAction: "Import " + _effectiveCount() + " row" + (_effectiveCount() === 1 ? "" : "s")
-    primaryEnabled: _effectiveCount() > 0 && !busy
+    primaryEnabled: _effectiveCount() > 0 && !busy && !_applying
     secondaryAction: "Cancel"
 
     property string mode: "products"
@@ -39,18 +39,30 @@ BottomSheet {
     // computed under whatever assumption was in effect before any policy
     // was chosen.
     property var _rawOrderRows: []
+    // An orders import keeps booking stock after `busy` drops: no second tap until it reports (or a new file is loaded).
+    property bool _applying: false
 
     signal filePickRequested()
     signal importCompleted(string message)
 
+    // IE1 (KNOWN-ISSUES 188, 200): closes by itself when the session may no longer import. A sheet that is `busy`
+    // (reserving ids) stays: those writes are already on their way.
+    readonly property bool allowed: AuthService.mayImportExport
+    onAllowedChanged: if (!allowed && !busy) close()
+
     function pickAndStart() {
-        if (!AuthStore.canImportExport) return   // KNOWN-ISSUES 188: staff never import
+        if (!AuthService.mayImportExport) return
         _readyRows = []; _issueRows = []; _warnRows = []; _fileName = ""
         filePickRequested()
     }
 
     function importFromUserPath(rawPath) {
         if (!rawPath || rawPath.length === 0) return
+        if (!AuthService.mayImportExport) {   // the role can drop while the file picker is open: read and show nothing
+            importCompleted(qsTr("Import is not available for your account"))
+            return
+        }
+        _applying = false
         var url = _toFileUrl(rawPath)
         open()
         _loadFile(url)
@@ -785,17 +797,25 @@ BottomSheet {
     }
 
     function _apply() {
-        if (!AuthStore.canImportExport) {   // the role can drop between preview and Import: write nothing
+        if (_applying) return
+        if (!AuthService.mayImportExport) {   // the role can drop between preview and Import: write nothing
             close()
-            importCompleted(qsTr("Import is not available for your role"))
+            importCompleted(qsTr("Import is not available for your account"))
             return
         }
+        _applying = true
         busy = true
         busyMessage = qsTr("Importing %1 rows — this may take a moment").arg(_effectiveCount())
         if (mode === "products") {
             InventoryStore.upsertMany(_readyRows, function(counts) {
                 busy = false
                 var updatedProducts = counts.updatedProducts || []
+                if (!AuthStore.canManageInventory) {
+                    // DataModel.onUpdateProduct refuses every one for this role: send none, count none, say so.
+                    counts.notAllowed = updatedProducts.length
+                    counts.updated -= updatedProducts.length
+                    updatedProducts = []
+                }
                 for (var i = 0; i < updatedProducts.length; ++i) {
                     logic.updateProduct(updatedProducts[i].productId, updatedProducts[i].fields,
                                         "Import: overwrite")
@@ -885,6 +905,7 @@ BottomSheet {
         var n = counts.added + counts.updated
         var msg = "Imported " + n + " row" + (n === 1 ? "" : "s")
         if (counts.skipped > 0) msg += " · " + counts.skipped + " skipped"
+        if (counts.notAllowed > 0) msg += " · " + counts.notAllowed + " existing product" + (counts.notAllowed === 1 ? "" : "s") + " not changed (only owner or admin can change a product)"
         if (understocked > 0) msg += " · " + understocked + " completed with insufficient stock"
         if (failedAdjustments > 0) msg += " · " + failedAdjustments + " overwrite" + (failedAdjustments === 1 ? "" : "s") + " could not be applied (insufficient stock)"
         if (_warnRows.length > 0) msg += " · " + _warnRows.length + " warning(s)"
@@ -900,6 +921,7 @@ BottomSheet {
             (mode === "products" ? "Imported products" : "Imported orders"),
             msg, "")
 
+        _applying = false
         importCompleted(msg)
         close()
     }
