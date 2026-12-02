@@ -245,3 +245,11 @@ grep -rn "ActivityLog.record(" qml --include=*.qml | grep -v ActivityLog.qml | w
 - Branch `fix/2026-12-01-adjust-order-damaged-return`, stacked on PR #211. `checkAdjustOrder` accepts `write_off` up to the units returned in the same stock delta; that delta may be 0. Design D-AO-8 and C-AO-5; KNOWN-ISSUES 210 (server half) and 222; Skill 201.
 - **Gap lines:** unchanged. The app still sends nothing (`_tryAdjustOrder` writes no ledger row for a damaged return until AO3).
 - **Deploy:** functions only, before AO3. **Next:** AO2 planner (carry C-AO-1..5), AO3 wiring.
+
+## 27. Update 2026-12-02 (step 3, AO3a built: the adjust-order wiring decisions, pure and dormant)
+- Branch `feat/2026-12-01-ao3a-adjust-order-flow`. `qml/helper/AdjustFlow.js` + `FailureCause.forAdjustOrder` `role-not-allowed` text. Design `specs/2026-12-01-ao3-adjust-order-wire-design.md` (D-AW-1..8). Skill 202, KNOWN-ISSUES 223.
+- **Why split:** the swap also rewrites 7 QML tests and 2 e2e suites that only CI can run; AO3b is the thin caller plus those rewrites.
+- **Gap lines:** G1, G7, G8 unchanged (the app still sends nothing for an edit). C-AO-3 (import envelope then adjustment) is solved by planning on `_serverBase` (D-AW-4), to be re-proved in AO3b.
+- **Found at the merge with #231:** the server accepts the damaged-return pair, but `AdjustPlan` still emits no stock op for a damaged return. New slice **AO2b** (planner emits the C-AO-5 pair) comes BEFORE AO3b.
+- **Next (arc order):** AO2b, AO3b (wire `_tryAdjustOrder` + `adjustOrderForImport`, rewrite the old-path tests, wiring guard), AO4 (your device pass), then `_reverseCompletedOrder`, `completeImportedOrder`, step 4. AP4 is still yours.
+

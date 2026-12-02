@@ -1,34 +1,39 @@
-# CHECKPOINT: damaged return in `adjustOrder` (F3), session of 2026-12-01
+# CHECKPOINT: AO3a (adjust-order wiring decisions), session of 2026-12-01/02
 
-Branch `fix/2026-12-01-adjust-order-damaged-return` (PR #231, base `main`; PR #211 is merged).
-Previous checkpoint: `docs/superpowers/specs/2026-12-02-pr211-merged-prev-CHECKPOINT.md` (main's checkpoint at the #211 merge).
-Older: `docs/superpowers/specs/2026-12-01-pr211-owner-answers-prev-CHECKPOINT.md`.
-Owner authority: "If it's feasible then yes. You decide" (CA-QUESTIONS T11).
+**Branch:** `feat/2026-12-01-ao3a-adjust-order-flow` (base `main` after #230 and #231, merged in). New PR.
+**Ask:** take the next atomic-ops task after PR #230, design and implement in this session, document out-of-scope findings, quality and robustness first, done/next at the end, caveman mode FULL, ponytail full.
+**Rules (owner):** clone each session; branch work; push without asking; do not build or run the app; no Qt install (CI runs QML); commit message carries `lkdigitalworks@gmail.com`; PAT topic: no tokens.
+**Previous checkpoint archived:** `docs/superpowers/specs/2026-12-02-pr231-merged-prev-CHECKPOINT.md` (F3 damaged return, server).
 
 ## Steps
-1. [done] Feasibility: movement kinds, validators and apply engine read. Feasible; server-only; the op is dormant.
-2. [done] Tests first (10 failing), then `checkAdjustOrder` change; `EPSILON` exported.
-3. [done] functions 2528/2528, scripts 1234/1234; guards removed one at a time, each caught.
-4. [done] E2E case, design D-AO-8 and C-AO-5, KNOWN-ISSUES 210 (server half) and 222, ATOMIC section 26, Skill 201, README, AGENTS, test plan.
-5. [done] PR #231 (base = the docs branch); CI on `c50e547` green, 6220/6220; the new emulator case ran.
-6. [done] 2026-12-02: REBASED (not merged) onto the rebased PR #211 (`a773160`, on `main` @ `3c18f0e`, #230) as the owner asked. Numbers:
-   PR #211 = Skill 200, KNOWN-ISSUES 210-221, ATOMIC section 25; this PR = **Skill 201, KNOWN-ISSUES 222, ATOMIC section 26**.
-   Backup of the old head: local branch `backup/pr231-pre-rebase` (`133be2f`). Suites after the rebase: functions 2609/2609, scripts 1254/1254.
-7. [done] CI green and mergeable on the rebased heads, 2026-12-02: #211 `a773160` 6333/6333; #231 `14ce76b` 6345/6345.
-
-8. [done] 2026-12-02: PR #211 was SQUASH-merged to `main` @ `3460805`. Rebased the 5 commits unique to this PR with
-   `git rebase --onto origin/main origin/pr211` (the 12 commits of #211 are already in main as the squash, so replaying them only conflicts).
-   No conflicts: #211's tip tree equals main's CA-QUESTIONS and TAX-RULES files. Numbers unchanged: **Skill 201, KNOWN-ISSUES 222, ATOMIC section 26**
-   (main has Skill 200, KI 210-221, ATOMIC 25). Main's checkpoint archived as `specs/2026-12-02-pr211-merged-prev-CHECKPOINT.md`.
-   Backup of the old head: local branch `backup/pr231-pre-rebase2` (the remote head before the push was `b4ba9f2`). CI on the new head: pending.
-
-**State: PR #231 waits for CI and the owner's review.** #211 is merged; #231 targets `main` already.
+- [x] 1. Read STATUS, AO1/AO2 designs, `_tryAdjustOrder`, NO3a wiring, stores, outbox, gateway.
+- [x] 2. Scope call: full AO3 also rewrites 7 QML tests and 2 e2e suites that only CI can run -> split AO3a (pure helper) / AO3b (caller + rewrites). Design written (D-AW-1..8).
+- [x] 3. `AdjustFlow.js` + `FailureCause.forAdjustOrder` `role-not-allowed`. Node 23/23, 25 hand mutants (1 equivalent), QML twin written (CI).
+- [x] 4. Merged `main` (#231). Renumbered: KNOWN-ISSUES 223, Skill 202, ATOMIC section 27. Functions 2632/2632, scripts 1254/1254.
+- [x] 5. Docs: design, test plan + index, KNOWN-ISSUES 223, Skill 202 (+ index), AGENTS, README, STATUS.
+- [x] 6. Pushed, PR #233 opened, CI on `f5c9372` ALL GREEN 6383/6383 (QML 3493 incl. twin, Functions 2632, Rules 129, E2E 129). Result recorded in the test plan section 5.
+- [ ] 7. Owner: review PR #233, veto D-AW-1..8.
 
 ## Next
-- AO2 is merged (#230): `AdjustPlan.js` still plans a damaged return with NO stock op (`condition === "damaged"`, line ~310, test B-4 of `adjustPlan.test.js`).
-  The follow-up slice must emit the pair (C-AO-5) and change that pin; AO3 wires the app to `recordOperation`.
-- F1 (mandatory reason on an Edit Product decrease, sent to the ledger row), F15 (price includes tax, per product), and the helper note under the
-  product's Taxable switch (owner said yes, 2026-12-01): each its own branch.
-- Owner: review and merge #231. Merging it queues a functions deploy.
+1. **AO2b:** `AdjustPlan` emits the damaged-return pair (C-AO-5: `sales_return` +N and `write_off` -N in one stock delta, net 0, no batch op, auto reason). Change pin B-4. Prerequisite for AO3b (found at the #231 merge).
+2. **AO3b:** `DataModel._tryAdjustOrder` + `adjustOrderForImport` call `AdjustFlow` and `recordOperation("adjustOrder", ..., { awaitServer: true })`; delete the old path; rewrite `tst_DataModel_movementKinds`, `tst_DataModel_discountEditTax`, `tst_DataModel_adjustOrderSyncGuard`, `tst_AdjustDiscountRepro`, `tst_OrderMetadataEditPreservesConsumption`, `tst_OrdersStore_applyAdjustment`, `tst_DataModel_deleteGuards`, e2e `tst_ReturnAfterMetadataEditE2E`, `pickerOrder.e2e.test.js`; replace guard G-2 with a wiring guard; re-prove C-AO-3 with a queued-import-then-adjust test; parity with KNOWN-ISSUES 204/205.
+3. AO4 device pass (yours), then `_reverseCompletedOrder`, `completeImportedOrder`, step 4. AP4 still yours.
 
-Rules: do not install Qt; do not run the app.
+---
+## Review sweep of PR #233 (session 2026-12-02/03, new account)
+**Ask:** full deep review of PR #233 (skills: requesting-code-review, qt-qml-review, ponytail-audit), fixes in the SAME PR, no parallel agents, no app build or run, no Qt install, quality first, done/next at the end.
+**Rules this session:** clone fresh; push to the PR branch `feat/2026-12-01-ao3a-adjust-order-flow` (fixes belong in the same PR); every commit message carries `tsadmin@gmail.com`; PAT topic: no tokens, credential helper reads it from the environment (never written to `.git/config`).
+**Resume:** `git clone` the repo, `git checkout feat/2026-12-01-ao3a-adjust-order-flow`, read this file and test plan section 6. If a step below is unchecked, do it first.
+
+- [x] R1. Read the three skills; cloned; fetched PR 233 (15 files, +948/-29, base `e68a9d7`, head `e414cb2`).
+- [x] R2. Read `AdjustFlow.js`, the `FailureCause` change, `adjustFlow.test.js` (23), `tst_AdjustFlow.qml`, design D-AW-1..8, server gate order (`functions/index.js` 475-492), `AdjustPlan.build` contract, `RestockFlow.classify/localDate`, `OperationKeys`, `OutboxStore.hasParkedForEntity`. Baseline: 23/23 green.
+- [x] R3. Reproduced 2 bugs in a scratch test (deleted afterwards): missing lookups -> return-only edit planned with NO stock op; deferred text "not saved" for the two gate codes.
+- [x] R4. Fixed in `AdjustFlow.js`: lookups missing -> `inventory`/`batches` undefined -> `bad-inventory`; `deferredFailureText` gate codes -> "could not be confirmed"; `newKey` junk -> `""`. `FailureCause` comment corrected.
+- [x] R5. Tests: F-1, F-7, F-13 widened, F-17 new (Node 24/24); QML twin widened + 1 new function (15). Old source vs new tests: 4 fail as required. 12 hand mutants, 12 killed.
+- [x] R6. Full runs: functions 2633/2633 (after `npm ci`), CI scripts 1254/1254, skills index current. Lint: only house-style rows (var, id: root) on the twin.
+- [x] R7. Docs: test plan section 6, Skill 202 (rules 3, 4, 7, 9), design D-AW-1/7, AGENTS, README, KNOWN-ISSUES 224.
+- [ ] R8. Push; CI on the new head reads green (QML twin runs only there). If CI fails on `tst_AdjustFlow.qml`, the likely spot is the new function `test_makeInput_missing_lookups_are_refused_not_read_as_all_deleted` or the gate loop in `test_failure_texts`.
+- [ ] R9. Owner: review PR #233 and KNOWN-ISSUES 224 observations (1)-(3) before AO3b.
+
+## Next (unchanged order)
+1. AO2b (planner emits the damaged-return pair). 2. AO3b (the thin caller + 7 QML + 2 e2e rewrites; use KNOWN-ISSUES 224 observations). 3. AO4 device pass (owner).

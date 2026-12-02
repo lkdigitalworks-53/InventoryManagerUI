@@ -209,3 +209,4 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 199: A pure planner that replaces a multi-call writer is proven by running the OLD function bodies, and the old behaviours it copies are pinned and listed, not fixed
 - 200: Before a compliance document says "the law says", read the primary text, then check each claim against the code it describes
 - 201: When two ledger rows cancel each other, put both in one op, and relax a "never zero" rule only where the rows prove the op is not empty
+- 202: A wiring slice that cannot be run headless is split: the pure decisions ship first, tested through the REAL store bodies, planner and server

@@ -135,7 +135,8 @@ function forCreateOrder(rejection, name) {
 }
 
 // Same as forRejection, for a rejected ADJUST ORDER operation (atomic-ops AO2; return, exchange, quantity, price or discount
-// change of a COMPLETED order). A rejection writes nothing, so every text here may say "nothing was saved". `name` = the
+// change of a COMPLETED order). A rejection writes nothing, so the texts here may say "nothing was saved", except
+// role-not-allowed (the gate runs before the replay check, so a resend of an edit that landed gets it too). `name` = the
 // product the rejected op touches ("" when unknown). A conflict means the order itself changed elsewhere: the edit is refused
 // and the person reopens the order, nothing is re-planned (owner answer Q-AO-4). An adjustment mints nothing, so
 // mint-exhausted is an app bug here.
@@ -153,6 +154,10 @@ function forAdjustOrder(rejection, name) {
         return { kind: "limit", text: "This edit changes too many lines to save in one step. Nothing was saved. Edit fewer lines at a time" }
     case "request-id-in-use":
         return { kind: "duplicate", text: "This request was already used for a different change. Try again" }
+    case "role-not-allowed":
+        // AO1 D-AO-9 gate (manager and up). The gate runs BEFORE the replay check (C-AO-4), so a resend of an edit that already
+        // landed answers this too: never claim "nothing was saved"; the caller re-reads the order (AdjustFlow.rereadScope).
+        return { kind: "role", text: "Your role no longer allows editing completed orders. The order is being re-read from the server: check it before asking a manager to redo the edit" }
     case "mint-exhausted":
         return _bug(code)
     }
