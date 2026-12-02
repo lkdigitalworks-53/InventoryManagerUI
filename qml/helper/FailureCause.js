@@ -158,6 +158,9 @@ function forAdjustOrder(rejection, name) {
         // AO1 D-AO-9 gate (manager and up). The gate runs BEFORE the replay check (C-AO-4), so a resend of an edit that already
         // landed answers this too: never claim "nothing was saved"; the caller re-reads the order (AdjustFlow.rereadScope).
         return { kind: "role", text: "Your role no longer allows editing completed orders. The order is being re-read from the server: check it before asking a manager to redo the edit" }
+    case "no-tenant-context":
+        // The membership gate also runs BEFORE the replay check: no "nothing was saved" here either (the shared access text makes no claim).
+        return forAccess()
     case "mint-exhausted":
         return _bug(code)
     }

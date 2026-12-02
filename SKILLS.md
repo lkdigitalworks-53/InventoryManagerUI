@@ -5652,5 +5652,5 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 9. A helper that says "never throws on junk" is checked for the OTHER inputs too: `newKey` threw a TypeError in the middle of the tap for a missing random function and accepted `NaN` as a clock. It now returns `""` and the planner refuses `bad-key`.
 8. When `main` moves under the slice, merge it and re-read what the other change says the planner must do (here #231: the damaged-return pair) before claiming the next slice is ready; list the prerequisite in the design.
 
-**The check:** `cd functions && node --test test/adjustFlow.test.js` is 24/24; `node --test` is 2633/2633.
+**The check:** `cd functions && node --test test/adjustFlow.test.js` is 25/25; `node --test` is 2634/2634.
 
