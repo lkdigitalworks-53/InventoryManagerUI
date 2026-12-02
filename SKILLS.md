@@ -5654,3 +5654,19 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 
 **The check:** `cd functions && node --test test/adjustFlow.test.js` is 25/25; `node --test` is 2634/2634.
 
+
+## Skill 199: A link between two records is checked as a pair against the WHOLE list, written only after the check, and offered through a picker that starts on nothing
+
+**Why:** RA1b. A staff login sees only the orders of the staff profile whose `appUid` is its uid. The link was stamped silently, overwrote anything, and was missing for invites and hand-made logins.
+
+**Rules:**
+1. One pure helper owns the rule (`StaffLinkPolicy.checkLink`): free profile, free login, the same pair again is a no-op success. Every writer calls it; none re-implements it.
+2. Uniqueness cannot be proven on a partial list. Refuse until the list is complete, and say "still loading", never "none".
+3. Check BEFORE the network call, stamp AFTER it, and when the stamp is refused say the member exists and where to finish (the Team members block). Do not claim success, do not undo the member.
+4. A picker for a link that decides who sees whose data starts on a placeholder, never on a row. Clear the pick when the list really changes (compare the list, not the reload), so an index never points at a different person.
+5. The writer returns the result and writes only on `ok && !already`; the second tap writes nothing.
+6. Reuse the existing capability (`inviteMembers`) unless behaviour differs; a new table row needs a server mirror and parity test.
+7. Run the real function bodies against stubs (invite, link, store) and pin the ORDER (check < network < stamp) by index in the source.
+8. Name what is left open: no unlink, not atomic, client-only enforcement (RA2).
+
+**The check:** `node --test functions/test/staffLinkPolicy.test.js` (53 cases); `tests/tst_StaffLinkPolicy.qml`, `tests/tst_StaffStore_link.qml` in CI. On a device: `test-plans/2026-12-01-ra1b-staff-profile-link-test-plan.md`.

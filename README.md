@@ -896,3 +896,5 @@ seen by this session (see `CHECKPOINT.md`).
 
 
 **Update 2026-12-01 (damaged returns in the order adjustment operation, server only):** `adjustOrder` now accepts a damaged return as one stock change that nets to zero, with a `sales_return` row and a `write_off` row (reason required, never more written off than returned in that change). The app does not send it yet, so nothing changes on a phone. Test plan `docs/superpowers/test-plans/2026-12-01-adjust-order-damaged-return-test-plan.md`, KNOWN-ISSUES 222, Skill 201. Deploy functions before AO3.
+
+**Update 2026-12-01 (RA1b, staff login must name its staff profile):** a staff invite now has to pick a free staff profile (the link is what makes "my orders" work), and Team members lists staff logins with no profile above the members, each with **Link to profile** (owner and admin). One profile holds one login; a link is refused until the whole staff list has loaded. Inline "create profile" in the invite, unlink, and an atomic invite are not built (KNOWN-ISSUES 202-208). Rules: `qml/helper/StaffLinkPolicy.js` (Skill 199), test plan `docs/superpowers/test-plans/2026-12-01-ra1b-staff-profile-link-test-plan.md`.

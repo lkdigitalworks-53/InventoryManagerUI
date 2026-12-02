@@ -13,6 +13,7 @@ work against it).
 
 **Role access:** `docs/ROLE-ACCESS.md` is the per-role matrix (as built, with gaps marked); design and findings in
 `docs/superpowers/specs/2026-11-29-role-access-audit-design.md`. Change a role gate => change the table in `qml/helper/RolePolicy.js` (Skill 197), the matrix, and any server/rules mirror in the same PR; `functions/test/rolePolicy.test.js` pins them.
+Linking a login to a staff profile goes ONLY through `StaffStore.linkAppUid` / `StaffLinkPolicy.checkLink` (Skill 199); do not call `setAppUid` from new code.
 
 ---
 
