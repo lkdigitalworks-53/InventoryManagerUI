@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import "../components"
 import "../helper/StaffScope.js" as StaffScope
+import "../helper/StaffLinkPolicy.js" as StaffLinkPolicy
 
 QtObject {
     id: root
@@ -356,6 +357,15 @@ QtObject {
         arr[idx].appUid = appUid
         staff = arr
         Gateway.recordMutation("staff", staffId, "update", before, arr[idx])
+    }
+
+    // RA1b: tie a login to a staff profile by hand (Invite staff, Team members > Link to profile). Unlike setAppUid, which
+    // the new-staff provisioning path calls on a profile it just made, this refuses a profile that already holds a link,
+    // a login already linked elsewhere, and a roster that has not fully loaded (StaffLinkPolicy.checkLink). Returns that result.
+    function linkAppUid(staffId, appUid) {
+        const r = StaffLinkPolicy.checkLink(staff, listComplete, staffId, appUid)
+        if (r.ok && !r.already) setAppUid(staffId, appUid)
+        return r
     }
 
     function clear() {

@@ -3,6 +3,7 @@ import QtQuick
 
 import "../helper/ProfileSettingsMath.js" as ProfileSettingsMath
 import "../helper/MemberPolicy.js" as MemberPolicy
+import "../helper/StaffLinkPolicy.js" as StaffLinkPolicy
 import "../helper/AccessState.js" as AccessState
 import "../helper/SessionRecheck.js" as SessionRecheck
 
@@ -734,7 +735,7 @@ QtObject {
         })
     }
 
-    function inviteMemberToCurrentTenant(uid, email, displayName, role) {
+    function inviteMemberToCurrentTenant(uid, email, displayName, role, staffId) {
         if (!AuthStore.isAuthenticated || !AuthStore.uid) {
             authFailed("Not authenticated")
             return
@@ -756,6 +757,14 @@ QtObject {
         var safeRole = role && role.length > 0 ? role : "staff"
         var safeEmail = email || ""
         var safeName = displayName || ""
+
+        // RA1b (Q-RA-5 A3): a staff login must name the staff profile it belongs to, because that profile is what makes
+        // "my orders" work. Refused here, before anything is sent, so no staff login is ever created without one.
+        const link = StaffLinkPolicy.checkInvite(safeRole, StaffStore.staff, StaffStore.listComplete, staffId, safeUid)
+        if (!link.ok) {
+            authFailed(link.message)
+            return
+        }
 
         // Invites also go through the server-side function. The old client path
         // tried to write the invitee's users/{uid} doc with the OWNER's token,
@@ -783,10 +792,42 @@ QtObject {
                 return
             }
             loadTenantMembers()
-            memberOperationSucceeded("Member invited")
+            // The member exists now; stamp the profile link. It was checked just above, so a refusal here means the roster
+            // changed during the round trip: say so, the Team members row then offers "Link to profile".
+            const stamped = link.skip ? link : StaffStore.linkAppUid(staffId, safeUid)
+            if (!stamped.ok)
+                memberOperationFailed("Member invited, but the staff profile was not linked: " + stamped.message)
+            else
+                memberOperationSucceeded("Member invited")
             _contextSynced = true
             tenantContextReady(AuthStore.tenantId, AuthStore.role)
         })
+    }
+
+    // RA1b: "Link to profile" on a Team members row. For a staff login whose profile link is missing (made by hand in the
+    // console, or by an invite that predates the picker). Staff write, so owner/admin only (the inviteMembers capability).
+    function linkMemberToStaffProfile(uid, staffId) {
+        if (!AuthStore.isAuthenticated || !AuthStore.uid) {
+            memberOperationFailed("Not authenticated")
+            return
+        }
+        if (!AuthStore.canInviteMembers) {
+            memberOperationFailed("Only owner/admin can link a login to a staff profile")
+            return
+        }
+        let known = false
+        for (let i = 0; i < tenantMembers.length; ++i)
+            if (tenantMembers[i].uid === uid) { known = true; break }
+        if (!known) {
+            memberOperationFailed("That member is not in this workspace any more. Refresh the list.")
+            return
+        }
+        const r = StaffStore.linkAppUid(staffId, uid)
+        if (!r.ok) {
+            memberOperationFailed(r.message)
+            return
+        }
+        memberOperationSucceeded(r.already ? "Already linked to that staff profile" : "Login linked to the staff profile")
     }
 
     function updateMemberRole(uid, role) {

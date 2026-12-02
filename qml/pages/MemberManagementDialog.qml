@@ -5,11 +5,13 @@ import QtQuick.Layouts
 import "../components"
 import "../helper"
 import "../helper/MemberPolicy.js" as MemberPolicy
+import "../helper/StaffLinkPolicy.js" as StaffLinkPolicy
 
 // Member management — bottom sheet. Public contract preserved:
 //   signals: roleUpdateRequested, statusUpdateRequested,
-//            removeMemberRequested, refreshRequested
-//   properties: members, busy, errorMessage, searchText, filterRole
+//            removeMemberRequested, refreshRequested, linkProfileRequested (RA1b)
+//   properties: members, busy, errorMessage, searchText, filterRole,
+//            roster / rosterComplete / profiles / canLink (RA1b: staff logins with no staff profile)
 BottomSheet {
     id: root
 
@@ -21,6 +23,7 @@ BottomSheet {
     signal statusUpdateRequested(string uid, string status)
     signal removeMemberRequested(string uid)
     signal refreshRequested()
+    signal linkProfileRequested(string uid, string staffId)
 
     property var members: []
     property bool busy: false
@@ -29,6 +32,16 @@ BottomSheet {
     property string filterRole: "all"
     // The signed-in user's role: decides which rows may be changed (MemberPolicy.canManageMember).
     property string actorRole: ""
+
+    // RA1b: the staff roster, whether it has fully loaded, the profiles still free to link ({ staffId, label } rows) and whether
+    // the actor may link (owner/admin). A staff login is listed as unlinked only once the whole roster has loaded (StaffLinkPolicy.linkState).
+    property var roster: []
+    property bool rosterComplete: false
+    property var profiles: []
+    property bool canLink: false
+    readonly property var unlinkedMembers: (members || []).filter(function(m) {
+        return StaffLinkPolicy.linkState(m, roster, rosterComplete) === "unlinked"
+    })
 
     property string confirmAction: ""
     property string confirmUid: ""
@@ -70,6 +83,12 @@ BottomSheet {
     }
 
     ConfirmDialog { id: removeMemberConfirm }
+
+    LinkProfileSheet {
+        id: linkSheet
+        profiles: root.profiles
+        onLinkRequested: function(uid, staffId) { root.linkProfileRequested(uid, staffId) }
+    }
 
     ColumnLayout {
         Layout.fillWidth: true
@@ -120,6 +139,53 @@ BottomSheet {
             font.pixelSize: sp(Constants.fsSmall)
             Layout.fillWidth: true
             wrapMode: Text.Wrap
+        }
+
+        // RA1b: staff logins no staff profile points at. They own no orders until linked, so this sits above the list.
+        ColumnLayout {
+            objectName: "unlinkedMembersBlock"
+            visible: root.canLink && root.unlinkedMembers.length > 0
+            Layout.fillWidth: true
+            spacing: dp(Constants.space2)
+
+            Text {
+                text: qsTr("Staff logins without a staff profile")
+                color: Constants.textPrimary
+                font.pixelSize: sp(Constants.fsBody)
+                font.bold: true
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+            }
+            Text {
+                text: qsTr("These people cannot see their orders until a profile is linked.")
+                color: Constants.textSecondary
+                font.pixelSize: sp(Constants.fsSmall)
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+            }
+            Repeater {
+                model: root.unlinkedMembers
+                delegate: RowLayout {
+                    Layout.fillWidth: true
+                    spacing: dp(Constants.space2)
+                    Text {
+                        text: modelData.displayName || modelData.email || modelData.uid || ""
+                        color: Constants.textPrimary
+                        font.pixelSize: sp(Constants.fsBody)
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+                    GhostButton {
+                        objectName: "linkProfileButton"
+                        text: qsTr("Link to profile")
+                        Accessible.name: qsTr("Link %1 to a staff profile").arg(modelData.displayName || modelData.email || qsTr("member"))
+                        implicitHeight: dp(48)
+                        Layout.preferredWidth: dp(150)
+                        enabled: !root.busy
+                        onClicked: linkSheet.openFor(modelData.uid || "", modelData.displayName || modelData.email || qsTr("This member"))
+                    }
+                }
+            }
         }
 
         // Member cards

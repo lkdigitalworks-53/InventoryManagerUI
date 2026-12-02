@@ -13,6 +13,7 @@ import "helper/AccessState.js" as AccessState
 import "helper/RefreshCaption.js" as RefreshCaption
 import "helper/StockRegisterModel.js" as StockRegisterModel
 import "helper/BackRouter.js" as BackRouter
+import "helper/StaffLinkPolicy.js" as StaffLinkPolicy
 
 App {
     id: app
@@ -340,8 +341,8 @@ App {
             AuthService.refreshIdToken()
         }
 
-        function onInviteMember(uid, email, displayName, role) {
-            AuthService.inviteMemberToCurrentTenant(uid, email, displayName, role)
+        function onInviteMember(uid, email, displayName, role, staffId) {
+            AuthService.inviteMemberToCurrentTenant(uid, email, displayName, role, staffId)
         }
     }
 
@@ -837,8 +838,10 @@ App {
 
     InviteMemberDialog {
         id: inviteMemberDlg
-        onMemberInviteRequested: function(uid, email, displayName, role) {
-            logic.inviteMember(uid, email, displayName, role)
+        // Staff profiles still free to link (RA1b); re-reads when the roster changes.
+        profiles: StaffLinkPolicy.choices(StaffStore.staff)
+        onMemberInviteRequested: function(uid, email, displayName, role, staffId) {
+            logic.inviteMember(uid, email, displayName, role, staffId)
         }
     }
 
@@ -849,6 +852,14 @@ App {
         busy: AuthService.membersBusy
         errorMessage: memberErrorMessage
         onRefreshRequested: AuthService.loadTenantMembers()
+        // RA1b: staff logins with no staff profile, and the link action for them.
+        roster: StaffStore.staff
+        rosterComplete: StaffStore.listComplete
+        profiles: StaffLinkPolicy.choices(StaffStore.staff)
+        canLink: AuthStore.canInviteMembers
+        onLinkProfileRequested: function(uid, staffId) {
+            AuthService.linkMemberToStaffProfile(uid, staffId)
+        }
         onRoleUpdateRequested: function(uid, role) {
             AuthService.updateMemberRole(uid, role)
         }
