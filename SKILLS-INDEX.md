@@ -212,3 +212,4 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 202: A wiring slice that cannot be run headless is split: the pure decisions ship first, tested through the REAL store bodies, planner and server
 
 - 199: A link between two records is checked as a pair against the WHOLE list, written only after the check, and offered through a picker that starts on nothing
+- 200: When a rule spans two documents the client cannot make atomic, enforce it at the single writer, order the writes by their failure, and undo the first if the second fails

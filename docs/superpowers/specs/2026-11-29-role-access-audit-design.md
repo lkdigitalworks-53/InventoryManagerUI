@@ -177,3 +177,21 @@ Scope: Q-RA-5 A3, client only, dormant parts and one part testable now. Plan `pl
 | D-8 | The provisioning-unavailable wording is unchanged. | Both messages already say login access comes later. Revisit in RA3 when the flag flips. |
 
 **Owner calls:** Q-RB-1 unlink/relink in RA1b-2? Q-RB-2 changing a login to staff in Team members requires a profile (today only the notice covers it)? Q-RB-3 accept pick-only (D-1)? Q-RB-4 guard the Add Staff path against one login on two profiles?
+
+## RA1b-2 design (2026-12-02)
+Owner answers to the RA1b calls: **Q-RB-1** unlink/relink yes; **Q-RB-3** pick-only invite accepted; **Q-RB-2** option (c), refuse a role change to staff until linked ("correct solution, no shortcuts"); **Q-RB-4** guard the Add Staff path. Branch `feat/2026-12-02-ra1b2-unlink-and-role-guard`, stacked on RA1b (#232). Plan `plans/2026-12-02-ra1b2-unlink-and-role-guard.md`, test plan `test-plans/2026-12-02-ra1b2-unlink-and-role-guard-test-plan.md`, Skill 200.
+
+**Honest note on (c).** A role change and a link are two documents in two places (Firestore member doc, staff doc), so "refuse until linked" cannot be one atomic step on the client. It is built as: the rule lives in the ONE place a role is written (`updateMemberRole` refuses `staff` unless a profile points at the login and the roster is complete), and the Team members flow satisfies it by **linking first, then writing the role, and undoing the link if the role write fails**. Failure states: link first leaves a linked manager (harmless, listed in the section, freed by Unlink); role first would leave a staff login with no profile, the exact state the rule exists to prevent. The atomic fix is a server op that takes the role and the `staffId` together (RA2/RA3, KNOWN-ISSUES 206).
+
+| ID | Decision | Trade-off |
+|---|---|---|
+| D-9 | One section "Staff profile links" lists every staff login (linked or not) and any member a profile points at, each with Link to profile or Change. Replaces the RA1b "without a profile" block. | Always visible when there is a staff login, so one more section; but it answers "who is linked to whom", and a manager who used to be staff keeps a profile only this section can free. |
+| D-10 | Change = clear the OLD link first, then set the new one; a refusal after the first write restores the old link. | Two writes. Clear-first leaves, at worst, an unlinked login (visible, Orders notice, red row). Set-first could leave one login on two profiles (wrong orders, and a profile delete would remove the login's access). The target is checked as free before anything is written. |
+| D-11 | Unlink, Change and Make staff ask for a confirmation naming both sides; a first Link does not. | A first link starts from "nothing"; the sheet already names the login and the picker starts on a placeholder. The others take something away or change who sees whose orders. |
+| D-12 | Unlink needs no complete roster; Link, Change and Make staff do. | Letting go claims nothing new; taking a profile cannot be proven free on a partial list. |
+| D-13 | Add Staff stamps through `linkAppUid`; if the login is already on another profile, or the list is loading, the new profile is saved WITHOUT a link and the owner is told where to finish (Team members, Staff profile links). | The duplicate profile stays unlinked until the owner deletes it (safe: it holds no login). Stamping anyway would put one login on two profiles. |
+| D-14 | The role box for an unlinked member opens the sheet in "role" mode and puts the box back on the real role. A member whose state is "unknown" (list loading) takes the plain confirm and the service refuses with the loading text. | Confirm-then-refuse in a rare window, instead of a second special path. |
+| D-15 | The writer of `appUid` is `setAppUid` (fresh profile only, kept for its own tests) plus the guarded `linkAppUid` / `unlinkAppUid`; a source pin fails if any other file writes it. | A pin is only as good as its regex; it also catches `.appUid =` anywhere in `qml/`. |
+
+**Still open (KNOWN-ISSUES 206, 208 stay; 209 to 211 new).**
+

@@ -5670,3 +5670,20 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 8. Name what is left open: no unlink, not atomic, client-only enforcement (RA2).
 
 **The check:** `node --test functions/test/staffLinkPolicy.test.js` (53 cases); `tests/tst_StaffLinkPolicy.qml`, `tests/tst_StaffStore_link.qml` in CI. On a device: `test-plans/2026-12-01-ra1b-staff-profile-link-test-plan.md`.
+
+## Skill 200: When a rule spans two documents the client cannot make atomic, enforce it at the single writer, order the writes by their failure, and undo the first if the second fails
+
+**Why:** RA1b-2. "No staff login without a staff profile" spans a member doc (role) and a staff doc (link). Two screens could break it (a role change, Add Staff), and no client step can write both at once.
+
+**Rules:**
+1. Put the refusal in the ONE function that writes the value (`updateMemberRole` refuses staff without a link), not in each screen. A screen that forgets the check then cannot create the bad state; the screen's job is only to make the rule easy to satisfy (the pick sheet).
+2. Order the writes so the half-done state is the harmless one. Make staff: link first (worst case a linked manager). Change profile: clear first (worst case an unlinked login that is visible). The opposite orders leave a staff login with no profile, or one login on two profiles.
+3. If the second write fails, undo the first, but only what THIS call wrote (an already-linked pair is not unlinked).
+4. Judge the target before writing anything (`checkRelink` treats the old link as already gone); after the first write a refusal restores the old link.
+5. A callback `done(ok)` on the shared writer must fire exactly once on every path, and be optional; pin that on every branch.
+6. Letting go needs no complete list; claiming something does.
+7. Remove a field with a whole-doc replace under a before-check, never by writing an empty string: the server replaces the doc, so the field really goes and a stale device conflicts.
+8. Pin who may write the field: one source test fails if any other file writes `appUid`.
+9. Name what stays non-atomic (KNOWN-ISSUES 206, 210) and the real fix (one server op).
+
+**The check:** `node --test functions/test/staffLinkChange.test.js` (48 cases), `tests/tst_StaffLinkPolicy.qml`, `tests/tst_StaffStore_link.qml` in CI; device: `test-plans/2026-12-02-ra1b2-unlink-and-role-guard-test-plan.md`.
