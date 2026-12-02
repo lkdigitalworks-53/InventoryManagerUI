@@ -13,7 +13,7 @@
 - [x] 4. `AdjustPlan.js`: pair per damaged product (zero delta, no floor, no batch credit), none for deleted product or no productId; `_writeBudget` + `MAX_TXN_WRITES`.
 - [x] 5. Tests: B-4 changed, B-4b..e, R-9, R-10 (Node 49/49 against the real server); QML twin +3 functions (harness 17/17). 13 hand mutants, 13 killed. Full functions suite 2640/2640.
 - [x] 6. Docs: design, test plan + index, Skill 203 (+ index), KNOWN-ISSUES 225-227, STATUS section 28, AGENTS, README, AO3a design prerequisite marked done.
-- [ ] 7. Pushed, PR opened, CI result recorded in the test plan section 5 (see git log for the latest state).
+- [x] 7. Pushed `3d25417`, PR #236 opened, CI ALL GREEN 6396/6396 (QML 3498, Functions 2640, Rules 129, E2E 129), recorded in the test plan section 5.
 - [ ] 8. Owner: review the PR, veto D-AB-1..5, decide KNOWN-ISSUES 227.
 
 ## Next

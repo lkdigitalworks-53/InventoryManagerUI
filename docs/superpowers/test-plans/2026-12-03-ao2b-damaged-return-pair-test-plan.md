@@ -38,4 +38,4 @@ Two minutes of rapid return / exchange / price edits: no crash, no new warning.
 The pair in the stock register (two rows netting zero), the 83-line refusal text.
 
 ## 5. CI result
-(filled in below once read)
+Head `3d25417` (PR #236): **ALL GREEN 6396/6396** (QML 3498, Functions 2640, Rules 129, E2E 129; Deploy jobs skipped as for any PR). The QML twin (`tst_AdjustPlan.qml`, 17 functions) passed on the real `qmltestrunner`, as the Node harness predicted.
