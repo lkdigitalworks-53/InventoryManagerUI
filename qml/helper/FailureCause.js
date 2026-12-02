@@ -153,6 +153,10 @@ function forAdjustOrder(rejection, name) {
         return { kind: "limit", text: "This edit changes too many lines to save in one step. Nothing was saved. Edit fewer lines at a time" }
     case "request-id-in-use":
         return { kind: "duplicate", text: "This request was already used for a different change. Try again" }
+    case "role-not-allowed":
+        // AO1 D-AO-9 gate (manager and up). The gate runs BEFORE the replay check (C-AO-4), so a resend of an edit that already
+        // landed answers this too: never claim "nothing was saved"; the caller re-reads the order (AdjustFlow.rereadScope).
+        return { kind: "role", text: "Your role no longer allows editing completed orders. The order is being re-read from the server: check it before asking a manager to redo the edit" }
     case "mint-exhausted":
         return _bug(code)
     }
