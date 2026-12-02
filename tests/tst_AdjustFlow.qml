@@ -129,6 +129,35 @@ TestCase {
         compare(r[0].entity + "/" + r[0].entityId, "stock_batch/B1")
         compare(r[2].entity + "/" + r[2].entityId, "order/O")
         compare(AF.opRecords(null).length, 0)
+        // review leftover: a record the plan creates (create, no before) cannot be parked, so it is not listed
+        var mixed = [{ kind: "mutation", entity: "transaction", entityId: "T1", action: "create", before: null },
+                     { kind: "mutation", entity: "stock_batch", entityId: "R1", action: "create" },
+                     { kind: "mutation", entity: "order", entityId: "O", action: "update", before: { a: 1 } },
+                     { kind: "delta", entity: "inventory", entityId: "P" },
+                     { kind: "mutation", entity: "order", entityId: "O2", action: "create", before: { a: 1 } }]
+        var m = AF.opRecords(mixed)
+        compare(m.length, 3)
+        compare(m[0].entityId, "O")
+        compare(m[1].entityId, "P")
+        compare(m[2].entityId, "O2")
+    }
+    function test_fixed_texts_are_set_different_and_honest() {
+        var names = ["OFFLINE_TEXT", "QUEUED_TEXT", "UNCONFIRMED_TEXT", "REPLAYED_TEXT", "DISCARDED_TEXT", "BUSY_TEXT", "COMPLETING_TEXT",
+                     "PARKED_TEXT", "STOCK_INCOMPLETE_TEXT", "LEDGER_INCOMPLETE_TEXT", "NOT_COMPLETED_TEXT"]
+        var seen = {}
+        for (var i = 0; i < names.length; ++i) {
+            var t = AF[names[i]]
+            compare(typeof t, "string")
+            verify(t.length > 10)
+            verify(seen[t] !== true)
+            seen[t] = true
+        }
+        verify(AF.OFFLINE_TEXT.indexOf("needs an internet connection") >= 0)
+        var may = ["QUEUED_TEXT", "UNCONFIRMED_TEXT", "REPLAYED_TEXT"]
+        for (var j = 0; j < may.length; ++j) compare(AF[may[j]].toLowerCase().indexOf("nothing was saved"), -1)
+        verify(AF.UNCONFIRMED_TEXT.indexOf("may have saved") >= 0)
+        verify(/Nothing was saved$/.test(AF.PARKED_TEXT))
+        verify(/nothing was saved$/.test(AF.DISCARDED_TEXT))
     }
     function test_refusalText_rows() {
         compare(AF.refusalText({ reason: "not-completed" }), "Only completed orders can be adjusted")
@@ -140,6 +169,7 @@ TestCase {
                 "Line 2 (Onion): the quantity must be a whole number of 0 or more, the price at most 1000000000 and the discount a valid amount")
         verify(AF.refusalText({ reason: "bad-lines", index: -1 }).indexOf("could not be read") > 0)
         compare(AF.refusalText({ reason: "bad-key" }), "Could not save the order edit (bad-key). Please report this")
+        verify(/reason, the note or who is making this edit.*sign in again.*Please report this$/.test(AF.refusalText({ reason: "bad-text" })))
         verify(/Please report this$/.test(AF.refusalText(null)))
     }
     function test_productAt() {
@@ -169,6 +199,11 @@ TestCase {
         compare(AF.deferredFailureText({ error: "constructor" }).indexOf("A queued order edit was not saved. "), 0)
         compare(FC.forAdjustOrder({ error: "role-not-allowed" }, "").kind, "role")
         compare(FC.forRejection({ error: "role-not-allowed" }, "").kind, "unknown")
+        // review leftover: the membership gate shows the shared access text for adjust only
+        compare(FC.forAdjustOrder({ error: "no-tenant-context" }, "").kind, "access")
+        compare(FC.forAdjustOrder({ error: "no-tenant-context" }, "").text, FC.forAccess().text)
+        compare(FC.forRejection({ error: "no-tenant-context" }, "").kind, "unknown")
+        compare(AF.deferredFailureText({ error: "no-tenant-context" }, ""), "A queued order edit could not be confirmed. " + FC.forAccess().text)
     }
     function test_rereadScope() {
         compare(AF.rereadScope("replayed"), { orders: true, inventory: true, batches: true, ledger: true })

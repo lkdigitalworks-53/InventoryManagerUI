@@ -118,7 +118,8 @@ function guardText(flags) {
 }
 
 // The records a plan's ops touch, each once, in op order: the caller asks OutboxStore.hasParkedForEntity for each and refuses
-// with PARKED_TEXT when one is parked (the operation would wait behind the park forever).
+// with PARKED_TEXT when one is parked (the operation would wait behind the park forever). A record the plan CREATES (`create` with
+// no `before`: its id carries this edit's own nonce) cannot be parked yet, so it is left out: fewer outbox scans, same answer.
 function opRecords(ops) {
     var out = []
     var seen = {}
@@ -126,6 +127,7 @@ function opRecords(ops) {
     for (var i = 0; i < ops.length; ++i) {
         var op = ops[i]
         if (!_isObj(op) || typeof op.entity !== "string" || typeof op.entityId !== "string") continue
+        if (op.action === "create" && (op.before === null || op.before === undefined)) continue
         var k = op.entity + "/" + op.entityId
         if (seen[k]) continue
         seen[k] = true
@@ -151,7 +153,9 @@ function refusalText(plan, names) {
     case "not-completed": return NOT_COMPLETED_TEXT
     case "ledger-incomplete": return LEDGER_INCOMPLETE_TEXT
     case "stock-incomplete": return STOCK_INCOMPLETE_TEXT
-    case "bad-text": return "Could not tell who is making this edit. Sign out, sign in again, then retry"
+    // The planner gives bad-text for an empty actor AND for a reason or note that is not a string: the text names both, so a person is
+    // never sent to sign in again for something only the app can fix.
+    case "bad-text": return "Could not read the reason, the note or who is making this edit. Sign out and sign in again, then retry. Still failing? Please report this"
     case "reserved-text": return "Remove any {{ or }} from the reason and the note, then try again"
     case "too-large": return "This order has grown too large to save one more edit. Nothing was saved. Please report this"
     case "text-too-long":

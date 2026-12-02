@@ -270,7 +270,9 @@ test("E-6 opRecords of a real plan: every record once, so the parked check asks 
     const keys = recs.map((r) => r.entity + "/" + r.entityId);
     assert.equal(new Set(keys).size, keys.length);
     for (const want of ["order/" + OID, "inventory/PRD-001", "stock_batch/B1"]) assert.ok(keys.includes(want), want);
-    assert.ok(keys.some((k) => k.startsWith("transaction/tx-s-adj-")));
+    // records the plan CREATES (ledger rows, repair batches) carry this edit's nonce and cannot be parked: not listed
+    assert.equal(keys.some((k) => k.startsWith("transaction/")), false);
+    assert.ok(p.ops.some((o) => o.entity === "transaction" && o.action === "create"), "the plan does create a ledger row");
 });
 
 test("E-7 MONKEY: 300 random edits through the REAL lookups: makeInput never throws; every plan is a refusal with a text, a no-op, or accepted by the real server", async () => {
@@ -324,11 +326,16 @@ test("F-9 opRecords: each entity/id once in op order; junk ops skipped; junk inp
                  { entity: "order", entityId: 5 }, { entityId: "x" }, { entity: "order", entityId: "O" }];
     assert.deepEqual(plain(AF.opRecords(ops)), [{ entity: "stock_batch", entityId: "B1" }, { entity: "inventory", entityId: "P" }, { entity: "order", entityId: "O" }]);
     for (const j of [null, undefined, "x", {}, 5]) assert.deepEqual(plain(AF.opRecords(j)), []);
+    // a create with no before is a new record (skipped); an UPDATE, a delta, and a create that names a before are kept
+    const mixed = [{ kind: "mutation", entity: "transaction", entityId: "T1", action: "create", before: null }, { kind: "mutation", entity: "stock_batch", entityId: "R1", action: "create" },
+                   { kind: "mutation", entity: "order", entityId: "O", action: "update", before: { a: 1 } }, { kind: "delta", entity: "inventory", entityId: "P" },
+                   { kind: "mutation", entity: "order", entityId: "O2", action: "create", before: { a: 1 } }];
+    assert.deepEqual(plain(AF.opRecords(mixed)), [{ entity: "order", entityId: "O" }, { entity: "inventory", entityId: "P" }, { entity: "order", entityId: "O2" }]);
 });
 
 test("F-10 refusalText: one text per planner reason; a person-fixable one never asks for a report, an app one always does", () => {
     assert.equal(AF.refusalText({ reason: "not-completed" }), "Only completed orders can be adjusted");
-    assert.match(AF.refusalText({ reason: "bad-text" }), /Sign out, sign in again/);
+    assert.match(AF.refusalText({ reason: "bad-text" }), /reason, the note or who is making this edit.*sign in again.*Please report this$/);
     assert.match(AF.refusalText({ reason: "reserved-text" }), /\{\{ or \}\}/);
     assert.match(AF.refusalText({ reason: "too-large" }), /Nothing was saved/);
     for (const r of ["text-too-long", "product-gone", "out-of-stock", "too-many-ops"]) {
@@ -350,7 +357,8 @@ test("F-11 drift: every reason AdjustPlan.build can give has a text; the ones a 
     for (const m of src.matchAll(/_refuse\("([a-z-]+)"/g)) reasons.add(m[1]);
     for (const m of src.matchAll(/\? "([a-z-]+)" : "([a-z-]+)"/g)) { reasons.add(m[1]); reasons.add(m[2]); }
     for (const r of ["product-gone", "out-of-stock", "stock-incomplete", "ledger-incomplete", "too-many-ops"]) assert.ok(reasons.has(r), "the scan must see " + r);
-    const appBugs = new Set(["bad-key", "bad-order", "bad-time", "bad-condition", "bad-inventory"]);
+    // bad-text is both: a person can sign in again, but a non-string reason or note is the app's (review leftover), so it ends with the report line too
+    const appBugs = new Set(["bad-key", "bad-order", "bad-time", "bad-condition", "bad-inventory", "bad-text"]);
     for (const r of reasons) {
         const text = AF.refusalText({ reason: r, errors: ["E"], index: 0 }, ["N"]);
         assert.ok(text.length > 0, r);
@@ -395,6 +403,13 @@ test("F-13 failureText / deferredFailureText: discard, role (C-AO-4), conflict, 
 test("F-14 FailureCause.forAdjustOrder role-not-allowed has its own kind; the other op types keep their old answer (regression)", () => {
     assert.equal(FC.forAdjustOrder({ error: "role-not-allowed" }, "").kind, "role");
     for (const f of ["forRejection", "forRestock", "forAddProduct", "forCreateOrder"]) assert.equal(FC[f]({ error: "role-not-allowed" }, "").kind, "unknown", f);
+    // no-tenant-context (review leftover): adjust shows the shared access text; the membership gate also runs before the replay check
+    const acc = FC.forAdjustOrder({ error: "no-tenant-context" }, "");
+    assert.equal(acc.kind, "access");
+    assert.equal(acc.text, FC.forAccess().text);
+    assert.doesNotMatch(acc.text, /not saved|Nothing was saved/);
+    for (const f of ["forRejection", "forRestock", "forAddProduct", "forCreateOrder"]) assert.equal(FC[f]({ error: "no-tenant-context" }, "").kind, "unknown", f);
+    assert.equal(AF.deferredFailureText({ error: "no-tenant-context" }, ""), "A queued order edit could not be confirmed. " + FC.forAccess().text);
 });
 
 test("F-15 rereadScope: what each outcome makes stale", () => {
@@ -452,4 +467,23 @@ test("F-17 (review PR #233) a store lookup that is missing is refused, never pla
         const v = variants[Math.floor(rnd() * variants.length)];
         assert.equal(AJ.build(AF.makeInput(argsOf(ww, nl, v))).ok, false, "case " + i);
     }
+});
+
+test("F-18 (review leftover) the fixed texts: all set, all different, the offline one asks for a connection, and only the ones that can say it say 'nothing was saved'", () => {
+    const names = ["OFFLINE_TEXT", "QUEUED_TEXT", "UNCONFIRMED_TEXT", "REPLAYED_TEXT", "DISCARDED_TEXT", "BUSY_TEXT", "COMPLETING_TEXT", "PARKED_TEXT",
+                   "STOCK_INCOMPLETE_TEXT", "LEDGER_INCOMPLETE_TEXT", "NOT_COMPLETED_TEXT"];
+    const seen = new Set();
+    for (const n of names) {
+        assert.equal(typeof AF[n], "string", n);
+        assert.ok(AF[n].length > 10, n);
+        assert.ok(!seen.has(AF[n]), "duplicate text " + n);
+        seen.add(AF[n]);
+    }
+    assert.match(AF.OFFLINE_TEXT, /needs an internet connection/);
+    // an edit that may have landed, or is queued, or was answered from an older copy never claims that nothing was saved
+    for (const n of ["QUEUED_TEXT", "UNCONFIRMED_TEXT", "REPLAYED_TEXT"]) assert.doesNotMatch(AF[n], /nothing was saved/i, n);
+    assert.match(AF.UNCONFIRMED_TEXT, /may have saved/);
+    // a guard that stops BEFORE anything is sent says so, or tells the person what to do first
+    assert.match(AF.PARKED_TEXT, /Nothing was saved$/);
+    assert.match(AF.DISCARDED_TEXT, /nothing was saved$/);
 });

@@ -32,8 +32,17 @@
 - [x] R5. Tests: F-1, F-7, F-13 widened, F-17 new (Node 24/24); QML twin widened + 1 new function (15). Old source vs new tests: 4 fail as required. 12 hand mutants, 12 killed.
 - [x] R6. Full runs: functions 2633/2633 (after `npm ci`), CI scripts 1254/1254, skills index current. Lint: only house-style rows (var, id: root) on the twin.
 - [x] R7. Docs: test plan section 6, Skill 202 (rules 3, 4, 7, 9), design D-AW-1/7, AGENTS, README, KNOWN-ISSUES 224.
-- [ ] R8. Push; CI on the new head reads green (QML twin runs only there). If CI fails on `tst_AdjustFlow.qml`, the likely spot is the new function `test_makeInput_missing_lookups_are_refused_not_read_as_all_deleted` or the gate loop in `test_failure_texts`.
+- [x] R8. Pushed `c672df4`; CI green 6385/6385 (QML 3494, Functions 2633, Rules 129, E2E 129).
 - [ ] R9. Owner: review PR #233 and KNOWN-ISSUES 224 observations (1)-(3) before AO3b.
 
 ## Next (unchanged order)
 1. AO2b (planner emits the damaged-return pair). 2. AO3b (the thin caller + 7 QML + 2 e2e rewrites; use KNOWN-ISSUES 224 observations). 3. AO4 device pass (owner).
+
+## Leftovers slice (same session, stacked branch `fix/2026-12-03-ao3a-review-leftovers`, base = `c672df4`)
+- [x] L1. KNOWN-ISSUES 224 (1): `forAdjustOrder` maps `no-tenant-context` to `forAccess()`.
+- [x] L2. 224 (2): `bad-text` text names reason, note and actor; F-11 counts it with the app-bug reasons.
+- [x] L3. 224 (3): `opRecords` skips created records.
+- [x] L4. New F-18 + QML twin test for the fixed texts (`OFFLINE_TEXT` had none).
+- [x] L5. 8 hand mutants, 8 killed; Node 25/25; functions 2634/2634.
+- [ ] L6. Pushed; PR opened with base = the PR #233 branch (stacked); CI green. If the QML twin fails, look first at `test_fixed_texts_are_set_different_and_honest` and the `no-tenant-context` rows in `test_failure_texts`.
+- [ ] L7. Owner: merge #233 first, then retarget the stacked PR to `main`.
