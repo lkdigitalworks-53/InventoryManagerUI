@@ -39,4 +39,4 @@ Two minutes of rapid return / exchange / price edits: no crash, no new warning.
 Refusals offline, one-edit-at-a-time, the stuck-change refusal, the role refusal text.
 
 ## 5. CI result
-Recorded after the push (see the PR).
+Head `f5c9372` (PR #233): **ALL GREEN 6383/6383** (QML 3493 including the new twin `tst_AdjustFlow.qml`, Functions 2632, Rules 129, E2E 129). The QML twin ran on the real `qmltestrunner` for the first time here and passed without changes.
