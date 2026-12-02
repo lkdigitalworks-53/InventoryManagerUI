@@ -20,7 +20,7 @@ Item {
     signal sendPasswordResetEmail(string email)
     signal signOutRequested()
     signal refreshAuthToken()
-    signal inviteMember(string uid, string email, string displayName, string role)
+    signal inviteMember(string uid, string email, string displayName, string role, string staffId)
 
     // ── Authentication feedback ───────────────────────────────────────────────
     signal authLoginSucceeded()
