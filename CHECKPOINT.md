@@ -1,28 +1,94 @@
-# CHECKPOINT: 2026-12-01 PR #230 (AO2) full sweep - resume here
+# CHECKPOINT: PR #211 deep review + Indian tax research (sessions of 2026-11-29 to 12-01)
 
-**Branch:** `feat/2026-12-01-ao2-adjust-order-client-plan` (PR #230). Fixes go on this same branch (owner: "add fixes in the same PR"), no new branch.
-**Ask (2026-12-01):** full deep sweep of PR #230 (superpowers requesting-code-review, qt-qml-review, ponytail-audit), fixes in the same PR, no parallel agents, decide open questions (document what does not fit), quality and product robustness first, done/next at the end. Caveman-full replies.
-**Session rules (owner):** clone repo each session; push without asking; branch work; do NOT build or run the app; do NOT install Qt tools (CI is the QML verifier); every commit message contains `tsadmin@gmail.com`; tests + test plan for every change; docs/skills/agents/readme updated as needed; scope small so another account can resume from the remote branch.
-**Commit email:** this session `tsadmin@gmail.com` (in the message text and git identity). Earlier PR commit used `taher.lkdw@gmail.com`; before that `lkdigitalworks@gmail.com`, `allibaas1998@gmail.com`. Four emails now: owner must pick one (KNOWN-ISSUES 178 note, Q-AJ-3).
-**Previous checkpoints archived:** `docs/superpowers/specs/2026-12-01-ao2-sweep-prev-CHECKPOINT.md` (AO2 as built, pre-sweep), `2026-12-01-ie1-merged-prev-CHECKPOINT.md` (main after #229), `2026-12-01-ao2-built-prev-CHECKPOINT.md` (older).
-**Skills used:** requesting-code-review (inline, no subagent: owner said no parallel agents), qt-qml-review (linter + 6 missions done in sequence by hand), ponytail-audit (report format), ponytail full.
+Branch `docs/2026-11-21-ca-questions-review` (PR #211, base `main`). Resume from here.
+Request: full deep review of PR #211, fix in the same PR; research Indian tax rules that apply to
+this app as an expert CA would; answer and document the open questions; no parallel agents.
 
 ## Steps
-- [x] 1. Clone, read AGENTS rules, PR #230 metadata: 1 commit, 22 files, +1767/-22, `mergeable_state: dirty` (branch based on #225, main moved by #228 RA1a and #229 IE1).
-- [x] 2. Merge `origin/main` into the branch (merge, not rebase: no force-push). Code files merged clean; 6 doc files conflicted.
-- [x] 3. Doc conflicts resolved, both sides kept. COLLISIONS renumbered: AO2 Skill 197 -> **199** (main owns 197 RolePolicy, 198 IE1); AO2 KNOWN-ISSUES 188-192 -> **202-206** (main owns 188, 200, 201). References fixed in AGENTS, README, STATUS section 24, design doc. Skills index regenerated.
-- [x] 4. Pushed merge commit `8f970c3` (PR mergeable again).
-- [x] 5. RUN on merged tree: scripts 1254/1254, functions 2595/2595 (baseline).
-- [x] 6. Deep review done (planner read in full, small helpers, tests, twins, linter on changed lines, server limits). Findings: F1 a half-loaded inventory/batch store reads as "deleted product" (return written off) or "gone batch" (cost-0 repair batch); F2 no cap on reason/note and empty actorUid accepted (400 KB note built a 1.6 MB request); F3 two lines with no productId share one `OrderMath.allocate` entry (second line gets the first's money; `buildSaleDocs` has the same hole, pre-existing); F4 dead `_str`; F5 server does not verify `adjustments[n].actorUid` (AO1, documented only); F6 test plan not in the test-plans index, stale counts. QML linter hits on changed lines are all test-twin style (65 `var`, TestCase root): accepted, repo convention, a blind `var`->`let` could break a redeclared name that only CI can see.
-- [x] 7a. CODE fixes F1-F4 in `AdjustPlan.js` (`stockComplete` flag, `MAX_TEXT` 500, empty actor refused, name-only duplicate refused, dead `_str` deleted) + tests R-7, R-8, R-9, R-1 extended, QML twin extended. RUN: adjustPlan 43/43, functions 2598/2598, scripts 1254/1254, 6/6 new hand mutants killed.
-- [x] 7b. DOCS (RUN: skills index current, scripts re-run after): design D-AJ-13..15 + owner questions decided, test plan counts + index row, KNOWN-ISSUES 207-209, Skill 199 rules, AGENTS, README, STATUS.
-- [x] 8a. Pushed docs. Owner questions Q-AJ-1..3 DECIDED in design section 5 (parity first; write-off yes; email = session prompt, no repo rule).
-- [x] 8b. Docs pushed `1532e31`; CI ALL GREEN 6333/6333 (QML 3478, Functions 2598, Rules 129, E2E 128); recorded in test plan section 5; PR description updated.
-- [ ] 9. Owner: veto D-AJ-1..15; decide KNOWN-ISSUES 209 (server stamps the adjustment actor/refund/text) and the weighted-average refund slice (204); pick ONE commit email.
+1. [done] PR read and checked against the code; web research.
+2. [done] `CA-QUESTIONS.md` corrected and extended (CA-20 to CA-25, F14 to F18); `TAX-RULES-APPLICABILITY.md`;
+   KNOWN-ISSUES, README, AGENTS, Skill, ATOMIC status, test plan.
+3. [done] 2026-12-01: rebased onto `main` @ `fe281eb` (#225) as the owner asked, and force-pushed with a pinned lease
+   (`5710497` to `34565c8`). Merge commits were dropped by the rebase. Renumbered: **Skill 198 (was 197), KNOWN-ISSUES 188-199,
+   ATOMIC section 24**. Main's checkpoint archived as `specs/2026-11-30-pr225-merged-prev-CHECKPOINT.md`.
+4. [done] Owner answers recorded (CA-QUESTIONS T6 to T8). Suites: functions 2517/2517, scripts 1234/1234, index current.
+5. [done] CI on `c05f5eb`: all green, 6208/6208; PR #211 mergeable (clean) and its description updated.
 
-## Next slice (AO3), scope kept small so another account can resume
-Wire `DataModel._tryAdjustOrder` to `AdjustPlan` (design section 6, AGENTS AO2 bullets). `stockComplete` and `ledgerComplete` come from the stores' own flags. Keep parity with KNOWN-ISSUES 204/205 in AO3's first PR.
+6. [done] 2026-12-01 09:16 IST: the owner answered the three open points; docs updated (T9 to T11).
+7. [done] 2026-12-02: REBASED (not merged) onto `main` @ `3c18f0e` (#230) as the owner asked; the two merge commits of 12-01 were dropped.
+   Main took Skill 198-199, KNOWN-ISSUES to 209 and ATOMIC section 24, so this PR is now **Skill 200, KNOWN-ISSUES 210-221 (were 188-199),
+   ATOMIC section 25**. Every number below that reads 188-199 means the OLD number unless it says otherwise.
+   Main's checkpoint archived as `specs/2026-12-02-pr230-merged-prev-CHECKPOINT.md`. Backup of the old head: local branch `backup/pr211-pre-rebase2` (`7746c08`).
 
-## Notes for the next session
-- If this file still shows step 4 open, the merge commit may not be on the remote: run `git fetch` and compare.
-- Open owner questions stay in `specs/2026-12-01-ao2-adjust-order-client-plan-design.md` (Q-AJ-1..3) until decided in step 7.
+**State: this PR waits for the owner's review.** The F3 server rule is PR #231, stacked on this one.
+
+Rules: no app code without an owner go-ahead (F3 server rule has one); do not install Qt; do not run the app.
+
+## Owner decisions 2026-12-01
+- Vendors can be regular GST, composition or unregistered (T6).
+- "No app level tax, keep it at product level and let user figure out whether to add tax or not at product level."
+  F14 declined; accepted risk recorded (T9, KNOWN-ISSUES 218, was 196). The one-line note under the product's Taxable switch is approved ("yes", 2026-12-01), built with F15.
+- Tax included or on top: "Choice per product" (F15, T10). Design: default "on top"; store the mode on each order line.
+- "Force the reason": Edit Product stock decrease needs a reason; no forced loss type (F1, T8). Confirmed 2026-12-01: "go as per the correct solution" = the reviewer decides; settled as T12 (a lowered count can be a correction, not a loss).
+- F3 `write_off` in `checkAdjustOrder`: "If it's feasible then yes. You decide" (T11). Feasible.
+
+## Open
+- F2 (delete a product that still has stock), F10 (India back-up): owner decision.
+
+## Review findings on the PR as it was (all handled in the docs)
+- A. CA-12 wrong: gift/sample credit is not blocked "either way". Circular 92/11/2019: credit IS available where the
+  free supply is itself a supply under Schedule I (then tax is due on it).
+- B. CA-14(c) wrong: Rule 57 does not ask for an audit trail, source-document links, record layout, data dictionary or counts.
+- C. CA-14 "server in India: unconfirmed" is now answered: IT Rules 2026 r.46(8) and Companies (Accounts) Rules r.3(5)
+  require a daily backup on servers in India. F10 becomes HIGH.
+- D. s.35(6) now reads "section 73 or 74 or 74A" (Act 15 of 2024, from 1 Nov 2024).
+- E. CA-4 can cite Circular 72/46/2018.
+- F. "Not re-verified" items now verified: s.31(1)(a), 31(7), 34(2), 143, Rule 55, FIFO / weighted average (ICDS II).
+- G. Stale: S4b-2 is built (#209); `DataModel.qml` line numbers; AGENTS "next".
+- H. Missing topics: unregistered and composition vendors must not collect tax (s.32(1), s.10(4)); MRP includes all
+  taxes (Legal Metrology) but the app adds tax on top; post-sale discount law changed 1 Nov 2026; Income-tax Act 2025
+  books, retention, inventory value, cash limits; Excel export "Tax Collected" counts uncollected orders.
+- I. CA-1: GSTR-1 lists credit notes separately, GSTR-3B nets them.
+- J. PR commits carry taher.lkdw@gmail.com; the project instruction says lkdwtaher@gmail.com (history not rewritten).
+
+## Code facts (merged tree)
+- `functions/lib/movementLogic.js`: reason required for loss/theft/destroyed/write_off/gift (3 visible chars);
+  `valueAtCost` = qty x product `price` on 6 kinds; derived delete = negative `adjustment`; create = `receipt`.
+- `qml/model/OrdersStore.qml` `computeOrderTotals`: tax is ADDED on top of price minus discount; one free rate per
+  line; no CGST/SGST/IGST split. No GST registration/composition setting, tax-inclusive option or payment method.
+- `qml/model/DataModel.qml`: `restock = (condition !== "damaged")`; damaged return writes no ledger row.
+  Completed-order delete refusal is client only.
+- `src/XlsxService.cpp`: "Order Tax" and "Tax Collected" written for every order; help text says line tax is on
+  quantity x price but the code taxes the discounted net.
+- VERIFIED: the Edit Product reason does not reach the ledger row (KNOWN-ISSUES 184).
+
+## Research (checked 2026-11-29/30; "secondary" = not an official text)
+- GST Council 57th, 8 Oct 2026, para 9: RECOMMENDS lifting the 17(5) block on free samples and on goods destroyed or
+  written off on expiry as required by law. Not law yet. https://gstcouncil.gov.in/sites/default/files/2026-10/press_release_0.pdf
+- CGST Act (India Code): ss.10(4), 16(2), 16(4), 17(5)(h), 31(1), 31(7), 32, 34(2), 35(1), 35(6) with 74A, 36 (72 months),
+  143, Schedule I entries 1 and 2. https://www.indiacode.nic.in/indiacode/bitstream/123456789/15689/1/A2017-12.pdf
+  (this copy still shows the old 15(3)(b)).
+- Rule 56 (1)-(18) https://cggst.com/uploads/document/1754037068-rule-56.pdf ; Rule 57, 3 sub-rules only
+  https://cggst.com/wp-content/uploads/2023/07/Rule-57-3.pdf ; Rule 55 https://cggst.com/wp-content/uploads/2023/07/Rule-55-1.pdf
+- Circular 92/11/2019 https://gstcouncil.gov.in/sites/default/files/2024-06/circular-cgst-92.pdf
+- Circular 72/46/2018 https://gstcouncil.gov.in/sites/default/files/2024-06/circular-no-72_new.pdf
+- Finance Act 2026 ss.153-155, Notification 03/2026-CT (26 Oct 2026), from 1 Nov 2026: post-sale discount excluded
+  from value if a s.34 credit note is issued and the recipient reverses ITC (secondary)
+  https://taxguru.in/goods-and-service-tax/gst-amendments-effective-1-november-2026-discounts-credit-notes-refunds.html
+- HSN digits, Notification 78/2020 (secondary) https://www.barmeto.com/blog/hsn-code-digit-limit/
+- GST rates from 22 Sep 2025: 0/5/18/40 main slabs (secondary) https://tallysolutions.com/gst/new-gst-rate-structure/
+- Composition dealer issues a bill of supply https://gstcouncil.gov.in/sites/default/files/e-version-gst-flyers/Tax_Invoice_and_other_new.pdf
+- Legal Metrology (Packaged Commodities) Rules 2011 r.2(m), r.18(2)
+  https://www.khaitanco.com/sites/default/files/2026-03/Legal%20Metrology%20%28Packaged%20Commodities%29%20Rules%202011.pdf
+- IT Act 2025 s.62 who keeps books (secondary text) https://www.incometaxindia.gov.in/w/section-62-134
+- IT Rules 2026 r.46 (Notification 22/2026, from 1 Apr 2026): 46(8) India access + daily India backup; 46(9) 7 tax
+  years (secondary; official gazette text NOT read) https://www.lawspedia.in/rule-46-of-income-tax-rules-2026
+  https://taxguru.in/income-tax/rule-468-mandates-daily-india-based-backup-electronic-books-1-april-2026.html
+- Companies (Accounts) Rules r.3(1) audit trail, r.3(5) daily India backup https://ca2013.com/rule-3-companies-accounts-rules2014/
+- IT Act 2025 s.277: inventory at lower of cost or NRV, including taxes https://www.taxheal.com/section-277-income-tax-act-2025.html
+- ICDS II: FIFO / weighted average / specific identification, no LIFO https://taxguru.in/income-tax/income-computation-and-disclosure-standards-icds.html
+- Cash limits: s.186 (old 269ST) 2 lakh receipt; s.36 (old 40A(3)) 10,000 expense (secondary)
+  https://economiclawspractice.com/income-tax-act-2025-8-cash-transaction-limits-that-can-trigger-100-penalty-or-loss-of-tax-deduction/
+- Normal process loss is not "lost" goods under 17(5)(h) (ARS Steels, Madras HC) https://www.taxmann.com/post/blog/itc-would-be-available-on-invisible-loss-of-inputs-caused-during-manufacturing-process-hc/
+- Later finds (s.18, s.29(5), IMS, s.393, s.58, s.63, GSTAT shortage order of 19 Nov 2026) and the full list:
+  `docs/superpowers/CA-QUESTIONS.md` section 9.
