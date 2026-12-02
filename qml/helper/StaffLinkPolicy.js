@@ -42,15 +42,17 @@ function profileOf(roster, uid) {
     return null
 }
 
-// The profiles still free to link, as picker rows { staffId, label }, in roster order.
-// The label carries the id so two people with the same name stay apart.
+// The profiles still free to link, as picker rows { staffId, name, label }, in roster order.
+// The label carries the id so two people with the same name stay apart; `name` is the bare name for confirm texts, so no
+// caller has to cut it back out of the label (a name that itself contains the separator would be cut wrong).
 function choices(roster) {
     var out = []
     if (!roster) return out
     for (var i = 0; i < roster.length; ++i) {
         var p = roster[i]
         if (!p || !p.staffId || _linked(p)) continue
-        out.push({ staffId: p.staffId, label: (p.name || p.staffId) + "  ·  " + p.staffId })
+        var name = p.name || p.staffId
+        out.push({ staffId: p.staffId, name: name, label: name + "  ·  " + p.staffId })
     }
     return out
 }

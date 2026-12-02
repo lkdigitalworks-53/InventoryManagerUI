@@ -448,11 +448,12 @@ test("WIRE-14 the sheet asks for confirmation (naming both sides) for change, ro
     assert.match(s, /visible: root\.mode === "change"/);
 });
 
-test("WIRE-15 the role box sends an unlinked member to the sheet and restores the real role; a linked one keeps the plain confirm", () => {
+test("WIRE-15 the role box sends an unlinked member to the sheet; a linked one keeps the plain confirm; the box is restored either way (sweep: WIRE-21)", () => {
     const s = read("qml/pages/MemberManagementDialog.qml");
-    assert.match(s, /currentText === "staff" && StaffLinkPolicy\.linkState\(\{ role: "staff", uid: modelData\.uid \}, root\.roster, root\.rosterComplete\) === "unlinked"/);
-    assert.match(s, /linkSheet\.openFor\("role", modelData\.uid \|\| "", card\.memberLabel, "", ""\)\s*currentIndex = Qt\.binding\(function\(\) \{ return card\.roleIndex \}\)\s*return/);
-    assert.ok(s.includes('root._openConfirm("role", modelData.uid || "", currentText, "")'));
+    assert.match(s, /wanted === "staff" && StaffLinkPolicy\.linkState\(\{ role: "staff", uid: modelData\.uid \}, root\.roster, root\.rosterComplete\) === "unlinked"/);
+    assert.ok(s.includes('linkSheet.openFor("role", modelData.uid || "", card.memberLabel, "", "")'));
+    assert.ok(s.includes('root._openConfirm("role", modelData.uid || "", wanted, "")'));
+    assert.ok(s.includes("currentIndex = Qt.binding(function() { return card.roleIndex })"));
 });
 
 test("WIRE-16 updateMemberRole checks the profile BEFORE any network call", () => {

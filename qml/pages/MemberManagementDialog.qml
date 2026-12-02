@@ -83,6 +83,14 @@ BottomSheet {
 
     ConfirmDialog { id: removeMemberConfirm }
 
+    // Back (Main.qml _handleBack lists this sheet, not the link sheet on top of it): the link sheet answers first, so Back closes it
+    // and not the Team members sheet under it.
+    function consumeBack() { return linkSheet.handleBack() }
+
+    // The link sheet is its own popup, so closing this one (a workspace change, Back with nothing above) does not close it.
+    // Left open it would still offer a link for the old member list.
+    onClosed: { if (linkSheet.opened) linkSheet.close() }
+
     LinkProfileSheet {
         id: linkSheet
         profiles: root.profiles
@@ -217,7 +225,7 @@ BottomSheet {
                     id: card
                     // Rows the actor may not change show their role read-only and no Suspend/Remove (D-1 b).
                     readonly property bool manageable: MemberPolicy.canManageMember(root.actorRole, modelData.role || "")
-                    // Who the Suspend/Activate/Remove buttons speak for (KNOWN-ISSUES 124).
+                    // The role box's real position (RA1b-2): the box is put back here after every pick, see its onActivated.
                     readonly property int roleIndex: {
                         const r = modelData.role || "staff"
                         if (r === "owner") return 0
@@ -225,6 +233,7 @@ BottomSheet {
                         if (r === "manager") return 2
                         return 3
                     }
+                    // Who the Suspend/Activate/Remove buttons speak for (KNOWN-ISSUES 124).
                     readonly property string memberLabel: modelData.displayName || modelData.email || qsTr("member")
                     Layout.fillWidth: true
                     visible: root._matchesFilter(modelData)
@@ -254,14 +263,18 @@ BottomSheet {
                             font.pixelSize: sp(Constants.fsCaption)
                             currentIndex: card.roleIndex
                             // RA1b-2 (Q-RB-2): becoming staff needs a profile, so a member with none gets the pick sheet instead of
-                            // the plain confirm; the role changes only after the pick is confirmed. The box goes back to the real role.
+                            // the plain confirm; the role changes only after the pick is confirmed.
+                            // The box ALWAYS goes back to the real role, whichever way the pick went: the role is written (and the
+                            // member list re-read, which moves the box) only after a confirm, so a cancelled confirm or a refused
+                            // change (profile missing, list still loading, no right) would otherwise leave the box showing a role
+                            // the member does not have. The confirm text carries the requested role itself (confirmRole).
                             onActivated: {
-                                if (currentText === "staff" && StaffLinkPolicy.linkState({ role: "staff", uid: modelData.uid }, root.roster, root.rosterComplete) === "unlinked") {
+                                const wanted = currentText
+                                if (wanted === "staff" && StaffLinkPolicy.linkState({ role: "staff", uid: modelData.uid }, root.roster, root.rosterComplete) === "unlinked")
                                     linkSheet.openFor("role", modelData.uid || "", card.memberLabel, "", "")
-                                    currentIndex = Qt.binding(function() { return card.roleIndex })
-                                    return
-                                }
-                                root._openConfirm("role", modelData.uid || "", currentText, "")
+                                else
+                                    root._openConfirm("role", modelData.uid || "", wanted, "")
+                                currentIndex = Qt.binding(function() { return card.roleIndex })
                             }
                         }
 

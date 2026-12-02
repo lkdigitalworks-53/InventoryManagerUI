@@ -5687,3 +5687,17 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 9. Name what stays non-atomic (KNOWN-ISSUES 206, 210) and the real fix (one server op).
 
 **The check:** `node --test functions/test/staffLinkChange.test.js` (48 cases), `tests/tst_StaffLinkPolicy.qml`, `tests/tst_StaffStore_link.qml` in CI; device: `test-plans/2026-12-02-ra1b2-unlink-and-role-guard-test-plan.md`.
+
+## Skill 201: When a rule pairs two records, give every way the pair can end a release path, and keep nested sheets on the Back and close paths of their owner
+
+**Why:** PR #232 review sweep. RA1b made "one profile, one login" a rule (a taken profile is hidden from the picker). The rule had a way in (link) and a way to move (change, unlink) but not the way the login simply goes away: removing the member left the profile "taken" forever, with no row to free it, and a later profile delete ran the account cleanup on a stale uid.
+
+**Rules:**
+1. For a pairing rule, list every event that ends one side (remove, suspend, role change, delete of the other record) and decide for each: release, keep, or refuse. An unlisted event is a leak. Do the release after the ending write really succeeded, never before.
+2. Release only what the loaded data can prove. Say what an unloaded list leaves behind (KNOWN-ISSUES 213) instead of guessing.
+3. A control that shows a value the user picked must go back to the real value on EVERY path (cancel, refuse, sheet instead of write), not only the path that opens a sheet. Rebind once on the shared path (`currentIndex = Qt.binding(...)`), after the handler has captured what was picked.
+4. A sheet opened from inside another sheet is its own popup: it needs its own place in Back (`consumeBack()` on the owner, `handleBack()` on the child: confirm first, then the sheet) and must close when the owner closes (`onClosed`).
+5. Pass a display name as its own field. Never cut it back out of a label.
+6. Pin each QML-only fix with a source test and prove it with a mutant that removes it.
+
+**The check:** `node --test functions/test/staffLinkSweep.test.js` (13 cases), `tests/tst_StaffLinkPolicy.qml` in CI; device: `test-plans/2026-12-02-ra1b-sweep-test-plan.md`.

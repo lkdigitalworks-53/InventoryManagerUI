@@ -26,8 +26,8 @@ test("SL-01 only the staff role is tied to a profile", () => {
 
 test("SL-02 choices lists only unlinked profiles, in roster order, labelled with the id", () => {
     assert.deepEqual(plain(P.choices(ROSTER())), [
-        { staffId: "STF-001", label: "Asha  ·  STF-001" },
-        { staffId: "STF-003", label: "Meena  ·  STF-003" }
+        { staffId: "STF-001", name: "Asha", label: "Asha  ·  STF-001" },
+        { staffId: "STF-003", name: "Meena", label: "Meena  ·  STF-003" }
     ]);
 });
 
@@ -38,7 +38,7 @@ test("SL-03 choices keeps two people with the same name apart and survives bad i
     assert.deepEqual(plain(P.choices(null)), []);
     assert.deepEqual(plain(P.choices(undefined)), []);
     assert.deepEqual(plain(P.choices([])), []);
-    assert.deepEqual(plain(P.choices([null, {}, { staffId: "" , name: "x"}, prof("STF-1", "")])), [{ staffId: "STF-1", label: "STF-1  ·  STF-1" }]);
+    assert.deepEqual(plain(P.choices([null, {}, { staffId: "" , name: "x"}, prof("STF-1", "")])), [{ staffId: "STF-1", name: "STF-1", label: "STF-1  ·  STF-1" }]);
 });
 
 test("SL-04 choices treats an empty-string appUid as unlinked", () => {

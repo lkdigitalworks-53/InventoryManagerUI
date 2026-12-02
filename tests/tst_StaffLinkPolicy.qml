@@ -27,6 +27,7 @@ TestCase {
         compare(c.length, 2)
         compare(c[0].staffId, "STF-001")
         compare(c[0].label, "Asha  ·  STF-001")
+        compare(c[0].name, "Asha")
         compare(c[1].staffId, "STF-003")
         compare(P.choices(null).length, 0)
         compare(P.choices([]).length, 0)

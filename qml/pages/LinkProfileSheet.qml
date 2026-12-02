@@ -55,6 +55,15 @@ BottomSheet {
         open()
     }
 
+    // Android Back (Main.qml _handleBack, through MemberManagementDialog.consumeBack): closes the topmost piece of THIS sheet, the
+    // confirm if it is up, else the sheet. true = handled. Without it Back would close the Team members sheet under this one and leave
+    // this sheet open on its own.
+    function handleBack() {
+        if (confirm.opened) { confirm.close(); return true }
+        if (opened) { close(); return true }
+        return false
+    }
+
     function _finish(staffId) {
         close()
         pickConfirmed(mode, memberUid, staffId)
@@ -70,7 +79,7 @@ BottomSheet {
             _finish(picked.staffId)
             return
         }
-        const name = picked.label.split("  ·  ")[0]
+        const name = picked.name
         confirm.ask({
             title: mode === "role" ? qsTr("Make staff?") : qsTr("Change staff profile?"),
             message: mode === "role"
