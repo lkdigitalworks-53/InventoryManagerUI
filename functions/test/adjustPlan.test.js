@@ -196,16 +196,83 @@ test("B-3 a return spanning two batches restores each (newest first); two lineag
     assert.equal((await apply(dbOf(w2), p2)).ok, true);
 });
 
-test("B-4 DAMAGED return: no batch op, no stock op; the row says damaged; the order still shrinks; the server accepts it", async () => {
+test("B-4 DAMAGED return (C-AO-5, AO2b): no batch op; ONE stock delta per product, net 0, naming the pair sales_return +N and write_off -N; the server accepts it and the stock does not move", async () => {
     const w = world();
     const p = plan(w, edit(w, (l) => { l[0].quantity = 3; }), { condition: "damaged" });
-    assert.equal(p.ops.filter((o) => o.entity === "stock_batch" || o.entity === "inventory").length, 0);
+    assert.equal(p.ok, true);
+    assert.equal(p.ops.filter((o) => o.entity === "stock_batch").length, 0);
+    const inv = p.ops.filter((o) => o.entity === "inventory");
+    assert.equal(inv.length, 1);
+    assert.deepEqual([inv[0].kind, inv[0].entityId, inv[0].deltas, inv[0].floors, inv[0].clamps, inv[0].movements],
+        ["delta", "PRD-001", { stock: 0 }, {}, {}, [{ kind: "sales_return", qty: 2, reason: "Return - order ORD-001" },
+                                                      { kind: "write_off", qty: -2, reason: "Returned damaged - order ORD-001" }]]);
+    assert.deepEqual(p.predicted.stock, { "PRD-001": 20 });
     assert.equal(p.txDocs[0].condition, "damaged");
     assert.deepEqual(p.txDocs[0].consumption, [{ batchId: "B2", supplierId: "S-2", qtyConsumed: -2, unitCost: 12 }]);
     assert.equal(p.refundAmount, 42);
     const db = dbOf(w);
     assert.equal((await apply(db, p)).ok, true);
     assert.equal(db.store[T + "inventory/PRD-001"].stock, 20);
+    assert.equal(db.store[T + "stock_batches/B1"].qtyRemaining, 4);          // no batch credit: a damaged unit is not sellable
+    assert.equal(db.store[T + "stock_batches/B2"].qtyRemaining, 8);
+});
+
+test("B-4b a damaged return of TWO products and a good added unit in one edit: one pair per damaged product, the added unit its own sale delta, one operation the server accepts", async () => {
+    const w = world();
+    const p = plan(w, edit(w, (l) => { l[0].quantity = 4; l[1].quantity = 1; l.push(line({ productId: "PRD-003", name: "Rice", price: 4, quantity: 2, taxable: true, taxPercent: 12 })); }), { condition: "damaged" });
+    assert.equal(p.ok, true);
+    const inv = p.ops.filter((o) => o.entity === "inventory");
+    assert.deepEqual(inv.map((o) => [o.entityId, o.deltas.stock, o.movements.map((m) => m.kind + ":" + m.qty)]),
+        [["PRD-001", 0, ["sales_return:1", "write_off:-1"]], ["PRD-002", 0, ["sales_return:1", "write_off:-1"]], ["PRD-003", -2, ["sale:-2"]]]);
+    assert.deepEqual(inv[2].floors, { stock: 0 });
+    assert.equal(p.ops.filter((o) => o.entity === "stock_batch" && o.kind === "delta" && o.deltas.qtyRemaining > 0).length, 0);
+    const db = dbOf(w);
+    assert.equal((await apply(db, p)).ok, true);
+    assert.deepEqual([db.store[T + "inventory/PRD-001"].stock, db.store[T + "inventory/PRD-002"].stock, db.store[T + "inventory/PRD-003"].stock], [20, 9, 48]);
+});
+
+test("B-4c a damaged return writes ledger rows that net to zero and carry the write-off as a loss row with the automatic reason", async () => {
+    const w = world();
+    const p = plan(w, edit(w, (l) => { l[0].quantity = 3; }), { condition: "damaged" });
+    const db = dbOf(w);
+    assert.equal((await apply(db, p)).ok, true);
+    const rows = Object.keys(db.store).filter((k) => k.indexOf(T + "stock_movements/") === 0).map((k) => db.store[k]).filter((r) => r.productId === "PRD-001");
+    assert.equal(rows.length, 2);
+    const by = {}; rows.forEach((r) => { by[r.kind] = r; });
+    assert.deepEqual([by.sales_return.qty, by.write_off.qty, by.sales_return.qty + by.write_off.qty], [2, -2, 0]);
+    assert.equal(by.write_off.reason, "Returned damaged - order ORD-001");
+    assert.deepEqual([by.write_off.opType, by.write_off.derived, by.sales_return.derived], ["adjustOrder", false, false]);
+    assert.equal(by.write_off.valueAtCost, 0);                       // inv0 has no cost price; the next lines give it one
+    const w2 = world(); w2.inventory["PRD-001"].price = 10;
+    const p2 = plan(w2, edit(w2, (l) => { l[0].quantity = 3; }), { condition: "damaged" });
+    const db2 = dbOf(w2);
+    assert.equal((await apply(db2, p2)).ok, true);
+    const off2 = Object.keys(db2.store).filter((k) => k.indexOf(T + "stock_movements/") === 0).map((k) => db2.store[k]).filter((r) => r.kind === "write_off")[0];
+    assert.equal(Math.abs(off2.valueAtCost), 20);                    // the SERVER stamps the loss value from the product's cost price (2 x 10)
+});
+
+test("B-4d a damaged return of a DELETED product or a line with no productId: no stock op (a delta on a missing doc is 404 for the whole operation); the return row is still written and the server accepts it", async () => {
+    const w = world();
+    delete w.inventory["PRD-002"];
+    const p = plan(w, edit(w, (l) => { l[1].quantity = 1; }), { condition: "damaged" });
+    assert.equal(p.ok, true);
+    assert.deepEqual(p.notRestocked, []);                              // written off anyway: nothing to report
+    assert.equal(p.ops.filter((o) => o.entity === "stock_batch" || o.entity === "inventory").length, 0);
+    assert.equal(p.txDocs[0].kind, "return");
+    assert.equal((await apply(dbOf(w), p)).ok, true);
+    const n = world({ lines: [line({ productId: "", name: "Loose", quantity: 3, consumption: [] })] });
+    const q = plan(n, edit(n, (l) => { l[0].quantity = 1; }), { condition: "damaged" });
+    assert.equal(q.ok, true);
+    assert.equal(q.ops.filter((o) => o.entity === "inventory").length, 0);
+});
+
+test("B-4e restock and the empty condition are unchanged: one sales_return delta of +N, batch credit, no write_off", () => {
+    const w = world();
+    for (const condition of ["restock", ""]) {
+        const p = plan(w, edit(w, (l) => { l[0].quantity = 3; }), { condition });
+        const inv = p.ops.filter((o) => o.entity === "inventory");
+        assert.deepEqual(inv.map((o) => [o.deltas, o.movements]), [[{ stock: 2 }, [{ kind: "sales_return", qty: 2, reason: "Return - order ORD-001" }]]]);
+    }
 });
 
 test("B-5 a line removed from the list returns all its units; a line kept at quantity 0 does the same", async () => {
@@ -565,6 +632,54 @@ test("R-7 (sweep of PR #230) reason and note are capped at 500 characters AFTER 
     const both = refused(w, nl, { reason: "r".repeat(501), note: "n".repeat(501) });
     assert.equal(both.errors.length, 2, "both are reported at once");
     assert.equal(refused(w, nl, { note: "x".repeat(400000) }).reason, "text-too-long", "the 400 KB note that used to build a 1.6 MB request");
+});
+
+test("R-9 (AO2b, D-AB-4) the server's WRITE budget is mirrored: the constant and the formula equal the server's, 82 damaged lines fit and 83 are refused here, with a count", async () => {
+    const ML = require("../lib/movementLogic");
+    assert.equal(AJ.MAX_TXN_WRITES, ML.MAX_TXN_WRITES);
+    function many(n) {
+        const lines = []; const inventory = {}; const batches = {};
+        for (let i = 0; i < n; i++) {
+            const id = "P-" + i;
+            lines.push(line({ productId: id, name: "N" + i, quantity: 2, consumption: [{ batchId: "BB" + i, supplierId: "S", qtyConsumed: 2, unitCost: 1 }] }));
+            inventory[id] = { productId: id, name: "N" + i, stock: 5, taxable: false, taxPercent: 0 };
+            batches[id] = [{ batchId: "BB" + i, supplierId: "S", qtyRemaining: 3, unitCost: 1 }];
+        }
+        return world({ lines, inventory, batches });
+    }
+    const w = many(82);
+    const ok = plain(AJ.build(inputOf(w, edit(w, (l) => l.forEach((x) => { x.quantity = 1; })), { condition: "damaged" })));
+    assert.equal(ok.ok, true);
+    assert.equal(AJ._writeBudget(ok.ops), 495);
+    const v = OL.validateOperationRequest({ requestId: ok.key, opType: ok.opType, clientTimestamp: "CT", ops: ok.ops });
+    assert.equal(v.ok, true, JSON.stringify(v));
+    assert.equal((await apply(dbOf(w), ok)).ok, true);
+    const w2 = many(83);
+    const r = refused(w2, edit(w2, (l) => l.forEach((x) => { x.quantity = 1; })), { condition: "damaged" });
+    assert.equal(r.reason, "too-many-ops");
+    assert.match(r.errors[0], /too many lines to save in one step.*\(501 writes, limit 500\)/);
+    // what the planner refuses, the server refuses too: the same 82-line plan with one more damaged line spliced in by hand
+    const inv = ok.ops.filter((o) => o.entity === "inventory")[0];
+    const tx = ok.ops.filter((o) => o.entity === "transaction")[0];
+    const extraTx = JSON.parse(JSON.stringify(tx)); extraTx.entityId = "tx-extra"; extraTx.after.txId = "tx-extra";
+    const over = OL.validateOperationRequest({ requestId: ok.key, opType: ok.opType, clientTimestamp: "CT", ops: ok.ops.concat([inv, extraTx]) });
+    assert.equal(over.ok, false);
+    assert.equal(over.error, "operation-too-large");
+});
+
+test("R-10 (AO2b) _writeBudget equals the server's formula for every plan of a 300-edit monkey, damaged or not", () => {
+    const ML = require("../lib/movementLogic");
+    let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    for (let n = 0; n < 300; n++) {
+        const w = world();
+        const cond = ["", "restock", "damaged"][Math.floor(rnd() * 3)];
+        const p = plain(AJ.build(inputOf(w, edit(w, (l) => { l[0].quantity = Math.floor(rnd() * 8); l[1].quantity = Math.floor(rnd() * 5); if (rnd() < 0.3) l.push(line({ productId: "PRD-003", name: "Rice", price: 4, quantity: 1 + Math.floor(rnd() * 4), taxable: true, taxPercent: 12 })); }), { condition: cond })));
+        if (!p.ok || p.noop) continue;
+        let work = 0, rows = 0;
+        for (const op of p.ops) { work++; if (op.entity === "inventory") rows += Math.max(1, op.movements.length); }
+        assert.equal(AJ._writeBudget(p.ops), 2 * work + 1 + rows);
+        assert.ok(AJ._writeBudget(p.ops) <= ML.MAX_TXN_WRITES);
+    }
 });
 
 test("R-8 (sweep of PR #230) stockComplete must be exactly true: a half-loaded inventory or batch store would turn a live product into a deleted one", () => {

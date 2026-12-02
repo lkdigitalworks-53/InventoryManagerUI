@@ -213,3 +213,4 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 203: A link between two records is checked as a pair against the WHOLE list, written only after the check, and offered through a picker that starts on nothing
 - 204: When a rule spans two documents the client cannot make atomic, enforce it at the single writer, order the writes by their failure, and undo the first if the second fails
 - 205: When a rule pairs two records, give every way the pair can end a release path, and keep nested sheets on the Back and close paths of their owner
+- 206: When the server learns a new shape, change the planner before the wiring, and mirror every server budget the planner can now exceed

@@ -1,27 +1,21 @@
-# CHECKPOINT: 2026-12-02 PR #232 review sweep (RA1b + stacked RA1b-2) - resume here
+# CHECKPOINT: AO2b (planner emits the damaged-return pair), session of 2026-12-03
 
-**Branch:** `feat/2026-12-01-ra1b-staff-profile-link` (PR #232, base `main`; it already contains the merged RA1b-2 PR #234). Fixes are added to this same PR, as asked.
-**Ask:** full-sweep deep code review of #232 with requesting-code-review, qt-qml-review and ponytail-audit; fixes in the same PR; no parallel agents; nothing skipped; robustness first; one chat turn; show done / next at the end. Commit email allibaas1998@gmail.com. No app build or run. QML tests run in CI only (no Qt in the sandbox). The PAT is not discussed (owner rotates it).
-**Previous checkpoint:** `docs/superpowers/specs/2026-12-02-pr232-sweep-prev-CHECKPOINT.md`.
+**Branch:** `feat/2026-12-02-ao2b-damaged-return-pair` (base `main` @ `9b13e61`, after #233 and #235). New PR.
+**Ask:** take the next atomic-ops task after PR #233, design in-session, implement, document out-of-scope findings, quality and robustness first, done/next at the end, caveman FULL, ponytail.
+**Rules (owner):** clone each session; branch work; push without asking; do not build or run the app; no Qt install (CI runs QML); every commit message carries `taher.lkdw@gmail.com`; PAT topic: no tokens.
+**Previous checkpoint archived:** `docs/superpowers/specs/2026-12-03-pr235-merged-prev-CHECKPOINT.md` (AO3a, #233 review sweep, #235 leftovers).
+**Resume:** `git clone`, `git checkout feat/2026-12-02-ao2b-damaged-return-pair`, read this file and test plan section 5. Do the first unchecked step.
 
 ## Steps
-- [x] 1. Checked out the PR (28 files, +2194/-48), read helper, store, AuthService, three sheets, Main wiring, gateway write path (`applyMutation` replaces the doc whole under a before-check, so unlink really removes `appUid`).
-- [x] 2. qt-qml-review phase 1: linter on the 9 changed QML files, 27 rows, all style (ORD-1, BND-1 `property var`, STY-1 in tests) matching the repo's existing patterns; qmllint not installed (no Qt in the sandbox, owner rule), CI runs it. Phase 2 inline (761 changed lines, under the 1,500 agent threshold), sections A1-A7.
-- [x] 3. ponytail audit + requesting-code-review pass on the touched code. Findings below.
-- [x] 4. Fixes (all in this PR):
-  - F1 role box showed a role the member did not have after a cancelled confirm or a refused change: it now rebinds to the real role on every pick (`MemberManagementDialog`).
-  - F2 removing a member left its staff profile "taken" forever (picker hides it, no row to unlink) and a later profile delete ran `cleanupStaffAuthDocs` on the old uid: `AuthService.removeMember` now frees the profile (KNOWN-ISSUES 235).
-  - F3 Android Back with the link sheet open closed the Team members sheet under it and left the link sheet open; a workspace change did the same. Added `consumeBack()` + `handleBack()` and close-with-parent (KNOWN-ISSUES 237).
-  - F4 confirm text cut the profile name out of the picker label by splitting on the separator: picker rows now carry `name`.
-  - F5 misplaced comment above `roleIndex`.
-- [x] 5. Tests: `functions/test/staffLinkSweep.test.js` 13 cases (RM-01..06, CH-01..02, WIRE-21..25); pins WIRE-15, SL-02, SL-03 and the QML twin updated. 7/7 hand mutants killed. functions suite 2669/2669 RUN, CI scripts suite 1254/1254 RUN. QML twin `tests/tst_StaffLinkPolicy.qml` +1 assert, CI only.
-- [x] 6. Docs: plan, test plan (+index), KNOWN-ISSUES 235-238, Skill 205 (+index), README, AGENTS, this checkpoint.
-- [ ] 7. Owner: CI result, device steps in `docs/superpowers/test-plans/2026-12-02-ra1b-sweep-test-plan.md`.
+- [x] 1. Read memory, cloned, read STATUS (sections 23-27), CHECKPOINT, AO1/AO2/AO3a designs, `AdjustPlan.js`, server `checkAdjustOrder`, F3 server tests. Open PRs: #232 (RA1b, other session), #39, #29 (old). #233 and #235 are on `main`.
+- [x] 2. Scope call: next in arc order is AO2b (prerequisite of AO3b). AO3b (7 QML tests + 2 e2e rewrites, CI-only) is NOT in this turn: money and stock path, needs its own PR.
+- [x] 3. Design written (D-AB-1..5), including the write-budget gap found while tracing the new op shape.
+- [x] 4. `AdjustPlan.js`: pair per damaged product (zero delta, no floor, no batch credit), none for deleted product or no productId; `_writeBudget` + `MAX_TXN_WRITES`.
+- [x] 5. Tests: B-4 changed, B-4b..e, R-9, R-10 (Node 49/49 against the real server); QML twin +3 functions (harness 17/17). 13 hand mutants, 13 killed. Full functions suite 2640/2640.
+- [x] 6. Docs: design, test plan + index, Skill 203 (+ index), KNOWN-ISSUES 225-227, STATUS section 28, AGENTS, README, AO3a design prerequisite marked done.
+- [ ] 7. Pushed, PR opened, CI result recorded in the test plan section 5 (see git log for the latest state).
+- [ ] 8. Owner: review the PR, veto D-AB-1..5, decide KNOWN-ISSUES 227.
 
-## Not fixed on purpose (see KNOWN-ISSUES)
-- 231 server does not gate staff-doc updates by role (RA2). 229/233 invite-then-link and change-profile are not atomic (server op, RA2/RA3). 236 a stale link whose login was removed from another device, or while the staff list was not fully loaded, has no row to unlink it. 232 a member whose roster state is unknown takes confirm-then-refuse. 238 the nested confirm dialogs inside Team members are not in the Back list, and removing a member asks twice (existing).
-
-## 2026-12-05: rebased on main (9b13e61)
-- [x] Rebased the 5 branch commits onto `main`; CHECKPOINT.md kept from the branch, README, SKILLS.md, KNOWN-ISSUES.md, SKILLS-INDEX.md and the test-plan index merged keeping both sides; force-pushed with lease.
-- [x] Main had taken KNOWN-ISSUES 202-224 and Skills 199-202, so this branch's entries were renumbered: KNOWN-ISSUES 202-215 became 225-238, Skills 199-201 became 203-205 (docs, README, AGENTS, ROLE-ACCESS, design spec, plans, test plans, one code comment in `AuthService.qml`). SKILLS-INDEX regenerated. functions 2748/2748, scripts 1254/1254 RUN after the rebase.
-
+## Next
+1. **AO3b** (own PR): wire `DataModel._tryAdjustOrder` + `adjustOrderForImport` to `AdjustFlow` + `recordOperation("adjustOrder", ..., { awaitServer: true })`; delete the old path; rewrite `tst_DataModel_movementKinds`, `tst_DataModel_discountEditTax`, `tst_DataModel_adjustOrderSyncGuard`, `tst_AdjustDiscountRepro`, `tst_OrderMetadataEditPreservesConsumption`, `tst_OrdersStore_applyAdjustment`, `tst_DataModel_deleteGuards`, e2e `tst_ReturnAfterMetadataEditE2E`, `pickerOrder.e2e.test.js`; wiring guard replaces G-2; re-prove C-AO-3. Deploy functions (incl. #231) BEFORE it. Suggested split: AO3b-1 caller + unit-test rewrites, AO3b-2 e2e rewrites.
+2. AO4 device pass (yours), then `_reverseCompletedOrder`, `completeImportedOrder`, step 4. AP4 still yours.

@@ -90,13 +90,69 @@ TestCase {
         compare(p.legacyTotals, false)
     }
 
-    function test_damaged_return_touches_no_batch_and_no_stock() {
+    function test_damaged_return_sends_the_pair_in_one_zero_delta_and_no_batch_credit() {
         var p = _build(function(l) { l[0].quantity = 3 }, { condition: "damaged" })
         verify(p.ok)
         compare(_ops(p, "stock_batch").length, 0)
-        compare(_ops(p, "inventory").length, 0)
+        var inv = _ops(p, "inventory")
+        compare(inv.length, 1)
+        compare(inv[0].entityId, "PRD-001")
+        compare(inv[0].deltas.stock, 0)
+        compare(Object.keys(inv[0].floors).length, 0)
+        compare(Object.keys(inv[0].clamps).length, 0)
+        compare(inv[0].movements.length, 2)
+        compare(inv[0].movements[0].kind, "sales_return"); compare(inv[0].movements[0].qty, 2)
+        compare(inv[0].movements[0].reason, "Return - order ORD-001")
+        compare(inv[0].movements[1].kind, "write_off"); compare(inv[0].movements[1].qty, -2)
+        compare(inv[0].movements[1].reason, "Returned damaged - order ORD-001")
+        compare(p.predicted.stock["PRD-001"], 20)
         compare(p.txDocs[0].condition, "damaged")
         compare(p.refundAmount, 42)
+    }
+
+    function test_damaged_return_of_a_deleted_product_has_no_stock_op() {
+        var inv = _inventory()
+        delete inv["PRD-002"]
+        var p = _build(function(l) { l[1].quantity = 1 }, { condition: "damaged", inventory: inv })
+        verify(p.ok)
+        compare(_ops(p, "inventory").length, 0)
+        compare(p.notRestocked.length, 0)
+        compare(p.txDocs[0].kind, "return")
+    }
+
+    function test_restock_return_is_still_one_sales_return_delta_without_a_write_off() {
+        var p = _build(function(l) { l[0].quantity = 3 }, { condition: "restock" })
+        var inv = _ops(p, "inventory")[0]
+        compare(inv.deltas.stock, 2)
+        compare(inv.movements.length, 1)
+        compare(inv.movements[0].kind, "sales_return")
+    }
+
+    function test_the_write_budget_refuses_83_damaged_lines_and_accepts_82() {
+        function many(n) {
+            var lines = [], inventory = {}, batches = {}
+            for (var i = 0; i < n; ++i) {
+                var id = "P-" + i
+                lines.push({ productId: id, name: "N" + i, price: 20, quantity: 2, taxable: false, taxPercent: 0, discountType: "flat", discountValue: 0,
+                             consumption: [{ batchId: "BB" + i, supplierId: "S", qtyConsumed: 2, unitCost: 1 }] })
+                inventory[id] = { stock: 5, taxable: false, taxPercent: 0, category: "Veg" }
+                batches[id] = [{ batchId: "BB" + i, supplierId: "S", qtyRemaining: 3, unitCost: 1 }]
+            }
+            var order = _order()
+            order.products = lines
+            var nl = _copy(lines)
+            for (var j = 0; j < nl.length; ++j) nl[j].quantity = 1
+            return { key: key, order: order, newLines: nl, reason: "damaged", condition: "damaged", note: "", actorUid: "u-1", now: iso, date: "2026-06-20",
+                     ledger: [], ledgerComplete: true, stockComplete: true, inventory: inventory, batches: batches, computeTotals: _totals }
+        }
+        compare(AJ.MAX_TXN_WRITES, 500)
+        var ok = AJ.build(many(82))
+        verify(ok.ok)
+        compare(AJ._writeBudget(ok.ops), 495)
+        var bad = AJ.build(many(83))
+        compare(bad.ok, false)
+        compare(bad.reason, "too-many-ops")
+        verify(bad.errors[0].indexOf("(501 writes, limit 500)") >= 0)
     }
 
     function test_exchange_takes_fifo_and_taxes_added_units_at_the_current_rate() {
