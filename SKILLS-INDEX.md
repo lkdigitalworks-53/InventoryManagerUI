@@ -207,3 +207,4 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 197: One table says who may do what; every gate asks it, and a role that is empty or unknown gets nothing
 - 198: A role decision is an allow-list flag, bound at every entry point, closed and guarded when access ends, and pinned by scans of the buttons and the sinks
 - 199: A link between two records is checked as a pair against the WHOLE list, written only after the check, and offered through a picker that starts on nothing
+- 200: When a rule spans two documents the client cannot make atomic, enforce it at the single writer, order the writes by their failure, and undo the first if the second fails

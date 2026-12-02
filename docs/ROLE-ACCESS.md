@@ -1,6 +1,6 @@
 # Role access (as built, 2026-11-29)
 
-Status: **the client matches this table as of RA1b (2026-12-01; RA1a 2026-11-30, review fixes 2026-12-01), read from source and Node-tested, not yet seen on a device.** The one table in code is `qml/helper/RolePolicy.js` (Skill 197); a parity test pins it to the server and rules. This is the matrix the owner approved. Rows marked WARN are gaps still open (server enforcement of writes is slice RA2); they are listed in `docs/superpowers/specs/2026-11-29-role-access-audit-design.md` (RA-F1..F8). Where this file and the code disagree, the code is the bug: change the table in `RolePolicy.js`, this file and the server/rules together.
+Status: **the client matches this table as of RA1b-2 (2026-12-02; RA1b 2026-12-01; RA1a 2026-11-30, review fixes 2026-12-01), read from source and Node-tested, not yet seen on a device.** The one table in code is `qml/helper/RolePolicy.js` (Skill 197); a parity test pins it to the server and rules. This is the matrix the owner approved. Rows marked WARN are gaps still open (server enforcement of writes is slice RA2); they are listed in `docs/superpowers/specs/2026-11-29-role-access-audit-design.md` (RA-F1..F8). Where this file and the code disagree, the code is the bug: change the table in `RolePolicy.js`, this file and the server/rules together.
 
 Roles (the only four; `functions/index.js` VALID_ROLES, `firestore.rules` roleIsValid, `AccessState.js`):
 `owner`, `admin`, `manager`, `staff`. A member must also be `status == active`.
@@ -30,7 +30,7 @@ Who enforces what: **UI** = `AuthStore` flags bound in `Main.qml`; **Client** = 
 | Add / edit staff | yes | yes | no | no | UI + Client; WARN not Server |
 | Delete staff | yes | yes | no | no | UI + Client + Server |
 | Invite member / create staff login | yes | yes | no | no | UI + Client + Server |
-| Link a login to a staff profile (staff invite must pick a free profile; Team members "Link to profile") | yes | yes | no | no | UI + `AuthService` (`inviteMembers`); WARN not Server (staff-doc write, RA2) |
+| Link, change or unlink a login's staff profile (staff invite must pick a free profile; Team members "Staff profile links"); change a role to staff (needs a linked profile) | yes | yes | no | no | UI + `AuthService` (`inviteMembers`); WARN not Server (staff-doc write, RA2) |
 | Roles a member may hand out | admin, manager, staff | manager, staff | none | none | Client + Server + Rules |
 | Change / remove a member | any non-owner | manager, staff only | no | no | Client + Rules (judged on target's CURRENT role) |
 | Import and export spreadsheets (any data) | yes | yes | yes | **no** (owner ruling 2026-11-30) | UI + Client (buttons, sheets, picked file); WARN not Server. A manager's products import still ADDS new products (open owner call, KNOWN-ISSUES 188) |
@@ -51,6 +51,6 @@ to manager?), restock dialog entry points, Activity feed rows, notification rout
 
 ## Rules of the table
 - Fail closed: an empty, unknown or misspelled role has NO capability. (Before RA1a an empty role saw financial, supplier and product-detail data.)
-- One profile holds one login and one login sits on one profile (`StaffLinkPolicy.js`, Skill 199); a link is refused until the whole staff list has loaded.
+- One profile holds one login and one login sits on one profile (`StaffLinkPolicy.js`, Skill 199); a link is refused until the whole staff list has loaded. A role change to staff is refused for a login with no profile (`updateMemberRole`, Skill 200).
 - The orders a staff member "owns" are the ones whose `staffId` is the staff record linked to their login (`appUid`). Nothing else links them.
 - Client rows say "UI only" because a modified client can ignore the UI. Slice RA2 moves writes to the server; **reads** (orders, cost batches, staff) stay open to every active member by the owner's ruling of 2026-11-30 and are listed in `SECURITY.md`.
