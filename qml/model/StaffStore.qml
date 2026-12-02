@@ -368,6 +368,20 @@ QtObject {
         return r
     }
 
+    // RA1b-2: let a profile go of its login (Unlink, and the first half of Change profile). The doc is replaced whole under the
+    // gateway's before-check, so the field really disappears and a second device holding a stale copy gets a conflict, not an overwrite.
+    function unlinkAppUid(staffId, appUid) {
+        const r = StaffLinkPolicy.checkUnlink(staff, staffId, appUid)
+        if (!r.ok) return r
+        const idx = findIndexById(staffId)
+        const arr = _clone()
+        const before = Object.assign({}, arr[idx])
+        delete arr[idx].appUid
+        staff = arr
+        Gateway.recordMutation("staff", staffId, "update", before, arr[idx])
+        return r
+    }
+
     function clear() {
         _cancelRefresh()
         hasMore = true   // nothing is loaded now, so the link must read "not known yet", not "none"

@@ -5,6 +5,7 @@
 // another person's orders and a missing link leaves an empty app. One link per profile, one profile per login.
 // No QML or singleton deps: Node-testable (functions/test/staffLinkPolicy.test.js) and run again in tests/tst_StaffLinkPolicy.qml.
 
+var REASON_NOT_LINKED = "not-linked"
 var REASON_NEED_PROFILE = "need-profile"
 var REASON_NO_UID = "no-uid"
 var REASON_NO_PROFILE = "no-profile"
@@ -14,7 +15,9 @@ var REASON_UID_TAKEN = "uid-taken"
 
 var NEED_PROFILE_NOTICE = "Pick the staff profile this login belongs to. Staff see only their own orders, and that comes from the profile."
 var NO_PROFILE_NOTICE = "There is no staff profile without a login. Add the person under Staff first (Add staff member), then link the login."
+var ROLE_NEEDS_PROFILE_NOTICE = "Link this login to a staff profile first. Staff see only their own orders, and that comes from the profile."
 var MESSAGES = {
+    "not-linked": "This login is not linked to a staff profile. Use Link to profile.",
     "no-uid": "This login has no user ID, so it cannot be linked.",
     "no-profile": "That staff profile is no longer in the list. Pick another.",
     "roster-incomplete": "The staff list is still loading. Wait a moment and try again.",
@@ -79,6 +82,63 @@ function checkLink(roster, rosterComplete, staffId, uid) {
     for (var j = 0; j < roster.length; ++j)
         if (roster[j] && roster[j].appUid === uid) return _refuse(REASON_UID_TAKEN)
     return { ok: true }
+}
+
+// What the Team members "Staff profile links" section lists: every staff login (linked or not) and any other member that a
+// profile points at (a manager who used to be staff still holds a profile, which only an unlink frees). One row per member:
+// { uid, name, role, state: "linked" | "unlinked" | "unknown", staffId, profileName }.
+function linkRows(members, roster, rosterComplete) {
+    var out = []
+    if (!members) return out
+    for (var i = 0; i < members.length; ++i) {
+        var m = members[i]
+        if (!m || !m.uid) continue
+        var p = profileOf(roster, m.uid)
+        if (!p && m.role !== "staff") continue
+        out.push({
+            uid: m.uid,
+            name: m.displayName || m.email || m.uid,
+            role: m.role || "",
+            state: p ? "linked" : (rosterComplete === true ? "unlinked" : "unknown"),
+            staffId: p ? p.staffId : "",
+            profileName: p ? (p.name || p.staffId) : ""
+        })
+    }
+    return out
+}
+
+// May this profile let go of this login? Only the profile that really holds it. Needs no complete roster: nothing new is claimed.
+function checkUnlink(roster, staffId, uid) {
+    if (!uid) return _refuse(REASON_NO_UID)
+    var p = null
+    if (staffId && roster)
+        for (var i = 0; i < roster.length; ++i)
+            if (roster[i] && roster[i].staffId === staffId) { p = roster[i]; break }
+    if (!p) return _refuse(REASON_NO_PROFILE)
+    if (p.appUid !== uid) return _refuse(REASON_NOT_LINKED)
+    return { ok: true }
+}
+
+// Move a login from the profile that holds it to another: { ok: true, fromStaffId } (+ already: true when it is the same one),
+// or a refusal. The target is judged as if the old link were already gone, so a login can move to a free profile but never onto a taken one.
+function checkRelink(roster, rosterComplete, uid, staffId) {
+    var cur = profileOf(roster, uid)
+    if (!uid) return _refuse(REASON_NO_UID)
+    if (!cur) return _refuse(REASON_NOT_LINKED)
+    if (cur.staffId === staffId) return { ok: true, already: true, fromStaffId: cur.staffId }
+    var without = []
+    for (var i = 0; i < roster.length; ++i) {
+        var r = roster[i]
+        if (r && r.staffId === cur.staffId) {
+            var c = {}
+            for (var k in r) if (k !== "appUid") c[k] = r[k]
+            r = c
+        }
+        without.push(r)
+    }
+    var res = checkLink(without, rosterComplete, staffId, uid)
+    if (!res.ok) return res
+    return { ok: true, fromStaffId: cur.staffId }
 }
 
 // An invite: a staff login must name its profile (the dialog's picker); every other role needs none ({ ok: true, skip: true }).

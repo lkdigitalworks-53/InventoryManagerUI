@@ -804,22 +804,21 @@ QtObject {
         })
     }
 
-    // RA1b: "Link to profile" on a Team members row. For a staff login whose profile link is missing (made by hand in the
-    // console, or by an invite that predates the picker). Staff write, so owner/admin only (the inviteMembers capability).
-    function linkMemberToStaffProfile(uid, staffId) {
-        if (!AuthStore.isAuthenticated || !AuthStore.uid) {
-            memberOperationFailed("Not authenticated")
-            return
-        }
-        if (!AuthStore.canInviteMembers) {
-            memberOperationFailed("Only owner/admin can link a login to a staff profile")
-            return
-        }
-        let known = false
+    // RA1b: the four ways to change which staff profile a login belongs to (Team members, "Staff profile links"). All are staff
+    // writes, so owner/admin only (the inviteMembers capability), and only for a member of THIS workspace. "" = allowed.
+    function _linkGuardError(uid) {
+        if (!AuthStore.isAuthenticated || !AuthStore.uid) return "Not authenticated"
+        if (!AuthStore.canInviteMembers) return "Only owner/admin can link a login to a staff profile"
         for (let i = 0; i < tenantMembers.length; ++i)
-            if (tenantMembers[i].uid === uid) { known = true; break }
-        if (!known) {
-            memberOperationFailed("That member is not in this workspace any more. Refresh the list.")
+            if (tenantMembers[i].uid === uid) return ""
+        return "That member is not in this workspace any more. Refresh the list."
+    }
+
+    // For a staff login that no staff profile points at (made by hand in the console, or before the picker existed).
+    function linkMemberToStaffProfile(uid, staffId) {
+        const guard = _linkGuardError(uid)
+        if (guard) {
+            memberOperationFailed(guard)
             return
         }
         const r = StaffStore.linkAppUid(staffId, uid)
@@ -830,31 +829,117 @@ QtObject {
         memberOperationSucceeded(r.already ? "Already linked to that staff profile" : "Login linked to the staff profile")
     }
 
-    function updateMemberRole(uid, role) {
+    // RA1b-2: move a login to another profile. Two docs change, so the order is chosen for its failure: clear the old link FIRST.
+    // If the second write cannot happen the login is merely unlinked (visible, the Orders notice and the section say so); the other
+    // order could leave one login on two profiles. The target was checked as free before anything is written, and a refusal
+    // after the first write puts the old link back.
+    function relinkMemberToStaffProfile(uid, staffId) {
+        const guard = _linkGuardError(uid)
+        if (guard) {
+            memberOperationFailed(guard)
+            return
+        }
+        const plan = StaffLinkPolicy.checkRelink(StaffStore.staff, StaffStore.listComplete, uid, staffId)
+        if (!plan.ok) {
+            memberOperationFailed(plan.message)
+            return
+        }
+        if (plan.already) {
+            memberOperationSucceeded("Already linked to that staff profile")
+            return
+        }
+        const cleared = StaffStore.unlinkAppUid(plan.fromStaffId, uid)
+        const linked = cleared.ok ? StaffStore.linkAppUid(staffId, uid) : cleared
+        if (!linked.ok) {
+            if (cleared.ok) StaffStore.linkAppUid(plan.fromStaffId, uid)
+            memberOperationFailed(linked.message)
+            return
+        }
+        memberOperationSucceeded("Login moved to the new staff profile")
+    }
+
+    // RA1b-2: take a login off its profile. A staff login left like that cannot sell until it is linked again.
+    function unlinkMemberFromStaffProfile(uid) {
+        const guard = _linkGuardError(uid)
+        if (guard) {
+            memberOperationFailed(guard)
+            return
+        }
+        const current = StaffLinkPolicy.profileOf(StaffStore.staff, uid)
+        if (!current) {
+            memberOperationFailed(StaffLinkPolicy.MESSAGES["not-linked"])
+            return
+        }
+        const r = StaffStore.unlinkAppUid(current.staffId, uid)
+        if (!r.ok) {
+            memberOperationFailed(r.message)
+            return
+        }
+        memberOperationSucceeded("Login unlinked from the staff profile")
+    }
+
+    // RA1b-2 (Q-RB-2, owner chose "refuse until linked"): make a non-staff member staff. Link FIRST, then change the role, and
+    // undo the link if the role write does not happen. In that order the only half-done state is a linked manager (harmless);
+    // role first would leave a staff login with no profile, which is exactly what the rule exists to prevent.
+    function makeMemberStaff(uid, staffId) {
+        const guard = _linkGuardError(uid)
+        if (guard) {
+            memberOperationFailed(guard)
+            return
+        }
+        const r = StaffStore.linkAppUid(staffId, uid)
+        if (!r.ok) {
+            memberOperationFailed(r.message)
+            return
+        }
+        updateMemberRole(uid, "staff", function(ok) {
+            if (!ok && !r.already) StaffStore.unlinkAppUid(staffId, uid)
+        })
+    }
+
+    // `done(ok)` is optional: makeMemberStaff undoes its link when the role write does not happen.
+    function updateMemberRole(uid, role, done) {
+        const finish = function(ok) { if (done) done(ok) }
         if (!AuthStore.canInviteMembers) {
             memberOperationFailed("Only owner/admin can update roles")
+            finish(false)
             return
         }
         if (!uid) {
             memberOperationFailed("UID is required")
+            finish(false)
             return
         }
         if (!_canAssignRole(role)) {
             memberOperationFailed("Role assignment is not allowed")
+            finish(false)
             return
+        }
+        // RA1b-2 (Q-RB-2): no staff login without a profile, enforced here, the one place a role is written, so a screen that
+        // forgets the check cannot create one. Needs the whole staff list: a profile on an unloaded page may hold this login.
+        if (role === "staff") {
+            const state = StaffLinkPolicy.linkState({ role: "staff", uid: uid }, StaffStore.staff, StaffStore.listComplete)
+            if (state !== "linked") {
+                memberOperationFailed(state === "unknown" ? StaffLinkPolicy.MESSAGES["roster-incomplete"] : StaffLinkPolicy.ROLE_NEEDS_PROFILE_NOTICE)
+                finish(false)
+                return
+            }
         }
 
         FirebaseService.get("tenants/" + AuthStore.tenantId + "/members/" + uid, function(ok, member) {
             if (!ok || !member) {
                 memberOperationFailed("Member not found")
+                finish(false)
                 return
             }
             if (member.role === "owner") {
                 memberOperationFailed("Owner role cannot be modified")
+                finish(false)
                 return
             }
             if (!MemberPolicy.canManageMember(AuthStore.role, member.role)) {
                 memberOperationFailed("You cannot change a member with this role")
+                finish(false)
                 return
             }
 
@@ -862,10 +947,12 @@ QtObject {
             FirebaseService.put("tenants/" + AuthStore.tenantId + "/members/" + uid, member, function(okWrite) {
                 if (!okWrite) {
                     memberOperationFailed("Failed to update role")
+                    finish(false)
                     return
                 }
                 loadTenantMembers()
                 memberOperationSucceeded("Role updated")
+                finish(true)
             })
         })
     }
@@ -1008,10 +1095,18 @@ QtObject {
             }
             // Stamp the auth uid back on the staff record so a later delete can
             // cascade to users/{uid} + members/{uid}.
-            if (staffId && staffId.length > 0 && data.uid)
-                StaffStore.setAppUid(staffId, data.uid)
+            // RA1b-2 (Q-RB-4): stamp through the guarded writer. The same account added twice would otherwise put one login on two
+            // profiles (the first match wins, and deleting the duplicate profile would remove the login's workspace access).
+            const verb = data.created ? "created" : "linked"
             loadTenantMembers()
-            var verb = data.created ? "created" : "linked"
+            if (staffId && staffId.length > 0 && data.uid) {
+                const stamped = StaffStore.linkAppUid(staffId, data.uid)
+                if (!stamped.ok) {
+                    memberOperationFailed("Staff credentials " + verb + " for " + email + ", but the new staff profile was not linked: "
+                                          + stamped.message + " Check Team members, Staff profile links.")
+                    return
+                }
+            }
             memberOperationSucceeded("Staff credentials " + verb + " for " + email)
         })
     }

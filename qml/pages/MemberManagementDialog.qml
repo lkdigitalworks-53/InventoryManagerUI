@@ -9,7 +9,7 @@ import "../helper/StaffLinkPolicy.js" as StaffLinkPolicy
 
 // Member management — bottom sheet. Public contract preserved:
 //   signals: roleUpdateRequested, statusUpdateRequested,
-//            removeMemberRequested, refreshRequested, linkProfileRequested (RA1b)
+//            removeMemberRequested, refreshRequested, linkActionRequested + unlinkRequested (RA1b, RA1b-2)
 //   properties: members, busy, errorMessage, searchText, filterRole,
 //            roster / rosterComplete / profiles / canLink (RA1b: staff logins with no staff profile)
 BottomSheet {
@@ -23,7 +23,8 @@ BottomSheet {
     signal statusUpdateRequested(string uid, string status)
     signal removeMemberRequested(string uid)
     signal refreshRequested()
-    signal linkProfileRequested(string uid, string staffId)
+    signal linkActionRequested(string mode, string uid, string staffId)
+    signal unlinkRequested(string uid)
 
     property var members: []
     property bool busy: false
@@ -39,9 +40,7 @@ BottomSheet {
     property bool rosterComplete: false
     property var profiles: []
     property bool canLink: false
-    readonly property var unlinkedMembers: (members || []).filter(function(m) {
-        return StaffLinkPolicy.linkState(m, roster, rosterComplete) === "unlinked"
-    })
+    readonly property var linkRows: StaffLinkPolicy.linkRows(members, roster, rosterComplete)
 
     property string confirmAction: ""
     property string confirmUid: ""
@@ -87,7 +86,8 @@ BottomSheet {
     LinkProfileSheet {
         id: linkSheet
         profiles: root.profiles
-        onLinkRequested: function(uid, staffId) { root.linkProfileRequested(uid, staffId) }
+        onPickConfirmed: function(mode, uid, staffId) { root.linkActionRequested(mode, uid, staffId) }
+        onUnlinkConfirmed: function(uid) { root.unlinkRequested(uid) }
     }
 
     ColumnLayout {
@@ -141,15 +141,16 @@ BottomSheet {
             wrapMode: Text.Wrap
         }
 
-        // RA1b: staff logins no staff profile points at. They own no orders until linked, so this sits above the list.
+        // RA1b / RA1b-2: which staff profile each staff login belongs to. A staff login with no profile owns no orders, so this sits
+        // above the list; a linked login can be moved or unlinked here.
         ColumnLayout {
-            objectName: "unlinkedMembersBlock"
-            visible: root.canLink && root.unlinkedMembers.length > 0
+            objectName: "staffLinksBlock"
+            visible: root.canLink && root.linkRows.length > 0
             Layout.fillWidth: true
             spacing: dp(Constants.space2)
 
             Text {
-                text: qsTr("Staff logins without a staff profile")
+                text: qsTr("Staff profile links")
                 color: Constants.textPrimary
                 font.pixelSize: sp(Constants.fsBody)
                 font.bold: true
@@ -157,32 +158,49 @@ BottomSheet {
                 wrapMode: Text.Wrap
             }
             Text {
-                text: qsTr("These people cannot see their orders until a profile is linked.")
+                text: qsTr("A staff login sees only the orders of the profile it is linked to.")
                 color: Constants.textSecondary
                 font.pixelSize: sp(Constants.fsSmall)
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
             }
             Repeater {
-                model: root.unlinkedMembers
+                model: root.linkRows
                 delegate: RowLayout {
                     Layout.fillWidth: true
                     spacing: dp(Constants.space2)
-                    Text {
-                        text: modelData.displayName || modelData.email || modelData.uid || ""
-                        color: Constants.textPrimary
-                        font.pixelSize: sp(Constants.fsBody)
-                        elide: Text.ElideRight
+                    ColumnLayout {
                         Layout.fillWidth: true
+                        spacing: dp(2)
+                        Text {
+                            text: modelData.name
+                            color: Constants.textPrimary
+                            font.pixelSize: sp(Constants.fsBody)
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+                        Text {
+                            objectName: "linkRowStatus"
+                            text: modelData.state === "linked" ? qsTr("Linked to %1  ·  %2").arg(modelData.profileName).arg(modelData.staffId)
+                                : modelData.state === "unlinked" ? qsTr("Not linked: cannot see orders")
+                                : qsTr("Checking the staff list…")
+                            color: modelData.state === "unlinked" ? Constants.danger : Constants.textSecondary
+                            font.pixelSize: sp(Constants.fsSmall)
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
                     }
                     GhostButton {
                         objectName: "linkProfileButton"
-                        text: qsTr("Link to profile")
-                        Accessible.name: qsTr("Link %1 to a staff profile").arg(modelData.displayName || modelData.email || qsTr("member"))
+                        visible: modelData.state !== "unknown"
+                        text: modelData.state === "linked" ? qsTr("Change") : qsTr("Link to profile")
+                        Accessible.name: modelData.state === "linked" ? qsTr("Change or unlink the staff profile of %1").arg(modelData.name)
+                                                                     : qsTr("Link %1 to a staff profile").arg(modelData.name)
                         implicitHeight: dp(48)
                         Layout.preferredWidth: dp(150)
                         enabled: !root.busy
-                        onClicked: linkSheet.openFor(modelData.uid || "", modelData.displayName || modelData.email || qsTr("This member"))
+                        onClicked: linkSheet.openFor(modelData.state === "linked" ? "change" : "link", modelData.uid, modelData.name,
+                                                     modelData.staffId, modelData.profileName)
                     }
                 }
             }
@@ -200,6 +218,13 @@ BottomSheet {
                     // Rows the actor may not change show their role read-only and no Suspend/Remove (D-1 b).
                     readonly property bool manageable: MemberPolicy.canManageMember(root.actorRole, modelData.role || "")
                     // Who the Suspend/Activate/Remove buttons speak for (KNOWN-ISSUES 124).
+                    readonly property int roleIndex: {
+                        const r = modelData.role || "staff"
+                        if (r === "owner") return 0
+                        if (r === "admin") return 1
+                        if (r === "manager") return 2
+                        return 3
+                    }
                     readonly property string memberLabel: modelData.displayName || modelData.email || qsTr("member")
                     Layout.fillWidth: true
                     visible: root._matchesFilter(modelData)
@@ -227,14 +252,17 @@ BottomSheet {
                             model: ["owner", "admin", "manager", "staff"]
                             enabled: !root.busy && card.manageable
                             font.pixelSize: sp(Constants.fsCaption)
-                            currentIndex: {
-                                var r = modelData.role || "staff"
-                                if (r === "owner") return 0
-                                if (r === "admin") return 1
-                                if (r === "manager") return 2
-                                return 3
+                            currentIndex: card.roleIndex
+                            // RA1b-2 (Q-RB-2): becoming staff needs a profile, so a member with none gets the pick sheet instead of
+                            // the plain confirm; the role changes only after the pick is confirmed. The box goes back to the real role.
+                            onActivated: {
+                                if (currentText === "staff" && StaffLinkPolicy.linkState({ role: "staff", uid: modelData.uid }, root.roster, root.rosterComplete) === "unlinked") {
+                                    linkSheet.openFor("role", modelData.uid || "", card.memberLabel, "", "")
+                                    currentIndex = Qt.binding(function() { return card.roleIndex })
+                                    return
+                                }
+                                root._openConfirm("role", modelData.uid || "", currentText, "")
                             }
-                            onActivated: root._openConfirm("role", modelData.uid || "", currentText, "")
                         }
 
                         // Compact icon-only Suspend/Activate (eye toggle) so the
