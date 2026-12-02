@@ -27,9 +27,9 @@ Rules: no app code without an owner go-ahead (F3 server rule has one); do not in
 ## Owner decisions 2026-12-01
 - Vendors can be regular GST, composition or unregistered (T6).
 - "No app level tax, keep it at product level and let user figure out whether to add tax or not at product level."
-  F14 declined; accepted risk recorded (T9, KNOWN-ISSUES 218, was 196). Optional product-level note proposed, not approved.
+  F14 declined; accepted risk recorded (T9, KNOWN-ISSUES 218, was 196). The one-line note under the product's Taxable switch is approved ("yes", 2026-12-01), built with F15.
 - Tax included or on top: "Choice per product" (F15, T10). Design: default "on top"; store the mode on each order line.
-- "Force the reason": Edit Product stock decrease needs a reason; read as no forced loss type (F1, T8). Confirm.
+- "Force the reason": Edit Product stock decrease needs a reason; no forced loss type (F1, T8). Confirmed 2026-12-01: "go as per the correct solution" = the reviewer decides; settled as T12 (a lowered count can be a correction, not a loss).
 - F3 `write_off` in `checkAdjustOrder`: "If it's feasible then yes. You decide" (T11). Feasible.
 
 ## Open

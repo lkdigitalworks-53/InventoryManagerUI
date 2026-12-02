@@ -76,4 +76,4 @@ Use a test workspace. A "ledger row" is the newest document in `stock_movements`
 ## 8. Review steps (documents)
 16. Read `TAX-RULES-APPLICABILITY.md`; pick any row you doubt and open its source in `CA-QUESTIONS.md` section 9.
 17. Send the ten points of `CA-QUESTIONS.md` section 6 to a CA.
-18. Decided 2026-12-01: F1 (T8), F14 declined (T9), F15 per product (T10), F3 approved (T11). Decide F2.
+18. Decided 2026-12-01: F1 (T8, settled T12), F14 declined (T9; Taxable-switch note approved), F15 per product (T10), F3 approved (T11). Decide F2.
