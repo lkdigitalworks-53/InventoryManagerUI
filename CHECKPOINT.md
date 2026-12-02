@@ -45,4 +45,5 @@
 - [x] L4. New F-18 + QML twin test for the fixed texts (`OFFLINE_TEXT` had none).
 - [x] L5. 8 hand mutants, 8 killed; Node 25/25; functions 2634/2634.
 - [x] L6. Pushed; PR #235 opened with base = the PR #233 branch (stacked); CI green 6387/6387.
-- [ ] L7. Owner: merge #233 first, then retarget the stacked PR to `main`.
+- [x] L7. #233 was squash-merged to `main` (`66b6f2f`, tree identical to `c672df4`). #235 rebased with `git rebase --onto origin/main c672df4` (2 commits, no conflicts), force-pushed with lease, base retargeted to `main`.
+- [ ] L8. CI green on the rebased head; owner reviews and merges #235.
