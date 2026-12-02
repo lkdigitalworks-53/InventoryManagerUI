@@ -91,7 +91,7 @@ test("S5E3B-12 the ROWS table covers exactly the eleven buttons S5e-3a left unna
 });
 
 // ---- who the member buttons speak for ---------------------------------------------------------------------------
-test("S5E3B-13 MemberManagementDialog: card.memberLabel is the display name, else the email, else the word 'member'; all three buttons use it", () => {
+test("S5E3B-13 MemberManagementDialog: card.memberLabel is the display name, else the email, else the word 'member'; all three buttons and the make-staff sheet use it", () => {
     const src = stripComments(read("qml/pages/MemberManagementDialog.qml"));
     const m = /readonly property string memberLabel:\s*([^\n]+)/.exec(src);
     assert.ok(m, "memberLabel is gone");
@@ -99,7 +99,7 @@ test("S5E3B-13 MemberManagementDialog: card.memberLabel is the display name, els
     assert.equal(run(m[1], { modelData: { displayName: "", email: "a@x.in" } }), "a@x.in");
     assert.equal(run(m[1], { modelData: { email: "" } }), "member");
     assert.equal(run(m[1], { modelData: {} }), "member");
-    assert.equal((src.match(/card\.memberLabel/g) || []).length, 3, "Suspend/Activate use it twice, Remove once");
+    assert.equal((src.match(/card\.memberLabel/g) || []).length, 4, "Suspend/Activate use it twice, Remove once, and the make-staff sheet (RA1b-2) once");
     assert.equal(/qsTr\("(Suspend|Activate|Remove) member"\)/.test(src), false, "the old name that is the same on every card is back");
 });
 

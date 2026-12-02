@@ -290,6 +290,7 @@ test("INV-10 an empty role defaults to staff and so also needs a profile", () =>
 
 // ── AuthService.linkMemberToStaffProfile ────────────────────────────────────────────────────────────────────────
 const LINK_SRC = extractFunction("model/AuthService.qml", "linkMemberToStaffProfile");
+const GUARD_SRC = extractFunction("model/AuthService.qml", "_linkGuardError");
 
 function linkCtx(over) {
     const calls = { failed: [], ok: [], link: [] };
@@ -301,7 +302,7 @@ function linkCtx(over) {
         memberOperationFailed: (m) => calls.failed.push(m),
         memberOperationSucceeded: (m) => calls.ok.push(m)
     };
-    vm.runInNewContext(LINK_SRC, ctx);
+    vm.runInNewContext(LINK_SRC + "\n" + GUARD_SRC, ctx);
     return ctx;
 }
 
@@ -434,13 +435,13 @@ test("WIRE-06 the Team members dialog gets the roster, its completeness and the 
     assert.ok(m.includes("roster: StaffStore.staff"));
     assert.ok(m.includes("rosterComplete: StaffStore.listComplete"));
     assert.ok(m.includes("canLink: AuthStore.canInviteMembers"));
-    assert.ok(m.includes("AuthService.linkMemberToStaffProfile(uid, staffId)"));
+    assert.ok(m.includes("else AuthService.linkMemberToStaffProfile(uid, staffId)"));
 });
 
 test("WIRE-07 the unlinked block shows only to a user who may link, only for rows linkState calls unlinked", () => {
     const s = read("qml/pages/MemberManagementDialog.qml");
-    assert.match(s, /visible: root\.canLink && root\.unlinkedMembers\.length > 0/);
-    assert.match(s, /StaffLinkPolicy\.linkState\(m, roster, rosterComplete\) === "unlinked"/);
+    assert.match(s, /visible: root\.canLink && root\.linkRows\.length > 0/);
+    assert.match(s, /StaffLinkPolicy\.linkRows\(members, roster, rosterComplete\)/);
     assert.match(s, /GhostButton \{\s*objectName: "linkProfileButton"/);
     assert.match(s, /implicitHeight: dp\(48\)/);
 });
@@ -448,7 +449,8 @@ test("WIRE-07 the unlinked block shows only to a user who may link, only for row
 test("WIRE-08 the link sheet refuses the placeholder and closes before it emits the link", () => {
     const s = read("qml/pages/LinkProfileSheet.qml");
     assert.match(s, /if \(profileBox\.currentIndex < 1\) \{\s*errorText\.text = StaffLinkPolicy\.NEED_PROFILE_NOTICE\s*return\s*\}/);
-    assert.match(s, /const staffId = profiles\[profileBox\.currentIndex - 1\]\.staffId\s*close\(\)\s*linkRequested\(memberUid, staffId\)/);
+    assert.match(s, /function _finish\(staffId\) \{\s*close\(\)\s*pickConfirmed\(mode, memberUid, staffId\)/);
+    assert.match(s, /if \(mode === "link"\) \{\s*_finish\(picked\.staffId\)/);
 });
 
 test("WIRE-09 StaffStore.linkAppUid is the only new writer, and it checks before it writes", () => {
@@ -466,9 +468,10 @@ test("WIRE-10 AuthService checks the invite BEFORE the network call and stamps A
     assert.ok(pre > 0 && pre < net && net < post);
 });
 
-test("WIRE-11 the provisioning path is untouched: Add Staff still stamps through setAppUid", () => {
+test("WIRE-11 (RA1b-2) the Add Staff path stamps through the guarded writer, never setAppUid", () => {
     const body = extractFunction("model/AuthService.qml", "provisionStaffCredentials");
-    assert.ok(body.includes("StaffStore.setAppUid(staffId, data.uid)"));
+    assert.ok(body.includes("StaffStore.linkAppUid(staffId, data.uid)"));
+    assert.ok(!body.includes("setAppUid("));
 });
 
 test("WIRE-12 the new files exist and the helper is a pragma library", () => {

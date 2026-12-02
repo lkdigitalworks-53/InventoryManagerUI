@@ -857,9 +857,12 @@ App {
         rosterComplete: StaffStore.listComplete
         profiles: StaffLinkPolicy.choices(StaffStore.staff)
         canLink: AuthStore.canInviteMembers
-        onLinkProfileRequested: function(uid, staffId) {
-            AuthService.linkMemberToStaffProfile(uid, staffId)
+        onLinkActionRequested: function(mode, uid, staffId) {
+            if (mode === "change") AuthService.relinkMemberToStaffProfile(uid, staffId)
+            else if (mode === "role") AuthService.makeMemberStaff(uid, staffId)
+            else AuthService.linkMemberToStaffProfile(uid, staffId)
         }
+        onUnlinkRequested: function(uid) { AuthService.unlinkMemberFromStaffProfile(uid) }
         onRoleUpdateRequested: function(uid, role) {
             AuthService.updateMemberRole(uid, role)
         }

@@ -6,21 +6,31 @@ import "../components"
 import "../helper"
 import "../helper/StaffLinkPolicy.js" as StaffLinkPolicy
 
-// RA1b: "Link to profile" for a staff login that no staff profile points at yet (Team members row). Picking the wrong
-// person hands that person's orders to the login, so the sheet names both sides and starts on a placeholder, never a profile.
-// Public contract: openFor(uid, label), property profiles (rows { staffId, label }), signal linkRequested(uid, staffId).
+// RA1b / RA1b-2: pick the staff profile for a login. Picking the wrong person hands that person's orders to the login, so the sheet
+// names both sides and starts on a placeholder, never a profile. Three modes:
+//   "link"   a staff login no profile points at: pick one, Link.
+//   "change" a login already on a profile: pick another (confirm names both), or Unlink (confirm).
+//   "role"   a member who is not staff yet and is being made staff: the role changes only after a profile is picked and confirmed.
+// Public contract: openFor(mode, uid, label, currentStaffId, currentName), property profiles (free rows { staffId, label }),
+// signals pickConfirmed(mode, uid, staffId) and unlinkConfirmed(uid).
 BottomSheet {
     id: root
 
-    sheetTitle: qsTr("Link to staff profile")
-    primaryAction: qsTr("Link")
+    sheetTitle: mode === "change" ? qsTr("Change staff profile")
+              : mode === "role" ? qsTr("Make staff: pick a profile")
+              : qsTr("Link to staff profile")
+    primaryAction: mode === "change" ? qsTr("Change profile") : mode === "role" ? qsTr("Make staff") : qsTr("Link")
     secondaryAction: qsTr("Cancel")
 
-    signal linkRequested(string uid, string staffId)
+    signal pickConfirmed(string mode, string uid, string staffId)
+    signal unlinkConfirmed(string uid)
 
     property var profiles: []
+    property string mode: "link"
     property string memberUid: ""
     property string memberLabel: ""
+    property string currentStaffId: ""
+    property string currentName: ""
 
     readonly property var _profileLabels: [qsTr("Choose a staff profile")].concat(profiles.map(function(p) { return p.label }))
 
@@ -33,13 +43,21 @@ BottomSheet {
         profileBox.currentIndex = 0
     }
 
-    function openFor(uid, label) {
+    function openFor(newMode, uid, label, staffId, profileName) {
+        mode = newMode
         memberUid = uid
         memberLabel = label
+        currentStaffId = staffId || ""
+        currentName = profileName || ""
         errorText.text = ""
         _profilesSig = JSON.stringify(profiles)
         profileBox.currentIndex = 0
         open()
+    }
+
+    function _finish(staffId) {
+        close()
+        pickConfirmed(mode, memberUid, staffId)
     }
 
     onPrimaryClicked: {
@@ -47,10 +65,23 @@ BottomSheet {
             errorText.text = StaffLinkPolicy.NEED_PROFILE_NOTICE
             return
         }
-        const staffId = profiles[profileBox.currentIndex - 1].staffId
-        close()
-        linkRequested(memberUid, staffId)
+        const picked = profiles[profileBox.currentIndex - 1]
+        if (mode === "link") {
+            _finish(picked.staffId)
+            return
+        }
+        const name = picked.label.split("  ·  ")[0]
+        confirm.ask({
+            title: mode === "role" ? qsTr("Make staff?") : qsTr("Change staff profile?"),
+            message: mode === "role"
+                ? qsTr("%1 becomes staff and sees only the orders of %2.").arg(memberLabel).arg(name)
+                : qsTr("%1 will stop seeing the orders of %2 and see only the orders of %3.").arg(memberLabel).arg(currentName).arg(name),
+            confirmLabel: mode === "role" ? qsTr("Make staff") : qsTr("Change profile"),
+            onConfirm: function() { root._finish(picked.staffId) }
+        })
     }
+
+    ConfirmDialog { id: confirm }
 
     ColumnLayout {
         Layout.fillWidth: true
@@ -58,7 +89,11 @@ BottomSheet {
 
         Text {
             objectName: "linkSheetIntro"
-            text: qsTr("%1 signs in as staff but no staff profile points at this login, so their orders cannot show. Pick the profile that is really them: they will see that person's orders.").arg(root.memberLabel)
+            text: root.mode === "change"
+                ? qsTr("%1 is linked to %2. Pick another profile to move this login, or unlink it.").arg(root.memberLabel).arg(root.currentName)
+                : root.mode === "role"
+                ? qsTr("Staff see only their own orders, and that comes from a staff profile. Pick the profile that is really %1. The role changes only after you confirm.").arg(root.memberLabel)
+                : qsTr("%1 signs in as staff but no staff profile points at this login, so their orders cannot show. Pick the profile that is really them: they will see that person's orders.").arg(root.memberLabel)
             color: Constants.textSecondary
             font.pixelSize: sp(Constants.fsBody)
             Layout.fillWidth: true
@@ -83,6 +118,20 @@ BottomSheet {
             font.pixelSize: sp(Constants.fsSmall)
             Layout.fillWidth: true
             wrapMode: Text.Wrap
+        }
+
+        GhostButton {
+            objectName: "unlinkProfileButton"
+            visible: root.mode === "change"
+            text: qsTr("Unlink from %1").arg(root.currentName)
+            textColor: Constants.danger
+            Layout.fillWidth: true
+            onClicked: confirm.ask({
+                title: qsTr("Unlink login?"),
+                message: qsTr("%1 will no longer see the orders of %2. If they are staff they cannot sell or see orders until a profile is linked again.").arg(root.memberLabel).arg(root.currentName),
+                confirmLabel: qsTr("Unlink"),
+                onConfirm: function() { root.close(); root.unlinkConfirmed(root.memberUid) }
+            })
         }
 
         Text {

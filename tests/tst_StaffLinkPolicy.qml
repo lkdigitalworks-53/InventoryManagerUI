@@ -102,4 +102,56 @@ TestCase {
         P.linkState({ role: "staff", uid: "z" }, r, true)
         compare(JSON.stringify(r), before)
     }
+
+    // ── RA1b-2: unlink, relink, link rows (twins of SC-01..SC-05) ──
+    function test_linkRows_states() {
+        const members = [
+            { uid: "uid-ravi", role: "staff", displayName: "Ravi" },
+            { uid: "uid-new", role: "staff", email: "new@x.com" },
+            { uid: "uid-mgr", role: "manager" },
+            { uid: "uid-owner", role: "owner" }
+        ]
+        const r = roster()
+        r[0].appUid = "uid-mgr"
+        const rows = P.linkRows(members, r, true)
+        compare(rows.length, 3)
+        compare(rows[0].state, "linked")
+        compare(rows[0].staffId, "STF-002")
+        compare(rows[1].state, "unlinked")
+        compare(rows[1].name, "new@x.com")
+        compare(rows[2].uid, "uid-mgr")
+        compare(rows[2].state, "linked")
+        compare(P.linkRows(members, r, false)[1].state, "unknown")
+        compare(P.linkRows(null, r, true).length, 0)
+    }
+
+    function test_checkUnlink() {
+        compare(P.checkUnlink(roster(), "STF-002", "uid-ravi").ok, true)
+        compare(P.checkUnlink(roster(), "STF-002", "uid-other").reason, "not-linked")
+        compare(P.checkUnlink(roster(), "STF-001", "uid-ravi").reason, "not-linked")
+        compare(P.checkUnlink(roster(), "STF-404", "uid-ravi").reason, "no-profile")
+        compare(P.checkUnlink(roster(), "STF-002", "").reason, "no-uid")
+    }
+
+    function test_checkRelink() {
+        const ok = P.checkRelink(roster(), true, "uid-ravi", "STF-001")
+        compare(ok.ok, true)
+        compare(ok.fromStaffId, "STF-002")
+        compare(P.checkRelink(roster(), true, "uid-ravi", "STF-002").already, true)
+        compare(P.checkRelink(roster(), true, "uid-new", "STF-001").reason, "not-linked")
+        compare(P.checkRelink(roster(), true, "uid-ravi", "STF-404").reason, "no-profile")
+        compare(P.checkRelink(roster(), false, "uid-ravi", "STF-001").reason, "roster-incomplete")
+        const taken = roster()
+        taken[0].appUid = "uid-asha"
+        compare(P.checkRelink(taken, true, "uid-ravi", "STF-001").reason, "profile-taken")
+    }
+
+    function test_checkRelink_does_not_mutate_the_roster() {
+        const r = roster()
+        const before = JSON.stringify(r)
+        P.checkRelink(r, true, "uid-ravi", "STF-001")
+        P.checkUnlink(r, "STF-002", "uid-ravi")
+        P.linkRows([{ uid: "uid-ravi", role: "staff" }], r, true)
+        compare(JSON.stringify(r), before)
+    }
 }

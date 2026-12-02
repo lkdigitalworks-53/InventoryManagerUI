@@ -75,4 +75,38 @@ TestCase {
         StaffStore.linkAppUid("S-1", "uid-1")
         compare(StaffStore.findByAppUid("uid-1"), "S-1")
     }
+
+    // ── RA1b-2: unlinkAppUid ──
+    function test_unlink_removes_the_field_and_queues_one_write() {
+        StaffStore.staff = [_member({ appUid: "uid-1" })]
+        const r = StaffStore.unlinkAppUid("S-1", "uid-1")
+        compare(r.ok, true)
+        verify(!StaffStore.staff[0].appUid)
+        compare("appUid" in StaffStore.staff[0], false)
+        compare(StaffStore.findByAppUid("uid-1"), "")
+        compare(_staffWrites().length, 1)
+    }
+
+    function test_unlink_refuses_a_wrong_login_or_an_unlinked_profile() {
+        StaffStore.staff = [_member({ appUid: "uid-1" }), _member({ staffId: "S-2", name: "Bea" })]
+        compare(StaffStore.unlinkAppUid("S-1", "uid-9").reason, "not-linked")
+        compare(StaffStore.unlinkAppUid("S-2", "uid-1").reason, "not-linked")
+        compare(StaffStore.unlinkAppUid("S-404", "uid-1").reason, "no-profile")
+        compare(StaffStore.staff[0].appUid, "uid-1")
+        compare(_staffWrites().length, 0)
+    }
+
+    function test_unlink_then_link_to_another_profile_moves_the_login() {
+        StaffStore.staff = [_member({ appUid: "uid-1" }), _member({ staffId: "S-2", name: "Bea" })]
+        compare(StaffStore.unlinkAppUid("S-1", "uid-1").ok, true)
+        compare(StaffStore.linkAppUid("S-2", "uid-1").ok, true)
+        compare(StaffStore.findByAppUid("uid-1"), "S-2")
+        compare(_staffWrites().length, 2)
+    }
+
+    function test_unlink_works_while_the_list_is_loading() {
+        StaffStore.staff = [_member({ appUid: "uid-1" })]
+        StaffStore.hasMore = true
+        compare(StaffStore.unlinkAppUid("S-1", "uid-1").ok, true)
+    }
 }
