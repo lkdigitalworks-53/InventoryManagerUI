@@ -29,7 +29,7 @@ Its non-goal "multi-tenant switching UI" is what this doc now challenges (sectio
 
 ## Status (2026-11-30)
 - RA0 done. **RA1a built** (plan `plans/2026-11-30-ra1a-role-policy-staff-link.md`, test plan `test-plans/2026-11-30-ra1a-role-policy-test-plan.md`, Skill 197): one role table, manager restock, unlinked-staff notice and refusal, name-match deleted, fail-closed empty role.
-- **RA1b next:** A3 (invite/add dialog picks or creates the staff profile; "Link to profile" for existing logins), wording when provisioning is unavailable.
+- **RA1b built 2026-12-01** (branch `feat/2026-12-01-ra1b-staff-profile-link`, section "RA1b design" below): a staff invite must name a free profile; "Link to profile" for existing staff logins. Create-in-invite, unlink and the provisioning wording are NOT in it (see the section).
 - RA2 writes-only enforcement, RA3 logins + the one-workspace refusal (`already-in-another-workspace`, leave and cleanup fixes), RA4 rest of the button pass.
 - Correction to RA-F8: the "Staff added" message does say login access is not enabled yet (`_provisionErrorMessage`), so it is not silent. The real gap is that nothing links the login later; that is RA1b's "Link to profile". RA-F7 (manager sees salary?) is still unchecked (RA4). M5 is already in KNOWN-ISSUES ("users delete denied by rules").
 
@@ -156,3 +156,24 @@ say if you want it in.
 - Remote branch `feature/staff-login-provisioning` may overlap RA3; not reviewed.
 - Old multi-role-login design assumed PRs #159-#161 merged; they are (#160-#165). Its Q0 is already answered in-file (2026-10-31).
 - Rules comment says `stock_batches` (cost prices) is readable by every member (KNOWN-ISSUES, P1 S4a item 19): overlaps RA-F3.
+
+
+## RA1b design (2026-12-01)
+Scope: Q-RA-5 A3, client only, dormant parts and one part testable now. Plan `plans/2026-12-01-ra1b-staff-profile-link.md`, test plan `test-plans/2026-12-01-ra1b-staff-profile-link-test-plan.md`, Skill 199.
+
+**What is true today (read from source):** Add Staff already creates the profile and the login together and stamps `appUid` after the server answers. Invite by UID makes a member with no profile, which is how RA-F1 happens. A login made by hand in the console has no profile either. `StaffStore.setAppUid` overwrites silently, and `findByAppUid` takes the first match, so two profiles with one login would pick one at random.
+
+**Rule built:** one profile holds one login, one login sits on one profile (`StaffLinkPolicy.checkLink`). It refuses until the WHOLE staff list has loaded, because a profile on an unloaded page may already hold that uid.
+
+| ID | Decision (taken by default, owner may veto) | Trade-off |
+|---|---|---|
+| D-1 | Invite for role staff picks an existing free profile. No inline "create one". | Ruling Q-RA-5 said pick or create. Add Staff with the person's email already creates the profile and attaches an existing account, so inline create would copy that form and add an async mint-then-provision order. Cost: two screens for "new person who already has an account". |
+| D-2 | The link action is a block at the top of Team members listing staff logins with no profile, not a button on each row. | The row has no width left on a phone (role box + two icons). Cost: one more section above the list; it also puts the problem first. |
+| D-3 | The invite is checked BEFORE the request, the link stamped AFTER it. A refusal after the member exists says so in words. | Cannot be one atomic step without a server change (`provisionMember` taking a `staffId` and stamping in its transaction). That is the robust fix and belongs to RA2/RA3. |
+| D-4 | Pickers start on a "Choose a staff profile" placeholder and clear when the free list really changes. | One more tap, but a default pick would link the login to the wrong person. |
+| D-5 | Reuses the `inviteMembers` capability (owner, admin). No new table row. | A new row needs a server mirror and parity test for no behaviour gain. |
+| D-6 | No unlink or relink UI. | Left out to fit one turn. A wrong link is fixable only in the console. Owner call Q-RB-1. |
+| D-7 | `provisionStaffCredentials` keeps using unguarded `setAppUid`. | Dormant (flag false) and covered by existing tests; guarding it needs a rule for "list not loaded yet" that must not break Add Staff. Owner call Q-RB-4. |
+| D-8 | The provisioning-unavailable wording is unchanged. | Both messages already say login access comes later. Revisit in RA3 when the flag flips. |
+
+**Owner calls:** Q-RB-1 unlink/relink in RA1b-2? Q-RB-2 changing a login to staff in Team members requires a profile (today only the notice covers it)? Q-RB-3 accept pick-only (D-1)? Q-RB-4 guard the Add Staff path against one login on two profiles?
