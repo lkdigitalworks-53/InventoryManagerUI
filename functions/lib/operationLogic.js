@@ -270,20 +270,22 @@ function checkCreateOrder(ops) {
 //   - the order stays `completed` before and after (a reopen is NOT an adjustment) and its id does not change (D-AO-4).
 //   - adjustments[] grows by EXACTLY one object and the history before it is untouched (D-AO-5).
 //   - at least one ledger row, each naming this order, its own id, and a sale, return or price_adjust kind (D-AO-6).
-//   - a stock or batch delta is never zero and never carries a clamp, and a decrease carries a floor of 0 or more, so an adjustment can
-//     refuse but can never push stock or a batch below zero, nor land a quantity other than the planned one (D-AO-7). A stock delta names its movements, only `sale` or `sales_return` (D-AO-8):
-//     without them the server would derive an `adjustment` row, and a loss or gift row could ride in.
+//   - a stock or batch delta never carries a clamp, is never zero (but see damaged returns below), and a decrease carries a floor of 0 or more, so an adjustment can
+//     refuse but can never push stock or a batch below zero, nor land a quantity other than the planned one (D-AO-7). A stock delta names its movements (D-AO-8):
+//     without them the server would derive an `adjustment` row, and a loss or gift row could ride in. Kinds: `sale`, `sales_return`, and
+//     `write_off` for a damaged return (F3, CA-4), only up to the units returned IN THE SAME OP. Such an op nets to zero, the one case
+//     where a zero stock delta is allowed (the movements prove it is not a no-op; their sum is checked against the delta on apply).
 // `ops` = the accepted ops, in order. Runs after every per-op rule, so the older error codes keep their precedence.
 function checkAdjustOrder(ops) {
     const bad = (index) => ({ ok: false, status: 400, error: "invalid-adjustment", opIndex: index });
     const isObject = (x) => Object.prototype.toString.call(x) === "[object Object]";
-    // one delta on ONE named field, never zero, never a clamp on it; a decrease needs a floor >= 0. The engine lifts ANY result below a clamp
+    // one delta on ONE named field, never zero (unless zeroOk), never a clamp on it; a decrease needs a floor >= 0. The engine lifts ANY result below a clamp
     // up to it, so on a decrease it hides a refusal and on an increase it stores a quantity nobody planned (PR #225 sweep F1, test B-11).
-    const deltaOk = (op, field) => {
+    const deltaOk = (op, field, zeroOk) => {
         const keys = Object.keys(op.deltas || {});
         if (keys.length !== 1 || keys[0] !== field) return false;
         const n = op.deltas[field];
-        if (n === 0 || has(op.clamps || {}, field)) return false;
+        if ((n === 0 && !zeroOk) || has(op.clamps || {}, field)) return false;
         if (n < 0) {
             const floor = has(op.floors || {}, field) ? op.floors[field] : undefined;
             if (typeof floor !== "number" || !isFinite(floor) || floor < 0) return false;
@@ -306,8 +308,15 @@ function checkAdjustOrder(ops) {
             if (o.kind === "delta") { if (!deltaOk(o, "qtyRemaining")) return bad(i); }
             else if (o.action !== "create" || o.before !== null || !isObject(o.after) || o.after.batchId !== o.entityId) return bad(i);
         } else if (o.entity === "inventory") {
-            if (!deltaOk(o, "stock") || !Array.isArray(o.movements) || o.movements.length === 0) return bad(i);
-            for (const m of o.movements) if (m.kind !== "sale" && m.kind !== "sales_return") return bad(i);
+            if (!Array.isArray(o.movements) || o.movements.length === 0) return bad(i);
+            let unwritten = 0, writeOff = false;      // units returned (+) and written off (-) by this op
+            for (const m of o.movements) {
+                if (m.kind === "sale") continue;
+                if (m.kind !== "sales_return" && m.kind !== "write_off") return bad(i);
+                unwritten += m.qty;
+                writeOff = writeOff || m.kind === "write_off";
+            }
+            if (unwritten < -MovementLogic.EPSILON || !deltaOk(o, "stock", writeOff)) return bad(i);
         } else return bad(i);
     }
     if (orderAt < 0) return bad(0);
