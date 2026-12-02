@@ -13,7 +13,7 @@ Owner authority: "If it's feasible then yes. You decide" (CA-QUESTIONS T11).
 6. [done] 2026-12-02: REBASED (not merged) onto the rebased PR #211 (`a773160`, on `main` @ `3c18f0e`, #230) as the owner asked. Numbers:
    PR #211 = Skill 200, KNOWN-ISSUES 210-221, ATOMIC section 25; this PR = **Skill 201, KNOWN-ISSUES 222, ATOMIC section 26**.
    Backup of the old head: local branch `backup/pr231-pre-rebase` (`133be2f`). Suites after the rebase: functions 2609/2609, scripts 1254/1254.
-7. [ ] CI on the rebased head (earlier heads were green: `c50e547` 6220/6220, merge `04a99b3` 6273/6273).
+7. [done] CI green and mergeable on the rebased heads, 2026-12-02: #211 `a773160` 6333/6333; #231 `14ce76b` 6345/6345.
 
 **State: both PRs wait for CI and the owner's review.** Merge #211 first, then retarget #231 to `main`.
 
