@@ -29,7 +29,7 @@ AO3 swaps `DataModel._tryAdjustOrder` (a dozen separate store calls) for one `Ga
 7. Keep parity with KNOWN-ISSUES 204/205 (refund rate, flat discount): do not fix inside the swap.
 
 ## 4. Out of scope, logged
-- KNOWN-ISSUES 210 (below in that file): the old path's local stock and ledger writes are non-atomic; AO3b removes them, so no separate fix.
+- KNOWN-ISSUES 223 (below in that file): the old path's local stock and ledger writes are non-atomic; AO3b removes them, so no separate fix.
 - The server does not verify the adjustment entry's actor, refund or text (209, owner call, unchanged).
 
 ## 5. Questions for the owner

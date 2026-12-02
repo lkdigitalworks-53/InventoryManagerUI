@@ -5607,3 +5607,32 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 11. Free text that every row of one operation copies (reason, note) gets a cap at the planner, and an actor id must be non-empty. A lookup keyed by a field that can be empty (`productId`) is refused when two rows share the empty key, instead of silently giving the second row the first's numbers; a probe with TWO such rows found it, the single-row fixtures never could.
 
 **The check:** `cd functions && node --test test/adjustPlan.test.js` is 43/43; `node --test` is 2598/2598.
+
+## Skill 200: Before a compliance document says "the law says", read the primary text, then check each claim against the code it describes
+
+1. Find the primary text (rule, section, press release, circular), not a summary. An official site can still hold the wrong version: CBIC's archive page for the accounts rules is an old draft whose sub-rule numbers are shifted by one. Cross-check the number you cite against two sources, and say which copy you read.
+2. A claim about "what is in force" needs the date and the instrument. A Council recommendation is not law until an Act amendment, notification or circular exists (the 8 October 2026 free-sample relief is such a case); say "recommendation" and check again later.
+3. Check every statement about what the app does against the code before keeping it. The CA-4 draft said a damaged return leaves phantom stock; the code (`DataModel.qml`, `restock = condition !== "damaged"`) shows it leaves none, and the true gap was different.
+4. Rank by exposure, not by order of the questions. The unclassified disappearance of goods (section 35(6)) mattered more than the layout questions the draft called blocking.
+5. Mark what was not re-verified ("from my knowledge") and what still needs a human professional; never present a research answer as a CA's advice.
+6. Docs-only change: no tests apply, but run `node .github/scripts/skills-index.js --write` and the doc guard tests, and say so in the report.
+7. Do a second pass that tries to DISPROVE each "the law says" sentence. The first pass here had two wrong claims (gift credit "blocked either way"; Rule 57 asking for an audit trail and data dictionary) that came from commentary and slides, not the rule. Every "from my knowledge" line is a to-do item.
+8. Check that what the screen collects reaches the record the law cares about. The Edit Product reason field exists, and the stock ledger row still has an empty reason (KNOWN-ISSUES 216): reading the field was not enough, follow the value to the server write.
+9. Map the rules to the whole app, not only the feature that raised the question: the register questions missed tax on order totals, MRP, income-tax back-up and export wording.
+10. Before pushing, merge `main` again: Skill and KNOWN-ISSUES numbers get taken while a docs branch waits.
+
+**The check:** `grep -c "_(blank)_" docs/superpowers/CA-QUESTIONS.md` is 0, every answer ends with a verdict and a confidence, and `node .github/scripts/skills-index.js` reports no drift.
+
+## Skill 201: When two ledger rows cancel each other, put both in one op, and relax a "never zero" rule only where the rows prove the op is not empty
+
+**Why:** a damaged return is units in (`sales_return`) and units out (`write_off`) with no stock change. The `adjustOrder` check refused both the kind and a zero delta.
+
+**Rules:**
+1. Pair inside ONE op. A pairing check across ops needs an order rule, a running total keyed by client ids (a plain `{}` keyed by `"constructor"` silently passes a comparison), more writes, and meets floors on a stock that moves up and down again.
+2. Before relaxing a validator rule, trace the new value through the engine: delta 0 reaches the floors, the movement total check, the row builder and the write budget.
+3. Summed quantities are floats: compare with the shared `EPSILON`, and test an exact `0.1 + 0.2` pair next to a real excess.
+4. Allow the one kind that was asked for. `destroyed` and the other loss kinds stay refused, each with a row beside a covering return.
+5. Test an allow-list with an independent model (3000 random movement lists, accept exactly when the model does), then remove each guard once and watch a test fail.
+6. Say what the planner must still do (send the pair; omit it for a deleted product) in the design doc, where the next slice reads it.
+
+**The check:** `cd functions && node --test test/operationLogic.adjustOrder.test.js` is 37/37.

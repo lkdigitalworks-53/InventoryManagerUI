@@ -229,3 +229,19 @@ grep -rn "ActivityLog.record(" qml --include=*.qml | grep -v ActivityLog.qml | w
 - **Gap lines:** G1 and G7/G8 unchanged (AO3). G12 (the server cannot verify an adjusted order's money) is now covered on the client by test: the order's tax and total equal the ledger sum for every planned edit. New observations from reading the old path: KNOWN-ISSUES 202-206 (204 is money: the refund rate reads the NEWEST sale row; owner ruling Q-AJ-1).
 - **Next (arc order):** AO3 (wire `_tryAdjustOrder` and the import path to `AdjustPlan`; needs a complete ledger read, Q-AO-3/4 behaviour, C-AO-3/4, replace the dormancy guard), AO4 (your device pass), then `_reverseCompletedOrder`, `completeImportedOrder`, step 4. AP4 is still yours.
 - **PR #230 sweep (2026-12-01):** `main` merged (RA1a, IE1: AO2 Skill 197 -> 199, KNOWN-ISSUES 188-192 -> 202-206). Fixed: a half-loaded inventory/batch store read as a deleted product or a gone batch (`stockComplete`, D-AJ-13), no text cap and empty actor (D-AJ-14), two productId-less lines sharing one allocation (D-AJ-15). Logged: KNOWN-ISSUES 208 (`buildSaleDocs` same hole), 209 (server does not verify the adjustment entry's actor, refund or text). Owner questions Q-AJ-1..3 decided in the design (section 5). Functions 2598/2598, scripts 1254/1254.
+
+
+
+## 25. Update 2026-11-30 (P1: CA-QUESTIONS researched, re-checked and extended; docs only)
+- Branch `docs/2026-11-21-ca-questions-review` (PR #211). No code changed. `CA-QUESTIONS.md` holds 25 answered questions; `TAX-RULES-APPLICABILITY.md` maps every tax rule to the app. Not a CA's advice.
+- **Effect on the P1 queue:** S2e-2 and S4c are no longer parked on the CA. S2e-2 should carry F1 (reason on a negative adjustment, AND the Edit Product reason on the ledger row, KNOWN-ISSUES 216), F2 (delete with stock), F3 (damaged return = `sales_return` + `write_off`, one operation) and F5 (picker help text). `opening` (F4) and the register refinements (F6) come before S4c.
+- **Gap lines:** unchanged (no code). F3 is a two-row operation, so it belongs to this document's operation arc.
+- **Outside this arc:** F15 (tax-inclusive prices, per product), F10 (India back-up, owner decision needed). F14 declined. KNOWN-ISSUES 210 to 221.
+- **Owner answers 2026-12-01:** all three GST statuses are served with NO app-level tax setting (T9, F14 declined); tax-included or on-top is chosen per product (F15, T10); mandatory reason on an Edit Product decrease (F1, T8); damaged-return pair approved (F3, T11). CA-QUESTIONS section 1. Later the same day: the note under the Taxable switch is approved (with F15), and F1 is settled as reason mandatory, type not forced (T12).
+- **Touches AO:** F3 needs `write_off` in an order adjustment; `checkAdjustOrder` (section 23, dormant) allows only `sale` and `sales_return`. Approved to change before AO2.
+- **Next:** the F3 server rule (its own branch), then F1 and F15; each is its own branch.
+
+## 26. Update 2026-12-01 (F3: a damaged return in `adjustOrder`, server only, dormant)
+- Branch `fix/2026-12-01-adjust-order-damaged-return`, stacked on PR #211. `checkAdjustOrder` accepts `write_off` up to the units returned in the same stock delta; that delta may be 0. Design D-AO-8 and C-AO-5; KNOWN-ISSUES 210 (server half) and 222; Skill 201.
+- **Gap lines:** unchanged. The app still sends nothing (`_tryAdjustOrder` writes no ledger row for a damaged return until AO3).
+- **Deploy:** functions only, before AO3. **Next:** AO2 planner (carry C-AO-1..5), AO3 wiring.

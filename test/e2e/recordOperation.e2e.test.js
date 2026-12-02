@@ -1191,6 +1191,31 @@ test("AO1: a stock delta that would go below zero (another phone sold the units 
     } finally { await wipeAdjust(); }
 });
 
+test("F3: a damaged return writes sales_return and write_off in one op, stock and batch unchanged, a replay adds nothing; a lone write-off is 400", async () => {
+    try {
+        await seedAdjust();
+        const moves = [{ kind: "sales_return", qty: 1, reason: "Return - order " + AO_ORDER }, { kind: "write_off", qty: -1, reason: "Returned damaged - order " + AO_ORDER }];
+        const lone = adjustOp("adjustOrder:opE2E-ao8", { stock: { deltas: { stock: -1 }, floors: { stock: 0 }, movements: [moves[1]] } });
+        const no = await post(lone);
+        assert.equal(no.status, 400, JSON.stringify(no.body));
+        assert.deepEqual([no.body.error, no.body.opIndex], ["invalid-adjustment", 1]);
+        assert.equal(await read("audit_log/adjustOrder:opE2E-ao8"), null);
+
+        const damaged = adjustOp("adjustOrder:opE2E-ao9", { stock: { deltas: { stock: 0 }, movements: moves } });
+        damaged.ops.shift();                                   // no batch op: the units do not go back on the shelf
+        const r = await post(damaged);
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        assert.equal((await read("inventory/opE2E-ao-prd")).stock, 5);
+        assert.equal((await read("stock_batches/opE2E-ao-bat")).qtyRemaining, 1);
+        assert.equal((await read("orders/" + AO_ORDER)).adjustments.length, 1);
+        const rows = [await read("stock_movements/adjustOrder:opE2E-ao9~0~m0"), await read("stock_movements/adjustOrder:opE2E-ao9~0~m1")];
+        assert.deepEqual(rows.map((x) => [x.kind, x.qty, x.valueAtCost, x.reason]),
+            [["sales_return", 1, 0, moves[0].reason], ["write_off", -1, 30, moves[1].reason]]);
+        assert.equal((await post(damaged)).body.idempotentReplay, true);
+        assert.equal(await read("stock_movements/adjustOrder:opE2E-ao9~0~m2"), null);
+    } finally { await wipeAdjust(); }
+});
+
 test("AO1: the shape is enforced on the real endpoint: a reopen (status pending), a delta with no floor, a stock delta without movements and a clamped increase are each 400 invalid-adjustment, nothing written", async () => {
     try {
         await seedAdjust();
