@@ -44,5 +44,5 @@
 - [x] L3. 224 (3): `opRecords` skips created records.
 - [x] L4. New F-18 + QML twin test for the fixed texts (`OFFLINE_TEXT` had none).
 - [x] L5. 8 hand mutants, 8 killed; Node 25/25; functions 2634/2634.
-- [ ] L6. Pushed; PR opened with base = the PR #233 branch (stacked); CI green. If the QML twin fails, look first at `test_fixed_texts_are_set_different_and_honest` and the `no-tenant-context` rows in `test_failure_texts`.
+- [x] L6. Pushed; PR #235 opened with base = the PR #233 branch (stacked); CI green 6387/6387.
 - [ ] L7. Owner: merge #233 first, then retarget the stacked PR to `main`.

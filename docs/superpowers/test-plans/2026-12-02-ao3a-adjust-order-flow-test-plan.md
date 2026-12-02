@@ -66,4 +66,4 @@ The three open observations of KNOWN-ISSUES 224 plus one test gap found while cl
 **Hand mutants:** 8 (access case removed, generic instead of access, create skip removed, skip every create, skip only `before === null`, inverted action, old `bad-text` wording, unconfirmed text loses "may have"). 8 killed.
 **Runs here:** `adjustFlow.test.js` 25/25, functions 2634/2634. QML twin: CI only.
 **Considered and NOT changed:** `AdjustFlow.classify` is a pass-through to `RestockFlow.classify`; `AddProductFlow` has the same wrapper and a drift test, so removing it here would make the three flows differ for 4 lines. A re-read for `no-tenant-context` (no data can be read without access).
-**CI on this slice:** pending.
+**CI on this slice (PR #235, head before this docs commit):** GREEN, 6387/6387 (QML 3495, Functions 2634, Rules 129, E2E 129).
