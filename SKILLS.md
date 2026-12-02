@@ -5709,10 +5709,10 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 **Rules:**
 1. After merging a server rule, grep the planner for the case it names (`damaged`) and the test that pins the OLD behaviour; the slice order is planner, then caller.
 2. Give the caller-facing helper (`addStockDelta`) the movements as an argument, not a kind and text: a second shape would otherwise be a second code path.
-3. A new op shape moves a budget: count server writes, not only ops. The planner mirrors the formula (`2 per op + 1 + movement rows`) and the constant, a drift test pins both to the server, and a monkey compares the formula with an independent count. 82 fits and 83 does not is the boundary row.
+3. A new op shape moves a budget: count server writes, not only ops. The planner mirrors the formula (`2 per op + 1 + movement rows`) and the constant, a drift test pins both to the server, and a monkey compares the budget with the fake DB's real write count, never with a copy of the formula. 82 fits and 83 does not is a boundary row, but the limit itself needs one too (exactly 500 accepted, 502 refused): a `>=` mutant survives 495 and 501.
 4. Prove "the server refuses what the planner refuses" by splicing one more pair into a valid plan by hand and reading the server's code.
 5. A product that no longer exists gets no delta (404 for the whole operation): test it next to a line with no productId.
-6. Mutants one per decision (13 here, all killed), and run the old source against the new tests.
+6. Mutants one per decision (13 here, plus 2 survivors the review sweep found: the exact limit and the floor of one row; all killed), and run the old source against the new tests.
 
-**The check:** `cd functions && node --test test/adjustPlan.test.js` is 49/49; `node --test` is 2640/2640.
+**The check:** `cd functions && node --test test/adjustPlan.test.js` is 51/51; `node --test` is 2642/2642.
 

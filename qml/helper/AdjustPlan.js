@@ -318,7 +318,6 @@ function build(input) {
                 addStockDelta(d.productId, 0, [SM.make("sales_return", d.returnedQty, "Return - order " + orderId),
                                                SM.make("write_off", -d.returnedQty, "Returned damaged - order " + orderId)])
             }
-            // a damaged return takes no batch credit (see above)
             var rNet = 0, rTax = 0, rDisc = 0
             var rl = allocByPid[d.productId]
             if (rl && rl.qty > 0) {

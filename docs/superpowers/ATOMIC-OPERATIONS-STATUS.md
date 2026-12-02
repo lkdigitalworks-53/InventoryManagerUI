@@ -256,7 +256,7 @@ grep -rn "ActivityLog.record(" qml --include=*.qml | grep -v ActivityLog.qml | w
 ## 28. Update 2026-12-03 (step 3, AO2b built: the planner emits the damaged-return pair, pure and dormant)
 - Merged since section 27: #233 (AO3a) and #235 (its review leftovers), on `main` @ `9b13e61`.
 - **Built (branch `feat/2026-12-02-ao2b-damaged-return-pair`, `AdjustPlan.js` only, nothing imports it):** a damaged return plans ONE inventory delta per product, `deltas.stock` 0, movements `sales_return` +N and `write_off` -N (C-AO-5); no batch credit; none for a deleted product or a line with no productId. The planner now also mirrors the server's write budget (500) beside the 200-op cap. Design `specs/2026-12-03-ao2b-damaged-return-pair-design.md` (D-AB-1..5), test plan `test-plans/2026-12-03-ao2b-damaged-return-pair-test-plan.md`, Skill 203, KNOWN-ISSUES 225-227.
-- Evidence: functions 2640/2640 RUN (+6), planner file 49/49 against the real server, 13 of 13 hand mutants killed; QML twin 17/17 in a Node harness, CI is the oracle.
+- Evidence: functions 2642/2642 RUN (+8), planner file 51/51 against the real server, 13 hand mutants killed plus 2 survivors found by the review sweep (exact 500 boundary, floor of one row) and killed; QML twin 19/19 in a Node harness, CI is the oracle.
 - **Gap lines:** G1, G7, G8 unchanged (the app still sends nothing for an edit). The AO3b prerequisite is met.
 - **Next (arc order):** AO3b (wire `_tryAdjustOrder` + `adjustOrderForImport` to `AdjustFlow` and `recordOperation("adjustOrder", ..., { awaitServer: true })`; 7 QML tests + 2 e2e suites rewritten; wiring guard; deploy functions with #231 BEFORE it), AO4 (your device pass), then `_reverseCompletedOrder`, `completeImportedOrder`, step 4. AP4 is still yours.
 

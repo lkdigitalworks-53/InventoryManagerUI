@@ -634,28 +634,33 @@ test("R-7 (sweep of PR #230) reason and note are capped at 500 characters AFTER 
     assert.equal(refused(w, nl, { note: "x".repeat(400000) }).reason, "text-too-long", "the 400 KB note that used to build a 1.6 MB request");
 });
 
-test("R-9 (AO2b, D-AB-4) the server's WRITE budget is mirrored: the constant and the formula equal the server's, 82 damaged lines fit and 83 are refused here, with a count", async () => {
+// n completed-order lines of 2 units each, one batch per line, stock 5: the crowd the write-budget tests (R-10 to R-12) edit (AO2b).
+function crowd(n) {
+    const lines = []; const inventory = {}; const batches = {};
+    for (let i = 0; i < n; i++) {
+        const id = "P-" + i;
+        lines.push(line({ productId: id, name: "N" + i, quantity: 2, consumption: [{ batchId: "BB" + i, supplierId: "S", qtyConsumed: 2, unitCost: 1 }] }));
+        inventory[id] = { productId: id, name: "N" + i, stock: 5, taxable: false, taxPercent: 0 };
+        batches[id] = [{ batchId: "BB" + i, supplierId: "S", qtyRemaining: 3, unitCost: 1 }];
+    }
+    return world({ lines, inventory, batches });
+}
+const everyLineToOne = (w) => edit(w, (l) => l.forEach((x) => { x.quantity = 1; }));
+
+test("R-10 (AO2b, D-AB-4) the server's WRITE budget is mirrored: the constant equals the server's, 82 damaged lines fit and 83 are refused here, with a count", async () => {
     const ML = require("../lib/movementLogic");
     assert.equal(AJ.MAX_TXN_WRITES, ML.MAX_TXN_WRITES);
-    function many(n) {
-        const lines = []; const inventory = {}; const batches = {};
-        for (let i = 0; i < n; i++) {
-            const id = "P-" + i;
-            lines.push(line({ productId: id, name: "N" + i, quantity: 2, consumption: [{ batchId: "BB" + i, supplierId: "S", qtyConsumed: 2, unitCost: 1 }] }));
-            inventory[id] = { productId: id, name: "N" + i, stock: 5, taxable: false, taxPercent: 0 };
-            batches[id] = [{ batchId: "BB" + i, supplierId: "S", qtyRemaining: 3, unitCost: 1 }];
-        }
-        return world({ lines, inventory, batches });
-    }
-    const w = many(82);
-    const ok = plain(AJ.build(inputOf(w, edit(w, (l) => l.forEach((x) => { x.quantity = 1; })), { condition: "damaged" })));
+    const w = crowd(82);
+    const ok = plain(AJ.build(inputOf(w, everyLineToOne(w), { condition: "damaged" })));
     assert.equal(ok.ok, true);
     assert.equal(AJ._writeBudget(ok.ops), 495);
     const v = OL.validateOperationRequest({ requestId: ok.key, opType: ok.opType, clientTimestamp: "CT", ops: ok.ops });
     assert.equal(v.ok, true, JSON.stringify(v));
-    assert.equal((await apply(dbOf(w), ok)).ok, true);
-    const w2 = many(83);
-    const r = refused(w2, edit(w2, (l) => l.forEach((x) => { x.quantity = 1; })), { condition: "damaged" });
+    const db = dbOf(w);
+    assert.equal((await apply(db, ok)).ok, true);
+    assert.equal(db.writes.length, 495, "the budget is exactly what the server wrote");
+    const w2 = crowd(83);
+    const r = refused(w2, everyLineToOne(w2), { condition: "damaged" });
     assert.equal(r.reason, "too-many-ops");
     assert.match(r.errors[0], /too many lines to save in one step.*\(501 writes, limit 500\)/);
     // what the planner refuses, the server refuses too: the same 82-line plan with one more damaged line spliced in by hand
@@ -667,19 +672,59 @@ test("R-9 (AO2b, D-AB-4) the server's WRITE budget is mirrored: the constant and
     assert.equal(over.error, "operation-too-large");
 });
 
-test("R-10 (AO2b) _writeBudget equals the server's formula for every plan of a 300-edit monkey, damaged or not", () => {
-    const ML = require("../lib/movementLogic");
+test("R-11 (AO2b) over a 300-edit monkey, damaged or not: the server accepts every plan, and _writeBudget never counts fewer writes than the server really made", async () => {
     let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    let checked = 0, damaged = 0;
     for (let n = 0; n < 300; n++) {
         const w = world();
         const cond = ["", "restock", "damaged"][Math.floor(rnd() * 3)];
         const p = plain(AJ.build(inputOf(w, edit(w, (l) => { l[0].quantity = Math.floor(rnd() * 8); l[1].quantity = Math.floor(rnd() * 5); if (rnd() < 0.3) l.push(line({ productId: "PRD-003", name: "Rice", price: 4, quantity: 1 + Math.floor(rnd() * 4), taxable: true, taxPercent: 12 })); }), { condition: cond })));
         if (!p.ok || p.noop) continue;
-        let work = 0, rows = 0;
-        for (const op of p.ops) { work++; if (op.entity === "inventory") rows += Math.max(1, op.movements.length); }
-        assert.equal(AJ._writeBudget(p.ops), 2 * work + 1 + rows);
-        assert.ok(AJ._writeBudget(p.ops) <= ML.MAX_TXN_WRITES);
+        const db = dbOf(w);
+        assert.equal((await apply(db, p)).ok, true);                  // apply() runs validateOperationRequest first: the server accepts the plan
+        // the oracle is the fake DB's own write list, not a second copy of the formula: a budget below it would let the server write past its ceiling
+        assert.ok(db.writes.length <= AJ._writeBudget(p.ops), "wrote " + db.writes.length + ", budget " + AJ._writeBudget(p.ops));
+        assert.ok(AJ._writeBudget(p.ops) <= AJ.MAX_TXN_WRITES);
+        checked++; if (cond === "damaged") damaged++;
     }
+    assert.ok(checked > 150 && damaged > 30, "the monkey must reach the damaged branch: " + checked + " plans, " + damaged + " damaged");
+});
+
+test("R-12 (AO2b review) the budget boundary is exact: a plan of exactly 500 writes is built, accepted by the server and applied; a 502-write plan is refused by both", async () => {
+    // 80 damaged lines (6 writes each) + 5 of them repriced (a price row, +2 each) + one added product (batch take, stock delta, sale row: 7)
+    // + the order op and the marker (3) = 480 + 10 + 7 + 3 = 500. A `>=` in place of `>` would refuse this plan.
+    const w = crowd(80);
+    w.inventory["P-NEW"] = { productId: "P-NEW", name: "New", stock: 5, taxable: false, taxPercent: 0, category: "Veg" };
+    w.batches["P-NEW"] = [{ batchId: "BN", supplierId: "S", qtyRemaining: 3, unitCost: 1 }];
+    const shaped = (repriced) => edit(w, (l) => {
+        l.forEach((x, i) => { x.quantity = 1; if (i < repriced) x.price = 19; });
+        l.push(line({ productId: "P-NEW", name: "New", price: 4, quantity: 1, taxable: false, taxPercent: 0 }));
+    });
+    const ok = plan(w, shaped(5), { condition: "damaged" });
+    assert.equal(ok.ok, true, JSON.stringify(ok));
+    assert.equal(AJ._writeBudget(ok.ops), 500);
+    const db = dbOf(w);
+    assert.equal((await apply(db, ok)).ok, true);
+    assert.equal(db.writes.length, 500);
+    const r = refused(w, shaped(6), { condition: "damaged" });
+    assert.equal(r.reason, "too-many-ops");
+    assert.match(r.errors[0], /\(502 writes, limit 500\)/);
+    const tx = ok.ops.filter((o) => o.entity === "transaction")[0];
+    const extraTx = JSON.parse(JSON.stringify(tx)); extraTx.entityId = "tx-extra"; extraTx.after.txId = "tx-extra";
+    const over = OL.validateOperationRequest({ requestId: ok.key, opType: ok.opType, clientTimestamp: "CT", ops: ok.ops.concat([extraTx]) });
+    assert.equal(over.error, "operation-too-large");
+});
+
+test("R-13 (AO2b review) _writeBudget on its own: 1 for nothing, 3 for the order op, an inventory op costs its movement rows with a floor of one, other entities add no rows", () => {
+    const m = { kind: "sale", qty: -1, reason: "r" };
+    assert.equal(AJ._writeBudget([]), 1);
+    assert.equal(AJ._writeBudget([{ entity: "order" }]), 3);
+    assert.equal(AJ._writeBudget([{ entity: "inventory", movements: [m] }]), 4);
+    assert.equal(AJ._writeBudget([{ entity: "inventory", movements: [m, m] }]), 5);
+    assert.equal(AJ._writeBudget([{ entity: "inventory", movements: [] }]), 4);           // the server's floor of one row
+    assert.equal(AJ._writeBudget([{ entity: "inventory" }]), 4);
+    assert.equal(AJ._writeBudget([{ entity: "stock_batch", movements: [m, m, m] }]), 3);
+    assert.equal(AJ._writeBudget([{ entity: "order" }, { entity: "transaction" }, { entity: "inventory", movements: [m, m] }]), 2 * 3 + 1 + 2);
 });
 
 test("R-8 (sweep of PR #230) stockComplete must be exactly true: a half-loaded inventory or batch store would turn a live product into a deleted one", () => {
