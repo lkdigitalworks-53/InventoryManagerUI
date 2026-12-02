@@ -5636,3 +5636,20 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 6. Say what the planner must still do (send the pair; omit it for a deleted product) in the design doc, where the next slice reads it.
 
 **The check:** `cd functions && node --test test/operationLogic.adjustOrder.test.js` is 37/37.
+
+## Skill 202: A wiring slice that cannot be run headless is split: the pure decisions ship first, tested through the REAL store bodies, planner and server
+
+**Why:** AO3 swaps a dozen store calls for one operation, and the 7 QML tests and 2 e2e suites that drive the old path only run in CI. Doing the swap and the test rewrite in one turn means shipping code nobody ran. Every decision the swap needs (input assembly, guards, texts, what to re-read) is pure, so it can be built and proven first, and the swap becomes a thin caller.
+
+**Rules:**
+1. Put every branch the caller would need in one pure helper (`AdjustFlow.js`): the caller passes store lookups, flags and the time; the helper reads no store, clock or random source. The caller stays a few lines, so what CI alone can run is small.
+2. Feed the helper from the REAL lookup bodies (`extractFunction` of `getById`, `forProduct`, `forOrder`) and run its output through the REAL planner and the REAL server on the strict fake DB. A test that builds its own input proves the helper against itself.
+3. A lookup that finds nothing must be ABSENT in the input, not a default object; the planner reads "absent" as "deleted" (Skill 199 rule 10).
+4. Map every server error code to a text in one table-driven test, and scan the planner source for its refusal reasons so a new reason cannot ship without a text. A code whose gate runs before the replay check (a 403 on a resend) never says "nothing was saved"; it re-reads the stores.
+5. After a committed answer that cannot be read, re-read and offer no plain retry: a new tap is a new key and would adjust twice.
+6. A time-dependent field (the local day) is tested in a zone where UTC and local differ (`process.env.TZ` at the top of the file).
+7. Hand mutants one per decision, with a restore-safe loop (try/finally); every survivor is either a missing row or a redundant line to delete. Here: 25 mutants, 2 first-run survivors -> a deleted default and a timezone test; 1 equivalent mutant left, named.
+8. When `main` moves under the slice, merge it and re-read what the other change says the planner must do (here #231: the damaged-return pair) before claiming the next slice is ready; list the prerequisite in the design.
+
+**The check:** `cd functions && node --test test/adjustFlow.test.js` is 23/23; `node --test` is 2632/2632.
+
