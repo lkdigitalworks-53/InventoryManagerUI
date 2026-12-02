@@ -10,7 +10,7 @@ Owner authority: "If it's feasible then yes. You decide" (CA-QUESTIONS T11).
 3. [done] functions 2528/2528, scripts 1234/1234; guards removed one at a time, each caught.
 4. [done] E2E case, design D-AO-8 and C-AO-5, KNOWN-ISSUES 210 (server half) and 222, ATOMIC section 26, Skill 201, README, AGENTS, test plan.
 5. [done] PR #231 (base = the docs branch); CI on `c50e547` green, 6220/6220; the new emulator case ran.
-6. [done] 2026-12-02: REBASED (not merged) onto the rebased PR #211 (`0237c5d`, on `main` @ `3c18f0e`, #230) as the owner asked. Numbers:
+6. [done] 2026-12-02: REBASED (not merged) onto the rebased PR #211 (`a773160`, on `main` @ `3c18f0e`, #230) as the owner asked. Numbers:
    PR #211 = Skill 200, KNOWN-ISSUES 210-221, ATOMIC section 25; this PR = **Skill 201, KNOWN-ISSUES 222, ATOMIC section 26**.
    Backup of the old head: local branch `backup/pr231-pre-rebase` (`133be2f`). Suites after the rebase: functions 2609/2609, scripts 1254/1254.
 7. [ ] CI on the rebased head (earlier heads were green: `c50e547` 6220/6220, merge `04a99b3` 6273/6273).
