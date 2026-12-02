@@ -13,17 +13,17 @@ records no payment and files no return.
 | Rule | What it asks | Applies to | App today (read from code) | Gap | Where |
 |---|---|---|---|---|---|
 | s.22(1), notifications | Register above the turnover limit | all | No registration status stored | Cannot apply any rule below by status | CA-20 (F14 declined) |
-| s.32(1), s.10(4), s.31(3)(c) | Unregistered and composition vendors collect no tax | unregistered, composition | Any vendor can add 0 to 100% tax to an order; the export labels it "Tax Collected" even on pending orders | **High** | CA-20, F17, KI 195, 196. F14 declined 2026-12-01: accepted risk |
+| s.32(1), s.10(4), s.31(3)(c) | Unregistered and composition vendors collect no tax | unregistered, composition | Any vendor can add 0 to 100% tax to an order; the export labels it "Tax Collected" even on pending orders | **High** | CA-20, F17, KI 217, 218. F14 declined 2026-12-01: accepted risk |
 | s.35(1)(c), Rule 56(2) | Stock account: opening, receipt, supply, losses, gifts, balance | registered (Rule 56(2) not composition) | Server-written ledger; register server and phone page built | Opening stock is a receipt; layout refinements; no print | CA-1 to CA-3, F4, F6 |
-| s.35(6) | Goods not accounted for are taxed as supplied (ss.73, 74, 74A) | registered | Reasonless negative adjustment; delete with stock; damaged return writes nothing; Edit Product reason is not on the ledger row | **High** | CA-4, CA-8, CA-13, F1 to F3, KI 188, 194 |
-| s.17(5)(h) | Reverse credit on lost, destroyed, written off, gifted, sampled goods | regular | Value is the product's cost of unknown tax status; no purchase tax data | No credit figure | CA-9, CA-10, F7, KI 190 |
+| s.35(6) | Goods not accounted for are taxed as supplied (ss.73, 74, 74A) | registered | Reasonless negative adjustment; delete with stock; damaged return writes nothing; Edit Product reason is not on the ledger row | **High** | CA-4, CA-8, CA-13, F1 to F3, KI 210, 216 |
+| s.17(5)(h) | Reverse credit on lost, destroyed, written off, gifted, sampled goods | regular | Value is the product's cost of unknown tax status; no purchase tax data | No credit figure | CA-9, CA-10, F7, KI 212 |
 | Circular 92/11/2019, Schedule I | Gifts and samples: credit blocked unless the transfer is a taxable supply; bundled free items are not gifts | regular | Free text reason only | Helper text | CA-11, CA-12, F5 |
-| Rule 56(8) | No overwriting; log of edits | registered | Append-only; no link from correction to corrected row | Add link | CA-14, F9, KI 191 |
-| Rule 56(15), Rule 57 | Signed electronic records, restorable back-up, produce on demand | registered | No export of the register; no back-up setup in the repo | **High** | CA-2, CA-14, F6, F10, KI 191 |
+| Rule 56(8) | No overwriting; log of edits | registered | Append-only; no link from correction to corrected row | Add link | CA-14, F9, KI 213 |
+| Rule 56(15), Rule 57 | Signed electronic records, restorable back-up, produce on demand | registered | No export of the register; no back-up setup in the repo | **High** | CA-2, CA-14, F6, F10, KI 213 |
 | s.36 | Keep records 72 months from the annual-return due date | registered | Ledger never deleted | None. Any future tenant delete or expiry rule needs a retention hold | CA-14 |
-| s.35(1) proviso, Rule 56(5)(c), (7) | Accounts per place of business, including godowns | multi-place | One stock figure per product | Not supported; say so | CA-17, F11, KI 192 |
-| Rule 56(12), (13) | Production and service-consumption accounts | manufacturers, services | None | Not supported; say so | CA-16, F11, KI 192 |
-| s.34, s.15(3)(b) (new from 1 Nov 2026) | Lower value or tax only through a credit note, buyer reverses credit; time limit | regular | Price or discount edit lowers order tax silently | Hint and separate export | CA-22, F16, KI 198 |
+| s.35(1) proviso, Rule 56(5)(c), (7) | Accounts per place of business, including godowns | multi-place | One stock figure per product | Not supported; say so | CA-17, F11, KI 214 |
+| Rule 56(12), (13) | Production and service-consumption accounts | manufacturers, services | None | Not supported; say so | CA-16, F11, KI 214 |
+| s.34, s.15(3)(b) (new from 1 Nov 2026) | Lower value or tax only through a credit note, buyer reverses credit; time limit | regular | Price or discount edit lowers order tax silently | Hint and separate export | CA-22, F16, KI 220 |
 | s.31(7), s.143, Rule 55 | Approval, job work, challan movements and their time limits | when used | No such movement | Later | CA-18, F12 |
 | Supplier credit notes (portal IMS) | Accept, hold or reject; declare credit reversed | regular | No purchase-return movement | Later | CA-19, F12 |
 | s.18(1), 18(4), 29(5) | Stock figures when registration starts, switches to composition or ends | on change | No stock-on-date valuation | Later | CA-25, F18 |
@@ -33,7 +33,7 @@ records no payment and files no return.
 
 | Rule | What it asks | App today | Gap | Where |
 |---|---|---|---|---|
-| Legal Metrology (Packaged Commodities) Rules, r.2(m), r.18(2) | MRP includes all taxes; never sell a package above it | Tax is added on top of the selling price | **High** if a vendor types the MRP | CA-21, F15 (per product, decided 2026-12-01), KI 197 |
+| Legal Metrology (Packaged Commodities) Rules, r.2(m), r.18(2) | MRP includes all taxes; never sell a package above it | Tax is added on top of the selling price | **High** if a vendor types the MRP | CA-21, F15 (per product, decided 2026-12-01), KI 219 |
 | Income-tax Act 2025 s.62, 58, 63 | Who keeps books, presumptive option, tax audit | Not a set of books | Do not claim to be one | CA-23 |
 | Income-tax Rules 2026, r.46(8), (9) | Electronic books accessible in India, daily back-up in India, 7 tax years | Database in `asia-south1`; no back-up recorded | **High** before production | CA-23, F10 |
 | s.277, ICDS II | Stock at lower of cost or realisable value, taxes included; FIFO or weighted average | Analysis value reports use costs of unknown tax status | Year-end valuation report | CA-9, CA-10, F7, F18 |

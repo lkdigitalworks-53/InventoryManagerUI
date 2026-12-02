@@ -23,8 +23,8 @@ Unchanged (no `firestore.rules`, storage rules or index change).
 Unchanged.
 
 ## 5. Regression tests
-Run in the sandbox 2026-12-01 on the branch rebased onto `main` @ `fe281eb`: functions suite 2517/2517; `.github`
-scripts suite 1234/1234; `node .github/scripts/skills-index.js --check` current (198 skills). QML, rules and emulator
+Run in the sandbox 2026-12-02 on the branch rebased onto `main` @ `3c18f0e`: functions suite 2598/2598; `.github`
+scripts suite 1254/1254; `node .github/scripts/skills-index.js --check` current (201 skills). QML, rules and emulator
 E2E suites run in CI only; see the PR checks.
 
 ## 6. Doc-to-code checks (read in the code)
@@ -43,12 +43,12 @@ E2E suites run in CI only; see the PR checks.
 Use a test workspace. A "ledger row" is the newest document in `stock_movements` in the Firebase console.
 
 ### Happy path (the app as it is)
-1. **KI 194:** Edit a product, change stock from 10 to 8, type reason "recount shelf", save. Expected today: the product
+1. **KI 216:** Edit a product, change stock from 10 to 8, type reason "recount shelf", save. Expected today: the product
    history shows the reason; the new ledger row is `adjustment`, qty -2, `reason` empty.
-2. **KI 196:** As a vendor who is not GST registered, mark a product taxable at 18 and place an order. Expected today:
+2. **KI 218:** As a vendor who is not GST registered, mark a product taxable at 18 and place an order. Expected today:
    the app allows it and adds tax.
-3. **KI 197:** Selling price 100 (as an MRP), taxable 18, quantity 1. Expected today: order total 118.
-4. **KI 195:** Leave one order pending with tax, export orders, open the sheet. Expected today: "Tax Collected" is filled
+3. **KI 219:** Selling price 100 (as an MRP), taxable 18, quantity 1. Expected today: order total 118.
+4. **KI 217:** Leave one order pending with tax, export orders, open the sheet. Expected today: "Tax Collected" is filled
    for the pending order.
 
 ### Negative
@@ -57,10 +57,10 @@ Use a test workspace. A "ledger row" is the newest document in `stock_movements`
 7. Try to delete a completed order: refused with the "reopen it first" message.
 
 ### Edge cases
-8. **KI 188:** Delete a product that has stock 5. Expected today: allowed after confirming; ledger row `adjustment` -5,
+8. **KI 210:** Delete a product that has stock 5. Expected today: allowed after confirming; ledger row `adjustment` -5,
    no reason, no value.
-9. **KI 188:** Complete an order, then return one unit as damaged. Expected today: stock unchanged, no new ledger row.
-10. **KI 198:** Lower the price of a completed order. Expected today: tax and total fall; no credit-note message.
+9. **KI 210:** Complete an order, then return one unit as damaged. Expected today: stock unchanged, no new ledger row.
+10. **KI 220:** Lower the price of a completed order. Expected today: tax and total fall; no credit-note message.
 11. Edit a product's stock upward with an empty reason. Expected today: `adjustment` +n, no reason.
 
 ### Multiple scenarios

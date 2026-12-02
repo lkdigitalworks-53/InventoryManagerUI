@@ -9,21 +9,25 @@ this app as an expert CA would; answer and document the open questions; no paral
 2. [done] `CA-QUESTIONS.md` corrected and extended (CA-20 to CA-25, F14 to F18); `TAX-RULES-APPLICABILITY.md`;
    KNOWN-ISSUES, README, AGENTS, Skill, ATOMIC status, test plan.
 3. [done] 2026-12-01: rebased onto `main` @ `fe281eb` (#225) as the owner asked, and force-pushed with a pinned lease
-   (`5710497` to `34565c8`). Merge commits were dropped by the rebase. Renumbered: **Skill 197, KNOWN-ISSUES 188-199,
+   (`5710497` to `34565c8`). Merge commits were dropped by the rebase. Renumbered: **Skill 198 (was 197), KNOWN-ISSUES 188-199,
    ATOMIC section 24**. Main's checkpoint archived as `specs/2026-11-30-pr225-merged-prev-CHECKPOINT.md`.
 4. [done] Owner answers recorded (CA-QUESTIONS T6 to T8). Suites: functions 2517/2517, scripts 1234/1234, index current.
 5. [done] CI on `c05f5eb`: all green, 6208/6208; PR #211 mergeable (clean) and its description updated.
 
 6. [done] 2026-12-01 09:16 IST: the owner answered the three open points; docs updated (T9 to T11).
+7. [done] 2026-12-02: REBASED (not merged) onto `main` @ `3c18f0e` (#230) as the owner asked; the two merge commits of 12-01 were dropped.
+   Main took Skill 198-199, KNOWN-ISSUES to 209 and ATOMIC section 24, so this PR is now **Skill 200, KNOWN-ISSUES 210-221 (were 188-199),
+   ATOMIC section 25**. Every number below that reads 188-199 means the OLD number unless it says otherwise.
+   Main's checkpoint archived as `specs/2026-12-02-pr230-merged-prev-CHECKPOINT.md`. Backup of the old head: local branch `backup/pr211-pre-rebase2` (`7746c08`).
 
-**State: this PR waits for the owner's review.** The F3 server rule is built on a separate branch stacked on this one.
+**State: this PR waits for the owner's review.** The F3 server rule is PR #231, stacked on this one.
 
 Rules: no app code without an owner go-ahead (F3 server rule has one); do not install Qt; do not run the app.
 
 ## Owner decisions 2026-12-01
 - Vendors can be regular GST, composition or unregistered (T6).
 - "No app level tax, keep it at product level and let user figure out whether to add tax or not at product level."
-  F14 declined; accepted risk recorded (T9, KNOWN-ISSUES 196). Optional product-level note proposed, not approved.
+  F14 declined; accepted risk recorded (T9, KNOWN-ISSUES 218, was 196). Optional product-level note proposed, not approved.
 - Tax included or on top: "Choice per product" (F15, T10). Design: default "on top"; store the mode on each order line.
 - "Force the reason": Edit Product stock decrease needs a reason; read as no forced loss type (F1, T8). Confirm.
 - F3 `write_off` in `checkAdjustOrder`: "If it's feasible then yes. You decide" (T11). Feasible.
