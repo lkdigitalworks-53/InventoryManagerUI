@@ -116,6 +116,11 @@ test("F-1 newKey is a valid adjust key, unique per tap, and not another operatio
     assert.notEqual(a, b);
     assert.equal(Keys.isRestockKey(a) || Keys.isAddProductKey(a) || Keys.isCreateOrderKey(a), false);
     assert.equal(Keys.isAdjustOrderKey(AF.newKey(Date.now(), Math.random)), true);
+    // review PR #233: a clock or random source that is not usable never throws mid-tap; the key is "" and the planner refuses bad-key
+    for (const [t, r] of [[1781000000000, undefined], [1781000000000, null], [1781000000000, "x"], [NaN, Math.random], [Infinity, Math.random], ["1781000000000", Math.random], [undefined, Math.random]])
+        assert.equal(AF.newKey(t, r), "", String(t) + " / " + String(r));
+    const w = world();
+    assert.equal(AJ.build(AF.makeInput(argsOf(w, w.order.products, { key: AF.newKey(NaN, Math.random) }))).reason, "bad-key");
 });
 
 test("F-2 classify is RestockFlow's: ok+queued, ok, pending, rejected, junk", () => {
@@ -183,17 +188,19 @@ test("F-6 makeInput copies: changing the input's lists afterwards does not reach
 test("F-7 makeInput never throws on junk; build() then refuses what is missing (bad-time, bad-key, bad-order, bad-inventory)", () => {
     for (const a of [undefined, null, 5, "x", [], {}]) {
         const inp = AF.makeInput(a);
-        assert.deepEqual(plain(inp.inventory), {});
+        assert.equal(inp.inventory, undefined, "no lookups given: nothing to project, build() refuses (never an empty = all-deleted inventory)");
         assert.equal(AJ.build(inp).ok, false, String(a));
     }
     const w = world();
     assert.equal(AJ.build(AF.makeInput(argsOf(w, w.order.products, { now: new Date(NaN) }))).reason, "bad-time");
     assert.equal(AJ.build(AF.makeInput(argsOf(w, w.order.products, { now: "2026-06-20T10:00:00.000Z" }))).reason, "bad-time", "a string is not a Date");
     assert.equal(AJ.build(AF.makeInput(argsOf(w, w.order.products, { key: "restock:1781000000000-abcdefabcdef" }))).reason, "bad-key");
-    // lookups that are not functions: every product reads as absent, so adding units is refused (never planned against nothing)
+    // lookups that are not functions are a MISSING piece, not "every product is absent": build() refuses bad-inventory
+    // (review PR #233: read as absent, a return-only edit was planned as "every product deleted", see F-17)
     const noLookups = AF.makeInput(argsOf(w, edit(w.order, (l) => { l[0].quantity = 6; }), { productOf: "x", batchesOf: null }));
-    assert.deepEqual(plain(noLookups.inventory), {});
-    assert.equal(AJ.build(noLookups).reason, "product-gone");
+    assert.equal(noLookups.inventory, undefined);
+    assert.equal(noLookups.batches, undefined);
+    assert.equal(AJ.build(noLookups).reason, "bad-inventory");
     const junkBatch = AF.makeInput(argsOf(w, edit(w.order, (l) => { l[0].quantity = 6; }), { batchesOf: () => [null] }));
     assert.equal(AJ.build(junkBatch).reason, "bad-inventory", "a junk batch reaches build() and is refused there");
 });
@@ -369,6 +376,20 @@ test("F-13 failureText / deferredFailureText: discard, role (C-AO-4), conflict, 
     assert.doesNotMatch(role, /Nothing was saved/, "a resend of an edit that landed answers 403 too: never claim nothing was saved");
     assert.equal(AF.deferredFailureText({ error: "conflict" }), "A queued order edit was not saved. " + FC.forAdjustOrder({ error: "conflict" }, "").text);
     for (const j of [null, undefined, 5, {}]) assert.ok(AF.failureText(j).length > 0);
+    // review PR #233: the membership and role gates run BEFORE the replay check, so a queued edit that already landed gets them on
+    // its resend: the deferred toast must never say it "was not saved" for them (it said so, one sentence before "check it")
+    for (const code of ["role-not-allowed", "no-tenant-context"]) {
+        const t = AF.deferredFailureText({ error: code }, "");
+        assert.equal(t.indexOf("A queued order edit could not be confirmed. "), 0, code);
+        assert.doesNotMatch(t, /not saved|Nothing was saved/, code);
+        assert.equal(t, "A queued order edit could not be confirmed. " + AF.failureText({ error: code }, ""), code);
+    }
+    // everything else a deferred rejection can be keeps the old, true claim: the server wrote nothing
+    for (const code of ["conflict", "not-found", "insufficient-quantity", "operation-too-large", "request-id-in-use", "invalid-adjustment", "weird"])
+        assert.equal(AF.deferredFailureText({ error: code }, "").indexOf("A queued order edit was not saved. "), 0, code);
+    // a prototype name is not a gate code
+    for (const code of ["constructor", "hasOwnProperty", "__proto__", "toString"])
+        assert.equal(AF.deferredFailureText({ error: code }, "").indexOf("A queued order edit was not saved. "), 0, code);
 });
 
 test("F-14 FailureCause.forAdjustOrder role-not-allowed has its own kind; the other op types keep their old answer (regression)", () => {
@@ -398,4 +419,37 @@ test("F-16 doneText: queued, unconfirmed, replayed; applied names each written-o
     assert.equal(AF.doneText("applied", ["Onion", "Onion", "", null]), "Saved. Not put back in stock, because the product no longer exists: Onion, a deleted product");
     for (const s of ["rejected", "", undefined, 5]) assert.equal(AF.doneText(s, ["Onion"]), "", String(s));
     assert.match(AF.UNCONFIRMED_TEXT, /check it before editing again/, "never a plain retry: a new tap is a second adjustment");
+});
+
+test("F-17 (review PR #233) a store lookup that is missing is refused, never planned as 'every product deleted' (return path, add path, monkey)", async () => {
+    const w = world();
+    const ret = edit(w.order, (l) => { l[0].quantity = 3; });                       // 2 Tomatoes come back
+    const add = edit(w.order, (l) => { l[0].quantity = 6; });                       // 1 more Tomato leaves
+    const noop = w.order.products;
+    const variants = [{ productOf: undefined }, { batchesOf: undefined }, { productOf: undefined, batchesOf: undefined },
+                      { productOf: "x" }, { batchesOf: 5 }, { productOf: null, batchesOf: null }];
+    for (const lines of [ret, add, noop])
+        for (const v of variants) {
+            const inp = AF.makeInput(argsOf(w, lines, v));
+            assert.equal(inp.inventory, undefined, JSON.stringify(Object.keys(v)));
+            assert.equal(inp.batches, undefined);
+            const p = plain(AJ.build(inp));
+            assert.equal(p.ok, false, "never a plan: " + JSON.stringify(p));
+            assert.equal(p.reason, "bad-inventory");
+            assert.match(AF.refusalText(p), /Please report this$/, "an app problem, not something the person can fix");
+        }
+    // the control: the same return edit with the real lookups is a plan that PUTS THE UNITS BACK (a batch and the stock move)
+    const good = plain(AJ.build(AF.makeInput(argsOf(w, ret))));
+    assert.equal(good.ok, true);
+    assert.deepEqual(good.notRestocked, []);
+    assert.ok(good.ops.some((o) => o.entity === "inventory" && o.entityId === "PRD-001"), "the stock op that the broken input used to lose");
+    // monkey: 60 random edits x every broken variant never give a plan
+    let seed = 7;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    for (let i = 0; i < 60; i++) {
+        const ww = world();
+        const nl = edit(ww.order, (l) => { l[0].quantity = Math.floor(rnd() * 9); l[1].quantity = Math.floor(rnd() * 7); });
+        const v = variants[Math.floor(rnd() * variants.length)];
+        assert.equal(AJ.build(AF.makeInput(argsOf(ww, nl, v))).ok, false, "case " + i);
+    }
 });

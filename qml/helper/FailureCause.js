@@ -135,7 +135,8 @@ function forCreateOrder(rejection, name) {
 }
 
 // Same as forRejection, for a rejected ADJUST ORDER operation (atomic-ops AO2; return, exchange, quantity, price or discount
-// change of a COMPLETED order). A rejection writes nothing, so every text here may say "nothing was saved". `name` = the
+// change of a COMPLETED order). A rejection writes nothing, so the texts here may say "nothing was saved", except
+// role-not-allowed (the gate runs before the replay check, so a resend of an edit that landed gets it too). `name` = the
 // product the rejected op touches ("" when unknown). A conflict means the order itself changed elsewhere: the edit is refused
 // and the person reopens the order, nothing is re-planned (owner answer Q-AO-4). An adjustment mints nothing, so
 // mint-exhausted is an app bug here.

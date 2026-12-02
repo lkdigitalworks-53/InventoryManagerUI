@@ -35,8 +35,11 @@ var NOT_COMPLETED_TEXT = "Only completed orders can be adjusted"
 function _isObj(v) { return v !== null && typeof v === "object" && !Array.isArray(v) }
 function _isDate(d) { return Object.prototype.toString.call(d) === "[object Date]" && !isNaN(d.getTime()) }
 
-// The key made at the tap. "" only if the nonce is not a plain token (cannot happen with adjustOrderNonce).
+// The key made at the tap. "" when the clock or the random source is not usable (a missing function would throw in the middle of
+// the tap and leave the busy flag set), so the planner refuses bad-key; also "" if the nonce is not a plain token (cannot happen
+// with adjustOrderNonce).
 function newKey(nowMs, random) {
+    if (typeof random !== "function" || typeof nowMs !== "number" || !isFinite(nowMs)) return ""
     return Keys.adjustOrderKey(Keys.adjustOrderNonce(nowMs, random))
 }
 
@@ -69,17 +72,21 @@ function productIds(order, newLines) {
 // }
 // A product the lookup does not return is left OUT of `inventory`: with stockComplete true, absent means deleted (AdjustPlan
 // writes off its return and refuses adding units of it). Only the four fields the planner reads are copied, so nothing a store
-// holds is shared with the plan. Never throws on junk: a missing piece reaches build() as junk and build() refuses it.
+// holds is shared with the plan. Never throws on junk: a missing piece reaches build() as junk and build() refuses it. A lookup that
+// is not a function is a missing piece, NOT "every product is absent": inventory and batches are then left undefined, so build()
+// refuses bad-inventory. (Read as absent, a return-only edit was planned as "every product deleted": every returned unit written
+// off, no stock restored, and the server accepts that plan.)
 function makeInput(a) {
     var x = _isObj(a) ? a : {}
     var inventory = {}
     var batches = {}
-    var pids = productIds(x.order, x.newLines)
+    var haveLookups = typeof x.productOf === "function" && typeof x.batchesOf === "function"
+    var pids = haveLookups ? productIds(x.order, x.newLines) : []
     for (var i = 0; i < pids.length; ++i) {
         var pid = pids[i]
-        var p = (typeof x.productOf === "function") ? x.productOf(pid) : null
+        var p = x.productOf(pid)
         if (_isObj(p)) inventory[pid] = { stock: p.stock, taxable: !!p.taxable, taxPercent: p.taxPercent, category: p.category || "" }
-        var list = (typeof x.batchesOf === "function") ? x.batchesOf(pid) : []
+        var list = x.batchesOf(pid)
         var copy = []
         if (Array.isArray(list))
             for (var b = 0; b < list.length; ++b) {
@@ -95,7 +102,7 @@ function makeInput(a) {
         reason: x.reason, condition: x.condition, note: x.note, actorUid: x.actorUid,
         now: okNow ? x.now.toISOString() : "", date: okNow ? RF.localDate(x.now) : "",
         ledger: x.ledger, ledgerComplete: x.ledgerComplete === true, stockComplete: x.stockComplete === true,
-        inventory: inventory, batches: batches, computeTotals: x.computeTotals
+        inventory: haveLookups ? inventory : undefined, batches: haveLookups ? batches : undefined, computeTotals: x.computeTotals
     }
 }
 
@@ -178,10 +185,15 @@ function failureText(rejection, name) {
     return FC.forAdjustOrder(rejection, name).text
 }
 
+// Answers the server gives BEFORE it looks at the request id (membership, role gate): a resend of an edit that already landed gets
+// them too (C-AO-4), so "was not saved" would be a guess for these.
+var _GATE_CODES = { "role-not-allowed": true, "no-tenant-context": true }
+
 // The same for a rejection that arrives after the person left (queued, relaunch): "" when they discarded it on purpose.
 function deferredFailureText(rejection, name) {
     if (_isObj(rejection) && rejection.discarded === true) return ""
-    return "A queued order edit was not saved. " + failureText(rejection, name)
+    var gate = _isObj(rejection) && typeof rejection.error === "string" && Object.prototype.hasOwnProperty.call(_GATE_CODES, rejection.error)
+    return (gate ? "A queued order edit could not be confirmed. " : "A queued order edit was not saved. ") + failureText(rejection, name)
 }
 
 // Which stores to read again after an outcome, so the next attempt plans on what the server holds.

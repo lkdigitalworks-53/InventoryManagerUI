@@ -27,6 +27,11 @@ TestCase {
         verify(a !== b)
         compare(OK.isCreateOrderKey(a), false)
         compare(OK.isRestockKey(a), false)
+        // review PR #233: an unusable clock or random source never throws mid-tap; the key is "" and the planner refuses bad-key
+        compare(AF.newKey(1781000000000, undefined), "")
+        compare(AF.newKey(1781000000000, null), "")
+        compare(AF.newKey(NaN, function() { return 0.5 }), "")
+        compare(AF.newKey("1781000000000", function() { return 0.5 }), "")
     }
     function test_classify_is_restockflows() {
         compare(AF.classify({ ok: true }), "applied")
@@ -74,6 +79,27 @@ TestCase {
         compare(AJ.build(AF.makeInput(null)).ok, false)
         compare(AJ.build(AF.makeInput(5)).ok, false)
         compare(AJ.build(AF.makeInput(undefined)).ok, false)
+    }
+    function test_makeInput_missing_lookups_are_refused_not_read_as_all_deleted() {
+        // review PR #233: a lookup that is not a function used to leave inventory = {} with stockComplete true, which the planner
+        // read as "every product deleted": a return-only edit was planned with every returned unit written off and no stock restored
+        var lines = [{ productId: "P1", name: "Tomato", price: 20, quantity: 3, consumption: [] }, { productId: "P2", name: "Onion", price: 30, quantity: 2, consumption: [] }]
+        var key = AF.newKey(1781000000000, function() { return 0.5 })
+        var totals = function(l) { return { subtotal: 0, discount: 0, tax: 0, taxBreakdown: [], total: 0, itemCount: 0 } }
+        var some = function(id) { return { productId: id, stock: 5, taxable: false, taxPercent: 0, category: "" } }
+        var none = function(id) { return [] }
+        var variants = [[undefined, none], [some, undefined], [undefined, undefined], ["x", none], [some, 5], [null, null]]
+        for (var i = 0; i < variants.length; ++i) {
+            var inp = AF.makeInput({ key: key, order: _order(), newLines: lines, reason: "r", condition: "restock", note: "", actorUid: "u",
+                                     now: new Date("2026-06-20T10:00:00Z"), ledger: [], ledgerComplete: true, stockComplete: true,
+                                     productOf: variants[i][0], batchesOf: variants[i][1], computeTotals: totals })
+            compare(inp.inventory, undefined)
+            compare(inp.batches, undefined)
+            var p = AJ.build(inp)
+            compare(p.ok, false)
+            compare(p.reason, "bad-inventory")
+        }
+        compare(AF.makeInput({}).inventory, undefined)
     }
     function test_makeInput_feeds_the_planner_a_noop_for_an_unchanged_order() {
         var o = { orderId: "ORD-1", status: "completed", products: [{ productId: "P1", name: "Tomato", price: 20, quantity: 2, consumption: [] }] }
@@ -132,6 +158,15 @@ TestCase {
         verify(role.indexOf("no longer allows editing completed orders") > 0)
         compare(role.indexOf("Nothing was saved"), -1)
         compare(AF.deferredFailureText({ error: "conflict" }).indexOf("A queued order edit was not saved. "), 0)
+        // review PR #233: the role and membership gates run before the replay check, so "was not saved" would be a guess for them
+        var gates = ["role-not-allowed", "no-tenant-context"]
+        for (var g = 0; g < gates.length; ++g) {
+            var t = AF.deferredFailureText({ error: gates[g] }, "")
+            compare(t.indexOf("A queued order edit could not be confirmed. "), 0)
+            compare(t.indexOf("not saved"), -1)
+            compare(t, "A queued order edit could not be confirmed. " + AF.failureText({ error: gates[g] }, ""))
+        }
+        compare(AF.deferredFailureText({ error: "constructor" }).indexOf("A queued order edit was not saved. "), 0)
         compare(FC.forAdjustOrder({ error: "role-not-allowed" }, "").kind, "role")
         compare(FC.forRejection({ error: "role-not-allowed" }, "").kind, "unknown")
     }
