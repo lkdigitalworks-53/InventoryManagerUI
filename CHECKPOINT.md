@@ -8,16 +8,20 @@ Owner authority: "If it's feasible then yes. You decide" (CA-QUESTIONS T11).
 1. [done] Feasibility: movement kinds, validators and apply engine read. Feasible; server-only; the op is dormant.
 2. [done] Tests first (10 failing), then `checkAdjustOrder` change; `EPSILON` exported.
 3. [done] functions 2528/2528, scripts 1234/1234; guards removed one at a time, each caught.
-4. [done] E2E case, design D-AO-8 and C-AO-5, KNOWN-ISSUES 188/200, ATOMIC section 25, Skill 199, README, AGENTS, test plan.
+4. [done] E2E case, design D-AO-8 and C-AO-5, KNOWN-ISSUES 210 (server half) and 222, ATOMIC section 26, Skill 201, README, AGENTS, test plan.
 5. [done] PR #231 (base = the docs branch); CI on `c50e547` green, 6220/6220; the new emulator case ran.
-6. [done] `main` @ `bb5f292` (#228) made #211 conflict: merged into both branches (no force push). Skills renumbered:
-   PR #211 = **198**, this PR = **199**.
-7. [done] CI green and mergeable: #211 `7746c08` 6261/6261; #231 `04a99b3` 6273/6273.
+6. [done] 2026-12-02: REBASED (not merged) onto the rebased PR #211 (`0237c5d`, on `main` @ `3c18f0e`, #230) as the owner asked. Numbers:
+   PR #211 = Skill 200, KNOWN-ISSUES 210-221, ATOMIC section 25; this PR = **Skill 201, KNOWN-ISSUES 222, ATOMIC section 26**.
+   Backup of the old head: local branch `backup/pr231-pre-rebase` (`133be2f`). Suites after the rebase: functions 2609/2609, scripts 1254/1254.
+7. [ ] CI on the rebased head (earlier heads were green: `c50e547` 6220/6220, merge `04a99b3` 6273/6273).
 
-**State: both PRs wait for the owner's review.** Merge #211 first, then retarget #231 to `main`.
+**State: both PRs wait for CI and the owner's review.** Merge #211 first, then retarget #231 to `main`.
 
-## Next (not asked yet)
-- AO2 planner (C-AO-1..5), AO3 wiring. F1 (reason on an Edit Product decrease, to the ledger), F15 (price includes tax, per product).
-- Owner: merge order is PR #211 first, then this one (retarget to `main`). Merging this one queues a functions deploy.
+## Next
+- AO2 is merged (#230): `AdjustPlan.js` still plans a damaged return with NO stock op (`condition === "damaged"`, line ~310, test B-4 of `adjustPlan.test.js`).
+  The follow-up slice must emit the pair (C-AO-5) and change that pin; AO3 wires the app to `recordOperation`.
+- F1 (mandatory reason on an Edit Product decrease, sent to the ledger row), F15 (price includes tax, per product), and the helper note under the
+  product's Taxable switch (owner said yes, 2026-12-01): each its own branch.
+- Owner: merge PR #211 first, then retarget #231 to `main`. Merging #231 queues a functions deploy.
 
 Rules: do not install Qt; do not run the app.

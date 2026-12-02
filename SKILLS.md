@@ -5623,7 +5623,7 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 
 **The check:** `grep -c "_(blank)_" docs/superpowers/CA-QUESTIONS.md` is 0, every answer ends with a verdict and a confidence, and `node .github/scripts/skills-index.js` reports no drift.
 
-## Skill 198: When two ledger rows cancel each other, put both in one op, and relax a "never zero" rule only where the rows prove the op is not empty
+## Skill 201: When two ledger rows cancel each other, put both in one op, and relax a "never zero" rule only where the rows prove the op is not empty
 
 **Why:** a damaged return is units in (`sales_return`) and units out (`write_off`) with no stock change. The `adjustOrder` check refused both the kind and a zero delta.
 

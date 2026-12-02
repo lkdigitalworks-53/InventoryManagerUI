@@ -1,7 +1,7 @@
 # Test plan: a damaged return in the `adjustOrder` operation (server only, dormant)
 
 Branch `fix/2026-12-01-adjust-order-damaged-return` (stacked on PR #211). Design: `specs/2026-11-29-adjust-order-atomic-operation-design.md` D-AO-8, C-AO-5. Standard format (Skill 49).
-Honesty note: only `functions/lib/operationLogic.js` (`checkAdjustOrder`) and one export in `movementLogic.js` change. No QML, no rules. Node tests below were RUN in the sandbox: `functions/` 2517 -> 2528, `.github` scripts 1234, all green. The emulator case and CI are not run in the sandbox; CI is the oracle.
+Honesty note: only `functions/lib/operationLogic.js` (`checkAdjustOrder`) and one export in `movementLogic.js` change. No QML, no rules. Node tests below were RUN in the sandbox: `functions/` 2517 -> 2528 (2609 after rebasing onto `main` #230), `.github` scripts 1254, all green. The emulator case and CI are not run in the sandbox; CI is the oracle.
 
 ## 1. Unit and functional tests (`functions/test/operationLogic.adjustOrder.test.js`, 37 cases; written first, 10 failed before the change)
 | Kind | Cases |
