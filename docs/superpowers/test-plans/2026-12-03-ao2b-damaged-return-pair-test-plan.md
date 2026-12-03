@@ -55,4 +55,4 @@ Checked: the planner against the server (`checkAdjustOrder`, `validateOperationR
 **Not changed, owner decisions** (KNOWN-ISSUES 228): the refusal text shows `(501 writes, limit 500)` to the person through `AdjustFlow.refusalText`; D-AB-1..5 and KNOWN-ISSUES 227 are still open for you. **Noted, not rewritten:** the two original commits carry `taher.lkdw@gmail.com`; the review commits carry `allibaas52@gmail.com`.
 
 **Mutants of the sweep:** 16 distinct (pair sign, return reason, damaged guard, floor, message, cap 499/500/501, `>=`, marker, rows, ops-only count, one write per op, rows counted on batches, check removed, empty condition as damaged). 2 survived the original tests (F-1, F-2); all die now in Node, 4 re-run on the QML twin die too.
-**CI result of the review head:** see the next commit of this PR.
+**CI result of the review head `bc29d7e`:** all green, 6400/6400 (QML 3500, functions 2642, rules 129, E2E 129); +4 over the earlier 6396, matching the 2 Node and 2 QML rows added by the sweep.

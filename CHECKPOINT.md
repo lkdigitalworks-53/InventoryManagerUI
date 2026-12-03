@@ -28,5 +28,5 @@
 - [x] R3. Tests: R-10..R-13 (renamed, real write-count oracle, exact 500, `_writeBudget` alone), QML twin +2 functions and the empty condition. Node 51/51, QML harness 19/19, full functions suite 2642/2642, 16 mutants all killed.
 - [x] R4. Ponytail: one redundant comment deleted. QML linter on the diff: only the file's existing `var` style and one false-positive `ORD-1`.
 - [x] R5. Docs: test plan section 6, KNOWN-ISSUES 228, Skill 203 rules and counts, STATUS section 28 evidence, test-plan index, AGENTS test ids, AO3 wire design sentence.
-- [ ] R6. Pushed; CI on the review head not yet read (see test plan section 6, last line).
+- [x] R6. Pushed `bc29d7e`; CI green 6400/6400 (test plan section 6, last line). PR body numbers refreshed.
 - [ ] R7. Owner: veto D-AB-1..5, decide KNOWN-ISSUES 227 and 228.
