@@ -260,3 +260,10 @@ grep -rn "ActivityLog.record(" qml --include=*.qml | grep -v ActivityLog.qml | w
 - **Gap lines:** G1, G7, G8 unchanged (the app still sends nothing for an edit). The AO3b prerequisite is met.
 - **Next (arc order):** AO3b (wire `_tryAdjustOrder` + `adjustOrderForImport` to `AdjustFlow` and `recordOperation("adjustOrder", ..., { awaitServer: true })`; 7 QML tests + 2 e2e suites rewritten; wiring guard; deploy functions with #231 BEFORE it), AO4 (your device pass), then `_reverseCompletedOrder`, `completeImportedOrder`, step 4. AP4 is still yours.
 
+## 29. Update 2026-12-05 (P1 F1: an Edit Product stock decrease needs a reason that reaches the ledger)
+- Not an atomic-operations change; P1 anchor. P1 standing: S1a, S1b, S2a-c, S2d-1, S2d-2, S2e-1, S2f-1..7, S4a, S4b-1, S4b-2 merged; **F1 built** on `feat/2026-12-05-p1-f1-edit-reason-to-ledger` (design `specs/2026-12-05-p1-f1-edit-reason-to-ledger-design.md` D-F1-1..9, test plan `test-plans/2026-12-05-p1-f1-edit-reason-to-ledger-test-plan.md`, Skill 207, KNOWN-ISSUES 243-247).
+- Behaviour: a whole-record inventory `update` may carry `stockReason`; if stock goes down the server refuses (400 `movement-reason-required`) without 3 visible characters, otherwise it copies the reason onto the derived `adjustment` row. Same rule on `recordMutation`, `recordMutationsBatch` and operation mutation ops. The client refuses first (`InventoryStore.updateRefusal`), the dialog shows the field as required, the outbox merge keeps every reason.
+- Evidence: functions 2772/2772 RUN (+16), scripts 1258 RUN, 18 hand mutants on the server rule (17 killed, 1 equivalent), 11 on the wiring guard. QML and emulator cases are CI only.
+- **Deploy:** client first is harmless; functions first parks an old client's reasonless decrease (dev data only).
+- **Still open in P1:** F2 (delete with stock, owner decision), F4 `opening`, F5 picker help text, S2e-2 pickers (named loss kinds with value), F6, S4b-3, S4c, S3. Not P1: F10 back-up (HIGH before production), F15.
+

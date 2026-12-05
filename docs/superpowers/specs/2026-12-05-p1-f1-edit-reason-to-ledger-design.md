@@ -1,6 +1,6 @@
 # P1 F1: a stock decrease in Edit Product needs a reason, and the reason reaches the ledger
 
-Date 2026-12-05. Branch `feat/2026-12-05-p1-f1-edit-reason-to-ledger`. Status: built, awaiting owner veto of D-F1-1..9.
+Date 2026-12-05. Branch `feat/2026-12-05-p1-f1-edit-reason-to-ledger`. Status: built (PR open), awaiting owner veto of D-F1-1..9.
 Anchors: `CA-QUESTIONS.md` F1, T8, T12; KNOWN-ISSUES 210 and 216; S2e-1 design (`2026-11-13-p1-s2e1-reason-policy-and-cost-design.md`).
 
 ## 1. Problem (read from code, not seen on a device)
@@ -29,7 +29,7 @@ Out (own slices, listed in section 9): F2 delete with stock, F4 `opening`, F5 pi
 
 **D-F1-5 Outbox merge.** `OutboxStore.enqueue` merges a later edit of the same record into an older not-in-flight item (earliest `before`, latest `after`). The merged item keeps ALL stock reasons: distinct non-empty reasons joined with `"; "`, cut at 500 without splitting a surrogate pair (`StockMovements.joinReasons`). If the merged item's action is not `update`, `stockReason` is dropped. Known limit: "+2 (no reason) then -1 ('damaged')" nets +1 with the reason "damaged" on a positive row; accepted, the row is `adjustment`, the text is what the user typed.
 
-**D-F1-6 Client rule and message.** `StockMovements.editReasonProblem(before, after, reason)` returns `""` or `"reason-required"`, the same predicate as the server (parity test over a table of cases). `InventoryStore.updateRefusal(productId, fields, reason)` order: restock hold, reason, document size. `updateProduct` returns the message too (callers treat any string as a refusal; `DataModel` shows it). Text: `stockReasonMessage` = "Say why the stock went down (at least 3 letters)".
+**D-F1-6 Client rule and message.** `StockMovements.editReasonProblem(before, after, reason)` returns `""` or `"reason-required"`, the same predicate as the server (parity test over a table of cases). `InventoryStore.updateRefusal(productId, fields, reason)` order: restock hold, reason, document size. `updateProduct` returns the message too (callers treat any string as a refusal; `DataModel` shows it). Text: `stockReasonMessage` = "Say why the stock went down (at least 3 characters)".
 
 **D-F1-7 Dialog.** The reason field label switches to "Reason for the stock decrease (required)" with the placeholder "e.g. damaged, lost, recount" while the typed stock is below the product's stock; otherwise unchanged ("Reason for this change (optional)"). The Save tap checks through `updateRefusal` (already there) and keeps the dialog open with the message. No new component, no new screen (ponytail).
 
@@ -61,4 +61,4 @@ Node against the real logic: validator table, derive, apply paths with the fake 
 3. Stock is parsed as an integer in the dialog; fractional stock changed by deltas still compares correctly (the rule compares numbers, not text).
 
 ## 9. What stays open (documented, not built)
-F2 (delete with stock), F4 (`opening`), F5 (picker help text), S2e-2 pickers, F6/S4c register refinements, F10 back-up (HIGH before production), F15 tax-inclusive prices. New: KNOWN-ISSUES 243 (update-then-delete merge), 244 (import reason text), 245 (merged reason on a net increase).
+F2 (delete with stock), F4 (`opening`), F5 (picker help text), S2e-2 pickers, F6/S4c register refinements, F10 back-up (HIGH before production), F15 tax-inclusive prices. New: KNOWN-ISSUES 243 (update-then-delete merge), 244 (import reason text), 245 (merged reason on a net increase), 246 (free text is not a classification), 247 (old queued edits after deploy).

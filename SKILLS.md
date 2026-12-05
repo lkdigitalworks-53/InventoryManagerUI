@@ -5716,3 +5716,17 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 
 **The check:** `cd functions && node --test test/adjustPlan.test.js` is 51/51; `node --test` is 2756/2756.
 
+## Skill 207: When a new server rule can lose a queued write, put the same predicate in the client, refuse before queuing, and make every merge keep what the rule needs
+
+**Why:** P1 F1. The owner decided a stock decrease in Edit Product must have a reason (T8, T12). The server is the right place to enforce it (a client-only rule is bypassable), but a server refusal is a terminal 400 and the outbox then holds a write nobody can send. The outbox also MERGES edits of one record, so a reason typed on edit one could vanish from the sent item and the merged decrease would be refused.
+
+**Rules:**
+1. A server refusal of something a person can type must be mirrored by a client predicate that says no BEFORE the write is queued. Pin the two with a parity test over a table (`SM-F1-1`, 1584 combinations), not by reading.
+2. Enforce only where the rule is certain: an `update` with an object `after` and a stock that went down. A label (`stockReason` on a create, a delete, a net-zero merge) is dropped or ignored, never refused: a label must not lose a product edit.
+3. Anything the rule needs must survive the merge: reasons are joined, deduplicated, capped at the server limit without splitting a surrogate pair, and dropped when the merged item is not an update.
+4. Check the shared validator, not one endpoint: `validateMutationRequest` serves `recordMutation` and the operation ops; the batch validator is separate. All three apply paths pass the cleaned value to `deriveForMutation`. Pin the `index.js` handoff with a handler test (Skill 43).
+5. A new rule breaks old fixtures that did the forbidden thing quietly. Fix the fixture, not the rule, and say how many (8 server, 6 QML here).
+6. When reading code for a rule, log what you did not change: here the update-then-delete merge (KNOWN-ISSUES 243).
+
+**The check:** `cd functions && node --test test/editReasonLedger.test.js test/stockMovementsParity.test.js` and `node --test .github/scripts/__tests__/editReasonWiring.test.js`; QML `tests/tst_InventoryStore_editReason.qml` in CI; device: `test-plans/2026-12-05-p1-f1-edit-reason-to-ledger-test-plan.md`.
+
