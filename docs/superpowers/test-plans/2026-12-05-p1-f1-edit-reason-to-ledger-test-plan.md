@@ -46,4 +46,4 @@ Add product, restock, create and complete an order, delete a product, photo uplo
 Two minutes of rapid stock edits (up, down, empty reason, junk reason), going offline and online in between: no crash, no stuck write, every decrease row in the register has a reason.
 
 ## 5. CI result
-(to be filled after the push)
+Head `bf8408a` (PR #237): **ALL GREEN 6584/6584** (QML 3552, Functions 2772, Rules 129, E2E 131, +2 emulator cases). The QML tests I could not run here (`tst_InventoryStore_editReason`, the +5 helper cases, the six fixed fixtures) all passed on the real `qmltestrunner`.
