@@ -234,7 +234,7 @@ TestCase {
         // it already exists (before: null) -- the actual reachable
         // conflict path for this entity.
         var savedToken = AuthStore.idToken
-        AuthStore.idToken = fixture.secondIdToken
+        AuthStore.idToken = fixture.adminIdToken
         lastConflict = null
         Gateway.recordMutation("stock_batch", batchId, "create", null,
             { batchId: batchId, productId: "prod-e2e-conflict", qtyReceived: 999, qtyRemaining: 999 })
