@@ -279,13 +279,13 @@ QtObject {
     // anything is queued (nothing local changes, no ledger row, no retry loop).
     readonly property string tooLargeMessage: "This product is too large to save (over 1 MiB). Shorten the description."
 
-    // "" = the edit may go ahead, otherwise the message to show: a restock of this product is still queued
-    // (restockHoldMessage, review D-1) or the product is over the doc limit. Used by the dialogs before they
+    // "" = the edit may go ahead, otherwise the message to show: a restock or an order edit of this product is still
+    // queued (restockHoldMessage, review D-1; adjustHoldMessage, AO3b) or the product is over the doc limit. Used by the dialogs before they
     // close and by updateProduct as the last line of defence.
     function updateRefusal(productId, fields) {
         var idx = findIndexById(productId)
         if (idx < 0) return ""
-        var held = restockHoldMessage(productId)
+        var held = restockHoldMessage(productId) || adjustHoldMessage(productId)
         if (held !== "") return held
         return DocLimits.exceedsDoc(Object.assign({}, products[idx], fields || {})) ? tooLargeMessage : ""
     }
@@ -1179,6 +1179,8 @@ QtObject {
     function deleteProduct(productId) {
         if (hasParkedWrite(productId)) return parkedWriteMessage
         if (hasQueuedRestock(productId)) return restockPendingMessage   // review D-1, see restockHoldMessage
+        var adjusting = adjustHoldMessage(productId)
+        if (adjusting !== "") return adjusting
         var arr = _clone();
         var before = null
         var found = false
@@ -1349,6 +1351,15 @@ QtObject {
     function restockHoldMessage(productId) {
         if (!hasQueuedRestock(productId)) return ""
         return hasParkedWrite(productId) ? parkedWriteMessage : restockPendingMessage
+    }
+
+    // AO3b (G-D): the same hold while a completed-order edit that moves this product's stock is queued. The edit is
+    // applied locally only when the server answers, so a whole-record edit or delete would carry the old stock.
+    readonly property string adjustPendingMessage: "An edit of an order with this product is still syncing. Wait for it to finish first"
+    function hasQueuedAdjust(productId) { return OutboxStore.hasQueuedOperationFor("adjustOrder", "inventory", productId) }
+    function adjustHoldMessage(productId) {
+        if (!hasQueuedAdjust(productId)) return ""
+        return hasParkedWrite(productId) ? parkedWriteMessage : adjustPendingMessage
     }
 
     // key -> true while a live callback has already settled the operation, so the Gateway signal that

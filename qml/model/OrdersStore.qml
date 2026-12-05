@@ -112,6 +112,12 @@ QtObject {
         return b ? _snap(b) : Object.assign({}, order)
     }
 
+    // The same base as a copy the caller may keep (the adjust planner's input, AO3b D-AW-4), or null.
+    function serverImageOf(orderId) {
+        var o = getById(orderId)
+        return o ? _snap(_beforeFor(o)) : null
+    }
+
     function _dropPendingDelete(orderId) {
         if (!Object.prototype.hasOwnProperty.call(_pendingDeletes, orderId)) return
         delete _pendingDeletes[orderId]
@@ -835,13 +841,19 @@ QtObject {
     // doc), WITHOUT sending anything. Used to reflect a server-confirmed
     // outcome (or reconcile a CAS conflict's `current`) into local state.
     // Returns the previous local order, or null if it isn't known locally.
-    function applyRemoteOrder(doc) {
+    // keepStoredTotals: an adjusted order's tax and total come from the ledger (tax as booked per unit), which the lines
+    // cannot always reproduce, so the server's two numbers win over _normalizeOrder's (AO3b G-E).
+    function applyRemoteOrder(doc, keepStoredTotals) {
         var idx = findIndexById(doc.orderId);
         if (idx < 0) return null;
         var arr = _clone();
         var previous = arr[idx];
         _rememberBase(doc.orderId, doc)
         arr[idx] = _normalizeOrder(Object.assign({}, doc));
+        if (keepStoredTotals === true) {
+            if (typeof doc.tax === "number") arr[idx].tax = doc.tax;
+            if (typeof doc.total === "number") arr[idx].total = doc.total;
+        }
         _setOrders(arr);
         revision++;
         _refreshCounts();
