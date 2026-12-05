@@ -18,9 +18,11 @@
 
 ## Steps
 - [x] 1. Cloned, read memory, STATUS 23-28, CHECKPOINT, AO3 design, `AdjustFlow.js`, `AdjustPlan.js`, `DataModel.qml`, stores, callers.
-- [ ] 2. Owner decisions (confirm-sheet feedback; KNOWN-ISSUES 242 wording).
-- [ ] 3. Design addendum + test plan.
-- [ ] 4. Implementation: store hooks, `DataModel` wire, old path deleted, UI.
+- [x] 2. Owner decisions (2026-12-06): save wait = **Close and toast**; KNOWN-ISSUES 242 = **drop numbers** (log them); Cloud Functions on main = **already deployed**.
+- [x] 3. Design: `docs/superpowers/specs/2026-12-06-ao3b-adjust-order-wire-design.md` (test plan written with the tests, step 5).
+- [ ] 4. Implementation, in this order: (a) store hooks, `AdjustFlow` text; (b) `DataModel` wire + guards; (c) UI (Logic, Main, OrderDetailDialog, import summary); (d) delete old path.
 - [ ] 5. Tests: Node suites, QML rewrites, e2e rewrites, wiring guard.
 - [ ] 6. Docs: STATUS, KNOWN-ISSUES, SKILLS, AGENTS, README, test plan index.
 - [ ] 7. PR, CI green.
+
+Also found: `applyRemoteOrder` recomputes totals (design G-E).
