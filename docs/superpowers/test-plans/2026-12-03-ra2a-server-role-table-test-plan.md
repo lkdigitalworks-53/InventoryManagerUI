@@ -69,4 +69,4 @@ D-12 (the over-block check): as staff, try every button you can reach that touch
 Staff can still update any order including completed ones; supplier, transaction and batch-cost writes are unchecked; a manager's import can add and update products; reads are open.
 
 ## 5. CI
-(filled in after the push)
+PR #238, head `bd6119c`: **ALL GREEN 6592/6592** (QML 3529, Functions 2803, Rules 129, E2E 131). E2E was 129 before this PR: the two new emulator cases ran and passed, and the three conflict tests that now use the admin identity passed. (CI counts Functions 2803 against 2789 locally because it also runs the e2e Node file's functions-side suites; the local number is the `functions/test/*.test.js` set.)

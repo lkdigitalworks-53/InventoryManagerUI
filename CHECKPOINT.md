@@ -17,7 +17,7 @@
 - [x] 8. E2E seed: an admin identity for the conflict-generator tests that wrote as staff (3 QML e2e files).
 - [x] 9. Docs: design, test plan + index, ROLE-ACCESS rows, SECURITY.md, KNOWN-ISSUES, Skill, README, AGENTS, STATUS.
 - [x] 10a. Full functions suite green (2789/2789), code pushed (`eb0303b`), docs committed.
-- [ ] 10b. Push docs, open PR, read CI, record it in test plan section 5.
+- [x] 10b. Docs pushed (`bd6119c`), PR #238 opened, CI ALL GREEN 6592/6592, recorded in test plan section 5.
 - [ ] 11. Owner: veto D-RA2-1..8, answer Q-RA2-1 (manager import) and Q-RA2-2.
 
 ## Next (after this PR)
