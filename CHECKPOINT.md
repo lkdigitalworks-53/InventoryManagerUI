@@ -9,11 +9,19 @@
 ## Steps
 - [x] 1. Read memory, cloned, read CHECKPOINT, ATOMIC-OPERATIONS-STATUS 24-28, CA-QUESTIONS section 8, KNOWN-ISSUES 210-221. Open PRs: #39, #29 (old only). Functions baseline on `main`: 2756/2756.
 - [x] 2. Scope call: F1 (suggested order item 1; KNOWN-ISSUES 216 HIGH, 210). F2, F4, F5, F15, S4c, picker are NOT in this turn.
-- [ ] 3. Design doc (D-F1-*), committed and pushed.
-- [ ] 4. Server: reason carried on a mutation, enforced on a stock decrease, copied to the derived row (single, batch, operation).
-- [ ] 5. Server tests (Node, real logic) + parity.
-- [ ] 6. Client: `StockMovements.editReasonProblem`, `Gateway.recordEdit` + wire, `OutboxStore` merge, `InventoryStore.updateRefusal/updateProduct`, `EditProductDialog` text and check.
-- [ ] 7. Client tests (QML + source guards), emulator e2e case.
-- [ ] 8. Docs: test plan, Skill, KNOWN-ISSUES, STATUS, AGENTS, README, CA-QUESTIONS.
-- [ ] 9. Push, open PR, read CI, record result.
+- [x] 3. Design doc (D-F1-*), committed and pushed.
+- [x] 4. Server: reason carried on a mutation, enforced on a stock decrease, copied to the derived row (single, batch, operation).
+- [x] 5. Server tests (Node, real logic) + parity.
+- [x] 6. Client: `StockMovements.editReasonProblem`, `Gateway.recordEdit` + wire, `OutboxStore` merge, `InventoryStore.updateRefusal/updateProduct`, `EditProductDialog` text and check.
+- [x] 7. Client tests (QML + source guards), emulator e2e case.
+- [x] 8. Docs: test plan, Skill, KNOWN-ISSUES, STATUS, AGENTS, README, CA-QUESTIONS.
+- [x] 9a. Pushed. [ ] 9b. PR opened, CI read, result recorded in the test plan section 5.
 - [ ] 10. Owner: veto D-F1-*, answer open questions.
+
+## Evidence (RUN here)
+Functions 2772/2772 (baseline 2756, +14 new file, +2 parity), scripts 1256/1256, 18 hand mutants on the server rule (17 killed, 1 equivalent), 11 on the wiring guard. NOT run (CI only): all QML tests, the 2 emulator cases.
+
+## Next
+1. Read CI on the PR head; fix any QML or e2e failure (most likely places: `tests/tst_InventoryStore_editReason.qml`, a QML fixture I did not find that lowers stock with no reason).
+2. Owner: veto D-F1-1..9; answer the open questions in the PR (F2 delete with stock; import reason column).
+3. Next slice candidates: F2 (needs owner answer), F4 `opening` + product-creation question, F5 + S2e-2 pickers (named loss kinds), KNOWN-ISSUES 243 (emulator run of update-then-delete merge).
