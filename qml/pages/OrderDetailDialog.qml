@@ -529,6 +529,12 @@ BottomSheet {
                         + "please wait a few seconds and try again.")
                     return
                 }
+                // AO3b: same idea for the two other refusals the person can act on (offline, an edit still waiting).
+                var notNow = dataModel.adjustBlockedMessage(dlg.orderId)
+                if (notNow !== "") {
+                    stockErrorLabel.text = notNow
+                    return
+                }
                 // Lock-span fix (known gap, review round 2): ConfirmReturnSheet
                 // needs the order locked through its own confirm/cancel, not
                 // just until THIS dialog closes. Hand off ownership instead of
@@ -623,6 +629,12 @@ BottomSheet {
             dlg.busy = false
             dlg._pendingSaveOrderId = ""
             stockErrorLabel.text = errorMessage || qsTr("Could not complete order — try again")
+        }
+        function onOrderUpdateRefused(orderId, message) {
+            if (!dlg.busy || orderId !== dlg._pendingSaveOrderId) return
+            dlg.busy = false
+            dlg._pendingSaveOrderId = ""
+            stockErrorLabel.text = message
         }
     }
 

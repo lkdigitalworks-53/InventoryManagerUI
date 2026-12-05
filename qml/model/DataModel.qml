@@ -1,7 +1,8 @@
 import QtQuick
 import "../helper/StockReconcile.js" as StockReconcile
 import "../helper/OrderAdjust.js" as OrderAdjust
-import "../helper/OrderMath.js" as OrderMath
+import "../helper/AdjustPlan.js" as AdjustPlan
+import "../helper/AdjustFlow.js" as AdjustFlow
 import "../helper/CompletionPlan.js" as CompletionPlan
 import "../helper/OperationKeys.js" as OperationKeys
 import "../helper/FailureCause.js" as FailureCause
@@ -148,6 +149,13 @@ Item {
         }
 
         function onUpdateOrder(orderId, fields) {
+            // AO3b G-A: a queued edit is not applied locally yet. Reopening now would reverse the OLD lines, and any other
+            // write would change the record the server compares the edit against.
+            var held = dataModel.adjustHoldMessage(orderId)
+            if (held !== "") {
+                dispatcher.orderUpdateRefused(orderId, held)
+                return
+            }
             var cur = OrdersStore.getById(orderId)
             var wasCompleted = cur && cur.status === "completed"
             var toCompleted = fields.status === "completed"
@@ -257,14 +265,17 @@ Item {
                 dispatcher.errorOccurred("auth", "You do not have permission to adjust orders")
                 return
             }
-            _tryAdjustOrder(orderId, newLines, reason, condition, note, function(ok) {
-                if (ok) {
-                    _updateOrderInModel(orderId)
-                    dispatcher.orderUpdated(orderId)
-                } else {
-                    dispatcher.errorOccurred("order", dataModel.stockErrorMsg || "Could not adjust order")
+            // Owner "close and toast": the confirm sheet is already gone, so every outcome is announced here.
+            var notRestocked = []
+            _tryAdjustOrder(orderId, newLines, reason, condition, note, function(ok, status, message, dropped) {
+                if (!ok) {
+                    dispatcher.errorOccurred("order", message)
+                    return
                 }
-            })
+                if (status === "applied") dispatcher.orderUpdated(orderId)
+                if (status === "unconfirmed") dispatcher.errorOccurred("order", AdjustFlow.UNCONFIRMED_TEXT)
+                else dataModel._adjustNotice(status, dropped)
+            }, function() { dispatcher.orderAdjustNotice(AdjustFlow.SENDING_TEXT) })
         }
 
         // ── Inventory ─────────────────────────────────────────────────────────
@@ -590,6 +601,7 @@ Item {
             dataModel._clearWant()
             dataModel._lastSyncMs = 0
             LockManager.resetEditHolds()
+            dataModel._adjusts = ({})
         }
         function onIsOnlineChanged() { if (AuthService.isOnline) dataModel.requestRefresh("reconnect") }
     }
@@ -679,6 +691,8 @@ Item {
             else if (opType === "restock") InventoryStore.onRestockApplied(requestId, results, replay)
             // AP3a: an add confirmed after its caller left (slow link, relaunch, replay).
             else if (opType === "addProduct") InventoryStore.onAddProductApplied(requestId, results, replay)
+            // AO3b: an order edit confirmed after its caller left (queued, slow link, relaunch).
+            else if (opType === "adjustOrder") dataModel._onAdjustApplied(requestId, results, replay)
             // NO3a: an order confirmed after its caller left (queued, slow link, relaunch). A replay adds nothing (the list is re-read).
             else if (opType === "createOrder") dataModel._autoApproveNewOrder(OrdersStore.onCreateOrderApplied(requestId, results, replay))
         }
@@ -694,6 +708,11 @@ Item {
                 var addFailure = InventoryStore.onAddProductRejected(requestId, rejection)
                 if (addFailure.length > 0 && dispatcher && typeof dispatcher.errorOccurred === "function")
                     dispatcher.errorOccurred("inventory", addFailure)
+            }
+            else if (opType === "adjustOrder") {
+                var adjustFailure = dataModel._onAdjustRejected(requestId, rejection)
+                if (adjustFailure.length > 0 && dispatcher && typeof dispatcher.errorOccurred === "function")
+                    dispatcher.errorOccurred("order", adjustFailure)
             }
             else if (opType === "createOrder") {
                 var orderFailure = OrdersStore.onCreateOrderRejected(requestId, rejection)
@@ -1245,10 +1264,13 @@ Item {
     // this reason -- no RBAC check here either, matching that precedent,
     // since import-level access is gated at the import entry point, not
     // per adjustment operation.
+    // callback({ ok, queued, message }): queued = saved, the server has not answered yet; message = why not (ok false), or that the
+    // saved edit could not be read back.
     function adjustOrderForImport(orderId, newLines, reason, condition, note, callback) {
-        dataModel.stockErrorMsg = ""
-        _tryAdjustOrder(orderId, newLines, reason, condition, note, function(ok) {
-            if (callback) callback({ ok: ok, message: ok ? "" : dataModel.stockErrorMsg })
+        _tryAdjustOrder(orderId, newLines, reason, condition, note, function(ok, status, message) {
+            if (!callback) return
+            callback({ ok: ok, queued: status === "queued",
+                       message: status === "unconfirmed" ? AdjustFlow.UNCONFIRMED_TEXT : message })
         })
     }
 
@@ -1305,403 +1327,157 @@ Item {
         }
     }
 
-    // Reverse/adjust a COMPLETED order's lines. Diffs the edited lines vs the
-    // order's current lines and, per changed line: restores returned units to
-    // their original batches (Restock) or writes them off (Damaged), deducts any
-    // added units via fresh FIFO, writes a negative return ledger event, and
-    // reconciles any price change on surviving units. Then updates the order +
-    // appends an adjustments[] entry. Mirrors _tryCompleteOrder in reverse.
-    // Cross-store orchestration for a completed order's return/exchange/price
-    // adjustment. See _tryCompleteOrder for the general shape this follows.
-    //
-    // ASYNC as of 2026-07-29 (the follow-up flagged when _tryCompleteOrder
-    // got the round-4 treatment but this didn't, due to this function's
-    // size/complexity — now done). Only the ADDED-units branch (exchange
-    // replacement / qty-up) touches the network via deductStock; returns and
-    // price/discount changes are pure local-state + ledger writes and stay
-    // synchronous exactly as before. callback(ok) fires once every added-
-    // unit deduction has actually resolved.
-    //
-    // Known, deliberately unfixed limitation: if an added-unit deduction is
-    // rejected, the RETURN and PRICE-ADJUST side effects that already ran
-    // earlier in this same call are NOT rolled back — this function reports
-    // the real outcome instead of always claiming success, but doesn't
-    // attempt compensating writes for what already landed. Full
-    // transactional rollback across a multi-step flow like this was
-    // explicitly scoped out of the whole async-write-sequencing design (see
-    // design doc §2) as a separate, larger initiative.
-    function _tryAdjustOrder(orderId, newLines, reason, condition, note, callback) {
-        var o = OrdersStore.getById(orderId)
-        if (!o) { if (callback) callback(false); return }
-        // Only completed orders carry booked stock + sale events to reverse.
-        // A pending/processing order never deducted stock, so reversing would
-        // corrupt both ledgers. Guard defensively (the UI only routes completed
-        // orders here, but RBAC gates WHO, not the order STATE).
-        if (o.status !== "completed") {
-            dataModel.stockErrorMsg = "Only completed orders can be adjusted"
-            if (callback) callback(false)
-            return
-        }
-        // A completed order's tax/total come from TransactionStore.totalsForOrder
-        // (OrdersStore.applyAdjustment) -- summing that ledger while it's still
-        // mid-sync (cold app start, paginating in older transactions) silently
-        // undercounts, since the very entries a return needs to net against
-        // (this order's original sale) may not have loaded yet. Refuse rather
-        // than commit a wrong total. See Skill 38 / SKILLS.md and
-        // docs/superpowers/specs/2026-08-11-ledger-sync-race-CHECKPOINT.md for
-        // why this is scoped to completed-order adjustments specifically, not
-        // the whole app -- order completion and every other action here don't
-        // read this ledger at all.
-        console.log("[DataModel._tryAdjustOrder]", orderId, "TransactionStore.hasMore =",
-                    TransactionStore.hasMore, " loadingMore =", TransactionStore.loadingMore,
-                    " entries.length =", TransactionStore.entries.length)
-        if (TransactionStore.hasMore) {
-            dataModel.stockErrorMsg = "Still syncing transaction history from a recent restart — "
-                + "please wait a few seconds and try again."
-            if (callback) callback(false)
-            return
-        }
+    // ── Completed-order edit: one atomic operation (atomic-ops AO3b) ──────────
+    // docs/superpowers/specs/2026-12-06-ao3b-adjust-order-wire-design.md. The decisions are AdjustFlow's and AdjustPlan's;
+    // this only reads the stores, sends ONE operation and applies the server's answer. Nothing local changes before that.
+    // key -> { orderId, ops, notRestocked, waiting, settled }, this launch only: after a relaunch the outbox still sends the
+    // operation, and a late answer is applied or reported without the product name and the not-restocked list.
+    property var _adjusts: ({})
 
-        var deltas = OrderAdjust.diffLines(o.products || [], newLines || [])
-        for (var pf = 0; pf < deltas.length; ++pf) {
-            var pfd = deltas[pf]
-            if (pfd.addedQty > 0) {
-                var pfInv = InventoryStore.getById(pfd.productId)
-                var pfStock = pfInv ? pfInv.stock : 0
-                if (pfStock < pfd.addedQty) {
-                    dataModel.stockErrorMsg = (pfd.name || pfd.productId) + ": not enough stock to add "
-                        + pfd.addedQty + " more (only " + Math.max(0, pfStock) + " available)"
-                    if (callback) callback(false)
-                    return
-                }
-            }
-        }
-
-        var alloc = OrderMath.allocate(o)
-        var allocByPid = {}
-        for (var ai = 0; ai < alloc.perLine.length; ++ai) {
-            var pl = alloc.perLine[ai]
-            allocByPid[pl.productId] = pl
-        }
-
-        var refundAmount = 0
-        var restock = (condition !== "damaged")
-        // Capture FIFO lineage for any ADDED units (exchange replacement / qty
-        // increase), keyed by productId, so we can stamp it onto the adjusted
-        // order line below. Without this the replacement's consumption lives
-        // only on its sale event, so order-sourced reports (export Totals block,
-        // Revenue-by-supplier) miss its COGS and supplier — overstating profit
-        // and undercounting the supplier axis on every exchange (bug 14).
-        var addedConsByPid = {}
-
-        // Added-unit confirmations are deferred until after the main loop —
-        // recordSaleFromOrder/addedConsByPid/refundAmount for THESE units only
-        // happen once we know the deduction actually landed, not optimistically
-        // during the loop. Each entry: { d, invA, cons, ok }.
-        var pendingAdditions = []
-        var deltaFailed = false
-        var deltaFailMsg = ""
-
-        function _finishAdjustment() {
-            if (deltaFailed) {
-                // Same gap as _tryCompleteOrder's partial-multi-line-completion
-                // fix above, second site: pendingAdditions holds every ADDED-
-                // units line whose deductStock already succeeded before a
-                // SIBLING addition failed. Their FIFO consumption and
-                // product.stock deduction already landed and were never
-                // reversed — undo both here, same primitives as the single-
-                // line failure path just above (restoreFifo + creditStockNoBatch).
-                for (var pf2 = 0; pf2 < pendingAdditions.length; ++pf2) {
-                    var failedEntry = pendingAdditions[pf2]
-                    for (var fci = 0; fci < failedEntry.cons.length; ++fci) {
-                        var fc = failedEntry.cons[fci]
-                        _restoreFifoSafe(fc.batchId, failedEntry.d.productId, fc.qtyConsumed)
-                    }
-                    InventoryStore.creditStockNoBatch(failedEntry.d.productId, failedEntry.d.addedQty, "sales_return",
-                                                      "Rollback - order edit failed - order " + o.orderId)
-                }
-                dataModel.stockErrorMsg = deltaFailMsg
-                if (callback) callback(false)
-                return
-            }
-            // Now that every added-unit deduction is confirmed, record their
-            // sale events and fold their lineage/refund impact in.
-            for (var pa = 0; pa < pendingAdditions.length; ++pa) {
-                var entry = pendingAdditions[pa]
-                var d = entry.d, invA = entry.invA, cons = entry.cons
-                // Tax the ADDED units at the product's CURRENT setting (bug 3).
-                // The original units' sale event is immutable and keeps the
-                // tax booked at completion, so "originals unchanged, added
-                // units current tax" holds in the authoritative event ledger
-                // even when the product's tax changed after completion.
-                TransactionStore.recordSaleFromOrder({
-                    orderId: o.orderId, date: o.date, orderChannel: o.orderChannel,
-                    staffId: o.staffId,
-                    products: [{ productId: d.productId, name: d.name, price: d.newPrice,
-                                 quantity: d.addedQty, consumption: cons,
-                                 taxable: !!invA.taxable,
-                                 taxPercent: invA.taxable ? (invA.taxPercent || 0) : 0 }]
-                })
-                if (d.productId) addedConsByPid[d.productId] = cons
-                refundAmount -= d.addedQty * d.newPrice
-            }
-            _finishAdjustmentSync()
-        }
-
-        // Everything from here to applyAdjustment() is unchanged from before
-        // this conversion — pure local computation + ledger writes, no
-        // network dependency, so it stays synchronous once _finishAdjustment
-        // has folded in the (now-confirmed) added-units impact above.
-        function _finishAdjustmentSync() {
-            // Re-stamp surviving consumption[] onto the adjusted lines so the
-            // order-sourced Revenue-by-supplier breakdown keeps its FIFO lineage
-            // (returns reduce a line's consumption; additions don't carry lineage
-            // here, which is acceptable — added units' lineage lives in their sale
-            // event). Without this, an adjusted line loses consumption and the
-            // Revenue supplier axis drops the whole order.
-            var enrichedLines = (newLines || []).map(function(nl) {
-                var orig = _findLine(o.products, nl.productId)
-                var origCons = orig && Array.isArray(orig.consumption) ? orig.consumption : []
-                var oldQ = orig ? (orig.quantity || 0) : 0
-                var newQ = nl.quantity || 0
-                var returnedQ = Math.max(0, oldQ - newQ)
-                var survCons = OrderAdjust.survivingConsumption(origCons, returnedQ)
-                // Append the FIFO lineage for any ADDED units on this line so the
-                // adjusted order carries full consumption (original surviving + new).
-                // Fixes exchange/qty-up COGS + supplier attribution in order-sourced
-                // reports (bug 14).
-                var added = addedConsByPid[nl.productId]
-                if (Array.isArray(added) && added.length > 0)
-                    survCons = survCons.concat(added)
-                var copy = {}
-                for (var k in nl) copy[k] = nl[k]
-                copy.consumption = survCons
-                return copy
-            })
-
-            // ── Per-line discount change (revenue adjustment) ─────────────────
-            // Discount is per-line now. A discount-only edit doesn't change unit
-            // price, so diffLines won't surface it — scan matched lines directly.
-            // Isolate the discount-RATE change from any qty change by valuing the
-            // discount delta on the SURVIVING units only (returned/added units are
-            // already revenue-handled by the blocks above). Emits one price_adjust
-            // per changed line (reason "discount") so it nets into ledger Profit
-            // and shows in BOTH the order's and the product's history (bug 17).
-            function _lineDiscAmt(ln) {
-                var gross = (ln.quantity || 0) * (ln.price || 0)
-                if (ln.discountType === "percent") {
-                    var p = parseFloat(ln.discountValue) || 0
-                    if (p < 0) p = 0; if (p > 100) p = 100
-                    return gross * (p / 100)
-                }
-                var d = parseFloat(ln.discountValue) || 0
-                if (d < 0) d = 0; if (d > gross) d = gross
-                return d
-            }
-            var newByPid = {}
-            for (var nbi = 0; nbi < (newLines || []).length; ++nbi) {
-                var nlx = newLines[nbi]
-                newByPid[nlx.productId || nlx.name] = nlx
-            }
-            for (var oli = 0; oli < (o.products || []).length; ++oli) {
-                var ol2 = o.products[oli]
-                var key3 = ol2.productId || ol2.name
-                var nl2 = newByPid[key3]
-                if (!nl2) continue   // fully removed lines: revenue handled by return block
-                var oldQ2 = ol2.quantity || 0
-                var newQ2 = nl2.quantity || 0
-                if (oldQ2 <= 0 || newQ2 <= 0) continue
-                // Per-unit discount under each setting.
-                var oldPerUnitDisc = _lineDiscAmt(ol2) / oldQ2
-                var newPerUnitDisc = _lineDiscAmt(nl2) / newQ2
-                var survQ = Math.min(oldQ2, newQ2)
-                var addedQ2 = Math.max(0, newQ2 - oldQ2)
-                // Discount delta has TWO parts:
-                //  • surviving units: their per-unit discount changes old→new.
-                //  • added units: booked by the added-units sale event at full price
-                //    with NO discount, so the scanner must book their new per-unit
-                //    discount here too (else addedQ/newQ of the line discount is
-                //    silently lost → event-ledger net overshoots vs the live order).
-                // Returned units' old discount is already unwound by the return block.
-                var discDelta = survQ * (newPerUnitDisc - oldPerUnitDisc)
-                              + addedQ2 * newPerUnitDisc
-                if (Math.abs(discDelta) < 0.005) continue
-                // revenue down when discount up: recordPriceAdjust(qty, perUnitDelta)
-                // yields revenueDelta = -(qty*perUnitDelta). Factor as (1, discDelta)
-                // so revenueDelta = -discDelta exactly, independent of survQ.
-                //
-                // taxRate: the line's CURRENT (nl2) taxable/taxPercent -- same
-                // field every other tax computation in this codebase reads
-                // (lineTax/computeOrderTotals). A discount changes net, and on a
-                // taxable line tax is always net*(rate/100), so the discount edit
-                // must book a matching tax delta or the order's authoritative
-                // tax (TransactionStore.totalsForOrder, read by
-                // OrdersStore.applyAdjustment for completed orders) stays stale
-                // at the pre-discount amount (2026-09-02 fix).
-                var discTaxRate = (nl2.taxable && nl2.taxPercent > 0) ? nl2.taxPercent : 0
-                var discAdj = TransactionStore.recordPriceAdjust(
-                    o, { productId: ol2.productId || "", name: ol2.name },
-                    1, discDelta, "discount",
-                    (note ? note + " · " : "") + "discount "
-                        + (Math.round(_lineDiscAmt(ol2) * 100) / 100) + "->"
-                        + (Math.round(_lineDiscAmt(nl2) * 100) / 100) + " on " + ol2.name,
-                    discTaxRate)
-                // discount up → refund owed to customer: the net delta AND its
-                // tax (customer paid tax on the pre-discount price too).
-                refundAmount += -(discAdj.revenueDelta + discAdj.taxDelta)
-            }
-
-            OrdersStore.applyAdjustment(orderId, enrichedLines, {
-                date: new Date().toISOString(),
-                reason: reason || "", condition: condition || "",
-                lineDeltas: deltas, refundAmount: refundAmount,
-                note: note || "", actorUid: AuthStore.uid || ""
-            })
-            if (callback) callback(true)
-        }
-
-        // Extra "loop not finished yet" token — same reason as
-        // _tryCompleteOrder: a deductStock callback firing SYNCHRONOUSLY for
-        // an early delta (e.g. a not-found guard) must not trigger
-        // _finishAdjustment() before later deltas in the same loop have even
-        // been dispatched.
-        var pending = 1
-        function _oneResolved() {
-            pending--
-            if (pending === 0) _finishAdjustment()
-        }
-
-        for (var i = 0; i < deltas.length; ++i) {
-            var d = deltas[i]
-
-            // ── Returned / removed units ─────────────────────────────────
-            if (d.returnedQty > 0) {
-                var line = _findLine(o.products, d.productId)
-                var consumption = line && Array.isArray(line.consumption) ? line.consumption : []
-                var plan = OrderAdjust.restorePlan(consumption, d.returnedQty)
-                var reversed = []
-                for (var p = 0; p < plan.length; ++p)
-                    reversed.push({ batchId: plan[p].batchId, supplierId: plan[p].supplierId,
-                                    qtyConsumed: -plan[p].qty, unitCost: plan[p].unitCost })
-                if (restock) {
-                    if (plan.length > 0) {
-                        for (var pr = 0; pr < plan.length; ++pr)
-                            _restoreFifoSafe(plan[pr].batchId, d.productId, plan[pr].qty)
-                    } else if (d.productId) {
-                        // Pre-FIFO line: no lineage — repair via topUpOldest.
-                        _topUpOldestSafe(d.productId, d.returnedQty)
-                    }
-                    InventoryStore.creditStockNoBatch(d.productId, d.returnedQty, "sales_return",
-                                                      "Return - order " + o.orderId)
-                }
-                // Damaged: units are written off — batch ledger NOT credited and
-                // product.stock stays reduced (it already reflects the sale).
-                TransactionStore.recordReturn(o, { productId: d.productId, name: d.name, price: d.oldPrice },
-                                              d.returnedQty, reversed, reason, condition, note)
-                // Refund the returned units at the ORIGINAL-sale per-unit rate
-                // (net+tax)/qty read from the immutable sale event — NOT the live
-                // allocation, which on a 2nd adjustment already reflects
-                // adjustment #1's discount edit (SITE 6). Fall back to the live
-                // allocation, then the old price, for pre-event legacy orders.
-                var saleEv = TransactionStore.firstSaleEvent(o.orderId, d.productId)
-                var perUnit = OrderMath.refundPerUnit(saleEv)
-                if (perUnit === 0) {
-                    var pl2 = allocByPid[d.productId]
-                    perUnit = pl2 && pl2.qty > 0 ? (pl2.net + pl2.tax) / pl2.qty : d.oldPrice
-                }
-                refundAmount += d.returnedQty * perUnit
-            }
-
-            // ── Added units (exchange replacement / modify-up) ───────────
-            if (d.addedQty > 0) {
-                var invA = InventoryStore.getById(d.productId)
-                if (invA) {
-                    (function(dCaptured, invACaptured) {
-                        pending++
-                        StockBatchStore.consumeFifo(dCaptured.productId, dCaptured.addedQty, function(fifoResult) {
-                            var cons = fifoResult.consumption
-
-                            function _afterConsumption() {
-                                InventoryStore.deductStock(dCaptured.productId, dCaptured.addedQty, function(result) {
-                                    if (!result || !result.ok) {
-                                        deltaFailed = true
-                                        deltaFailMsg = (deltaFailMsg ? deltaFailMsg + "\n" : "") +
-                                            (dCaptured.name + ": " + (result && result.error === "insufficient-quantity"
-                                                ? "stock ran out before this exchange could complete"
-                                                : "could not update stock — try again"))
-                                        // cons already landed on the server (the
-                                        // consumeFifo calls above already resolved,
-                                        // before this callback can fire) — undo it,
-                                        // same fix and reasoning as _tryCompleteOrder
-                                        // above (review finding C5, 2026-08-06). NOT
-                                        // pushing to pendingAdditions already
-                                        // correctly keeps this line's sale/refund
-                                        // impact out of _finishAdjustment; this
-                                        // closes the matching gap on the batch ledger.
-                                        for (var rci = 0; rci < cons.length; ++rci) {
-                                            var rc2 = cons[rci]
-                                            _restoreFifoSafe(rc2.batchId, dCaptured.productId, rc2.qtyConsumed)
-                                        }
-                                    } else {
-                                        pendingAdditions.push({ d: dCaptured, invA: invACaptured, cons: cons })
-                                    }
-                                    _oneResolved()
-                                }, false /* reject, matching this flow's own pre-check intent */,
-                                   "sale", "Exchange / modify - order " + o.orderId)
-                            }
-
-                            if (fifoResult.shortfall > 0) {
-                                _topUpOldestSafe(dCaptured.productId, fifoResult.shortfall, function() {
-                                    StockBatchStore.consumeFifo(dCaptured.productId, fifoResult.shortfall, function(retryResult) {
-                                        for (var rr = 0; rr < retryResult.consumption.length; ++rr)
-                                            cons.push(retryResult.consumption[rr])
-                                        _afterConsumption()
-                                    })
-                                })
-                            } else {
-                                _afterConsumption()
-                            }
-                        })
-                    })(d, invA)
-                }
-            }
-
-            // ── Price change on surviving units (modify) ─────────────────
-            // A pure revenue correction on units that remain — recorded as a
-            // dedicated price_adjust event (quantity:0 so Units Sold is NOT
-            // affected; total carries the revenue delta; profit nets it since
-            // COGS is unchanged).
-            if (d.oldPrice !== d.newPrice && d.newQty > 0 && d.oldQty > 0) {
-                var survivingQty = Math.min(d.oldQty, d.newQty)
-                var perUnitDelta = d.oldPrice - d.newPrice
-                if (survivingQty > 0 && perUnitDelta !== 0) {
-                    // d.taxable/d.taxPercent come straight from OrderAdjust.diffLines
-                    // (the line's own current tax fields). Same reasoning as the
-                    // discount-edit block above: a price correction on a taxable
-                    // line changes net, so it must book a matching tax delta too,
-                    // or the order's authoritative tax goes stale (2026-09-02 fix).
-                    var priceTaxRate = (d.taxable && d.taxPercent > 0) ? d.taxPercent : 0
-                    var priceAdj = TransactionStore.recordPriceAdjust(
-                        o, { productId: d.productId, name: d.name },
-                        survivingQty, perUnitDelta, reason,
-                        (note ? note + " · " : "") + "price " + d.oldPrice + "->" + d.newPrice,
-                        priceTaxRate)
-                    refundAmount += -(priceAdj.revenueDelta + priceAdj.taxDelta)
-                }
-            }
-        }
-
-        _oneResolved() // release the loop-not-finished token
+    function _adjustWaiting(orderId) {
+        for (var k in _adjusts)
+            if (_adjusts[k].waiting && _adjusts[k].orderId === orderId) return true
+        return false
     }
 
-    // Find an order line by productId. No name fallback — see _resolveInventory
-    // above for why matching by name risks hitting a different product entirely.
-    function _findLine(lines, productId) {
-        if (!lines || !productId) return null
-        for (var i = 0; i < lines.length; ++i) {
-            if (lines[i].productId === productId) return lines[i]
+    // "" = the order may be written. Otherwise an edit of it is waiting for the server (or is stuck).
+    function adjustHoldMessage(orderId) {
+        if (!_adjustWaiting(orderId) && !OutboxStore.hasQueuedOperationFor("adjustOrder", "order", orderId)) return ""
+        return OutboxStore.hasParkedForEntity("order", orderId) ? AdjustFlow.PARKED_TEXT : AdjustFlow.BUSY_TEXT
+    }
+
+    // Why an edit of this order cannot be sent right now, or "". The order sheet asks before it opens the confirm sheet.
+    function adjustBlockedMessage(orderId) {
+        return AuthService.isOnline !== true ? AdjustFlow.OFFLINE_TEXT : adjustHoldMessage(orderId)
+    }
+
+    // callback(ok, status, message, notRestocked), exactly once:
+    //   ok true:  status "applied" | "noop" | "queued" (saved, not answered) | "replayed" | "unconfirmed"
+    //   ok false: status "refused" (nothing queued) or "rejected" (the server said no); message = why
+    // onSent() runs just before the request goes out.
+    function _tryAdjustOrder(orderId, newLines, reason, condition, note, callback, onSent) {
+        function finish(ok, status, message, dropped) {
+            dataModel.stockErrorMsg = ok ? "" : message
+            if (callback) callback(ok, status, message, dropped || [])
         }
-        return null
+        function refuse(message) { finish(false, "refused", message) }
+        var o = OrdersStore.getById(orderId)
+        if (!o || o.status !== "completed") { refuse(AdjustFlow.NOT_COMPLETED_TEXT); return }
+        var held = adjustBlockedMessage(orderId)
+        if (held !== "") { refuse(held); return }
+        held = AdjustFlow.guardText({
+            completionQueued: OutboxStore.hasQueuedOperationFor("completeOrder", "order", orderId)
+                || _openCompletionKeyFor(orderId) !== null || _completingOrderIds[orderId] === true
+        })
+        if (held !== "") { refuse(held); return }
+
+        // A plain array: the planner checks Array.isArray, and a list that crossed a signal may not pass it.
+        var lines = newLines
+        if (newLines && typeof newLines.length === "number") {
+            lines = []
+            for (var i = 0; i < newLines.length; ++i) lines.push(newLines[i])
+        }
+        var plan = AdjustPlan.build(AdjustFlow.makeInput({
+            key: AdjustFlow.newKey(Date.now(), Math.random),
+            order: OrdersStore.serverImageOf(orderId), newLines: lines,
+            reason: reason || "", condition: condition || "", note: note || "",
+            actorUid: AuthStore.uid || "", now: new Date(),
+            ledger: TransactionStore.forOrder(orderId), ledgerComplete: !TransactionStore.hasMore,
+            stockComplete: InventoryStore.listComplete && !StockBatchStore.hasMore,
+            productOf: function(pid) { return InventoryStore.getById(pid) },
+            batchesOf: function(pid) { return StockBatchStore.forProduct(pid) },
+            computeTotals: function(list) { return OrdersStore.computeOrderTotals(list) }
+        }))
+        if (!plan.ok) {
+            console.warn("[DataModel] order edit refused:", orderId, plan.reason, plan.errors ? plan.errors.join(" | ") : "")
+            var names = []
+            for (var n = 0; Array.isArray(lines) && n < lines.length; ++n) names.push(lines[n] ? lines[n].name : "")
+            refuse(AdjustFlow.refusalText(plan, names))
+            return
+        }
+        if (plan.noop) { finish(true, "noop", ""); return }
+        var records = AdjustFlow.opRecords(plan.ops)
+        for (var r = 0; r < records.length; ++r)
+            if (OutboxStore.hasParkedForEntity(records[r].entity, records[r].entityId)) { refuse(AdjustFlow.PARKED_TEXT); return }
+
+        var entry = { orderId: orderId, ops: plan.ops, notRestocked: plan.notRestocked, waiting: true, settled: false }
+        _adjusts[plan.key] = entry
+        if (onSent) onSent()
+        Gateway.recordOperation("adjustOrder", plan.ops, plan.key, { awaitServer: true }, function(res) {
+            entry.waiting = false
+            var kind = AdjustFlow.classify(res)
+            if (kind === "queued") { finish(true, "queued", ""); return }
+            // The Gateway signal for the same answer follows this callback: it must not do the work twice.
+            entry.settled = true
+            if (kind === "applied") {
+                finish(true, _applyAdjust(res.results, res.idempotentReplay === true), "", entry.notRestocked)
+                return
+            }
+            var text = AdjustFlow.failureText(res, _adjustProductName(res, entry.ops))
+            _rereadAdjust(res)
+            finish(false, "rejected", text)
+        })
+    }
+
+    // The server's answer into the local stores, WITHOUT sending anything -> "applied" | "replayed" | "unconfirmed".
+    // A replayed answer may be older than what this device holds, and an unreadable one says nothing: both re-read (D-AW-6).
+    function _applyAdjust(results, replay) {
+        if (replay) { _rereadAdjust("replayed"); return "replayed" }
+        var out = AdjustPlan.reflect(results)
+        if (!out.ok) {
+            console.warn("[DataModel] order edit answer not applied:", out.detail)
+            _rereadAdjust("unconfirmed")
+            return "unconfirmed"
+        }
+        for (var c = 0; c < out.created.length; ++c) StockBatchStore.addLocalBatch(out.created[c])
+        for (var batchId in out.batches) StockBatchStore.applyRemoteQty(batchId, out.batches[batchId])
+        for (var productId in out.stock) InventoryStore.applyRemoteStock(productId, out.stock[productId])
+        TransactionStore.addLocalEntries(out.txDocs)
+        OrdersStore.applyRemoteOrder(out.order, true)    // last: whoever watches the order sees the stock already updated
+        _updateOrderInModel(out.orderId)
+        return "applied"
+    }
+
+    function _adjustNotice(status, notRestocked) {
+        if (!dispatcher || typeof dispatcher.orderAdjustNotice !== "function") return
+        var text = AdjustFlow.doneText(status, notRestocked)
+        if (text === "") text = status === "noop" ? AdjustFlow.NOOP_TEXT : AdjustFlow.APPLIED_TEXT
+        dispatcher.orderAdjustNotice(text)
+    }
+
+    function _adjustProductName(rejection, ops) {
+        var p = InventoryStore.getById(AdjustFlow.productAt(rejection, ops))
+        return p ? p.name : ""
+    }
+
+    function _rereadAdjust(outcome) {
+        var scope = AdjustFlow.rereadScope(outcome)
+        var entities = []
+        if (scope.orders) entities.push("order")
+        if (scope.inventory) entities.push("inventory")
+        if (scope.batches) entities.push("stock_batch")
+        if (scope.ledger) entities.push("transaction")
+        _resyncForDiscard(entities)
+    }
+
+    // DataModel's Gateway connection routes late answers here; both do nothing when the live callback already settled the key.
+    function _onAdjustApplied(requestId, results, replay) {
+        var entry = _adjusts[requestId]
+        delete _adjusts[requestId]
+        if (entry && entry.settled) return
+        var status = _applyAdjust(results, replay)
+        if (status === "replayed" || !dispatcher) return    // the re-read shows it
+        if (status === "unconfirmed") { dispatcher.errorOccurred("order", AdjustFlow.UNCONFIRMED_TEXT); return }
+        _adjustNotice(status, entry ? entry.notRestocked : [])
+    }
+
+    // -> the message to announce, or "" (settled live already, or discarded on purpose).
+    function _onAdjustRejected(requestId, rejection) {
+        var entry = _adjusts[requestId]
+        delete _adjusts[requestId]
+        if (entry && entry.settled) return ""
+        _rereadAdjust(rejection)
+        return AdjustFlow.deferredFailureText(rejection, _adjustProductName(rejection, entry ? entry.ops : null))
     }
 
     // Reconcile a manual product.stock edit into the FIFO batch ledger so the

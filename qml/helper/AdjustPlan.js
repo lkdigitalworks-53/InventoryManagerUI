@@ -16,13 +16,13 @@
 // build() turns "save this edit of a COMPLETED order" (return, exchange, quantity, price or discount change) into the ops the
 // server applies in ONE transaction (functions/lib/operationLogic.js, opType adjustOrder): batch restores and takes, stock
 // deltas that name their movements, one ledger row per change, and the order update. It reproduces what
-// DataModel._tryAdjustOrder does as a dozen independent calls today, with the same arithmetic (OrderAdjust, OrderMath), and
+// DataModel._tryAdjustOrder did before AO3b as a dozen independent calls, with the same arithmetic (OrderAdjust, OrderMath), and
 // refuses what that function either rejected late or let through silently. reflect() reads the server's answer back.
 //
 // Nothing here reads a store, a clock or a random source, and nothing is sent. Everything the plan needs is in `input`. The
 // ledger rows are built here, not by TransactionStore, because TransactionStore's builders push into the store and the
 // network as they build; functions/test/adjustPlan.test.js pins every key of every row against the real builders, so the two
-// cannot drift apart. Dormant until AO3 wires DataModel._tryAdjustOrder to it.
+// cannot drift apart. DataModel._tryAdjustOrder is the one caller.
 
 var MAX_OPS = 200
 // MIRRORS functions/lib/movementLogic.js MAX_TXN_WRITES and the budget formula in operationLogic.js validateOperationRequest

@@ -25,7 +25,7 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'qml', FILE),
 const FNS = ['_snap', '_rememberBase', '_beforeFor', '_dropPendingDelete', '_onMutationApplied', '_onParkedWriteDiscarded',
   '_onMutationConflicted', '_onBatchMutationFailedPermanently', '_normalizeOrders', '_normalizeOrder', 'computeOrderTotals',
   'parseCurrency', 'formatCurrency', 'findIndexById', '_refreshCounts', '_commit', '_clone', 'buildOrderUpdate', 'updateOrder',
-  'deleteOrder', 'applyRemoteOrder', 'applyAdjustment', '_commitRefresh', 'refreshFromFirebase', '_finishRefresh',
+  'deleteOrder', 'applyRemoteOrder', 'serverImageOf', 'getById', '_commitRefresh', 'refreshFromFirebase', '_finishRefresh',
   '_cancelRefresh', '_refreshPage', '_fetchFromFirebase', 'clear', '_resetAndFetch', '_setOrders'];
 
 // A QML `onOrdersChanged` handler cannot run in a vm: model it with the real handler body, fired on every write.
@@ -291,12 +291,31 @@ test('CB-17 a remote result (applyRemoteOrder) becomes the base untouched', () =
   assert(_deepEqual(remote, s.ctx.buildOrderUpdate('O1', { notes: 'q' }).before));
 });
 
-test('CB-18 an adjustment uses the stored doc as before too', () => {
+test('CB-18 the adjust planner base (serverImageOf, AO3b) is the stored doc, as a copy; unknown order = null', () => {
   const s = makeStore(); const srv = makeServer(s);
   srv.put(consoleEdited(s)); load(s, [srv.docs.O1]);
-  s.ctx.applyAdjustment('O1', [Object.assign({}, LINE, { quantity: 1 })], { date: 'd', reason: 'r', refundAmount: 0 });
-  assert.equal(srv.apply(s.log.sent[0]).ok, true);
-  assert.equal(srv.docs.O1.adjustments.length, 1);
+  const image = s.ctx.serverImageOf('O1');
+  assert(_deepEqual(srv.docs.O1, image));
+  image.customer = 'changed by a caller';
+  image.products.length = 0;
+  assert(_deepEqual(srv.docs.O1, s.ctx.serverImageOf('O1')), 'the caller cannot reach the stored base');
+  assert.equal(s.ctx.serverImageOf('nope'), null);
+  s.ctx.orders = [canonicalDoc(s, { customer: 'Seeded by a test' })];
+  assert.equal(s.ctx.serverImageOf('O1').customer, 'Seeded by a test', 'no base = the local copy');
+});
+
+test('CB-18b applyRemoteOrder(doc, true) keeps the server tax and total; without the flag they come from the lines (AO3b G-E)', () => {
+  const s = makeStore(); const srv = makeServer(s);
+  srv.put(canonicalDoc(s)); load(s, [srv.docs.O1]);
+  const adjusted = Object.assign(canonicalDoc(s), { tax: 7.77, total: 123.45 });
+  s.ctx.applyRemoteOrder(adjusted, true);
+  assert.deepEqual([s.ctx.getById('O1').tax, s.ctx.getById('O1').total], [7.77, 123.45]);
+  assert(_deepEqual(adjusted, s.ctx.serverImageOf('O1')), 'and the doc is the next base');
+  s.ctx.applyRemoteOrder(adjusted);
+  const lines = s.ctx.computeOrderTotals(adjusted.products);
+  assert.deepEqual([s.ctx.getById('O1').tax, s.ctx.getById('O1').total], [lines.tax, lines.total]);
+  s.ctx.applyRemoteOrder(Object.assign({}, adjusted, { tax: 'x', total: undefined }), true);
+  assert.deepEqual([s.ctx.getById('O1').tax, s.ctx.getById('O1').total], [lines.tax, lines.total], 'a non-number is not kept');
 });
 
 test('CB-19 a write of `orders` from outside the store drops every base (falls back to the rebuilt copy)', () => {
@@ -377,7 +396,7 @@ test('CB-23 monkey: a conflict never repeats for an order unless the doc changed
 });
 
 test('CB-24 wiring: no write path rebuilds `before` from the local copy, and the delete log lives only in the ack handler', () => {
-  for (const fn of ['buildOrderUpdate', 'applyAdjustment', 'deleteOrder']) {
+  for (const fn of ['buildOrderUpdate', 'serverImageOf', 'deleteOrder']) {
     const body = extractFunction(FILE, fn);
     assert.equal(/before\s*=\s*Object\.assign\(\{\}/.test(body), false, fn + ' must use _beforeFor');
     assert.ok(body.includes('_beforeFor('), fn + ' uses _beforeFor');

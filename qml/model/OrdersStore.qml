@@ -860,65 +860,6 @@ QtObject {
         return previous;
     }
 
-    // Apply a return/exchange/modify adjustment: set the order's lines to the
-    // post-adjustment state, recompute totals, and append one immutable entry to
-    // the order's adjustments[] audit log. Used by DataModel._tryAdjustOrder
-    // AFTER it has already written the stock + ledger reversals. Distinct from
-    // updateOrder so the normal edit path is untouched.
-    //   adjustmentRecord: { date, reason, condition, lineDeltas, refundAmount, note, actorUid }
-    function applyAdjustment(orderId, newLines, adjustmentRecord) {
-        var idx = findIndexById(orderId);
-        if (idx < 0) return;
-        var arr = _clone();
-        var o = arr[idx];
-        var before = _beforeFor(o);
-        o.products = newLines || [];
-        var t = computeOrderTotals(o.products);
-        o.subtotal = t.subtotal;
-        o.discount = t.discount;
-        o.taxBreakdown = t.taxBreakdown;
-        o.items = t.itemCount;
-        // A COMPLETED order's lines (one tax rate each) can't represent
-        // mixed-vintage tax (originals at the booked rate + units added after a
-        // tax change at the current rate). _tryAdjustOrder has already booked the
-        // added units' sale events, so take the authoritative tax/net/total from
-        // the immutable ledger — reconciles with the Analysis reports by
-        // construction. Pending orders have no ledger yet → keep the line totals.
-        if (o.status === "completed") {
-            var led = (typeof TransactionStore !== "undefined" && TransactionStore)
-                    ? TransactionStore.totalsForOrder(orderId) : null;
-            if (led) {
-                o.tax = led.tax;
-                o.total = led.total;
-            } else {
-                o.tax = t.tax; o.total = t.total;
-            }
-        } else {
-            o.tax = t.tax;
-            o.total = t.total;
-        }
-        // Reassign, don't mutate in place: `before` is a SHALLOW copy of `o`
-        // (Object.assign a few lines up), so before.adjustments and
-        // o.adjustments start out as the exact same array reference. An
-        // in-place `.push()` here would mutate that shared array, silently
-        // leaking the new adjustment into `before` too — which then fails
-        // the server's CAS check (applyMutation's _deepEqual(current,
-        // before) in functions/lib/gatewayLogic.js) because the claimed
-        // "before" no longer matches what the server actually had before
-        // this write. `.concat()` builds a NEW array for o.adjustments
-        // instead, leaving before.adjustments pointing at the untouched
-        // original — same pattern already used everywhere else in this
-        // codebase (StockBatchStore, OutboxStore, Gateway, NewOrderDialog)
-        // to avoid mutating a value some other reference still holds.
-        // Found via Taher's manual testing 2026-08-10: add order -> complete
-        // -> edit price -> spurious "updated elsewhere" conflict toast.
-        // See docs/superpowers/specs/2026-08-10-before-snapshot-aliasing-CHECKPOINT.md.
-        var existingAdjustments = Array.isArray(o.adjustments) ? o.adjustments : [];
-        o.adjustments = existingAdjustments.concat([adjustmentRecord]);
-        o.updatedAt = new Date().toISOString();
-        _commit(arr, o, "update", before);
-    }
-
     // NOTE: there used to be an approveAllPending() here, wired to
     // Logic.approveAllPending (a signal nothing ever emitted — confirmed
     // dead via a full-repo grep, 2026-08-06 review). It flipped order
