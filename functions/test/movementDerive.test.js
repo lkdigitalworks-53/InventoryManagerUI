@@ -231,7 +231,9 @@ const RID = "completeOrder:o1:1";
 const opBody = (ops) => ({ requestId: RID, opType: "completeOrder", ops: ops, clientTimestamp: 7 });
 const oParams = (v) => ({ tenantId: "t1", actorUid: "u1", actorRole: "staff", requestId: v.requestId, opType: v.opType, ops: v.ops,
     clientTimestamp: v.clientTimestamp, serverTimestamp: TS });
-const mutOp = (id, before, after, action) => ({ kind: "mutation", entity: "inventory", entityId: id, action: action || "update", before, after });
+// P1 F1: an inventory update that lowers stock needs a reason, so the shared fixture carries one.
+const mutOp = (id, before, after, action) => Object.assign({ kind: "mutation", entity: "inventory", entityId: id, action: action || "update", before, after },
+    (action || "update") === "update" ? { stockReason: "test recount" } : {});
 
 test("applyOperation: an inventory mutation op that changes stock derives an adjustment row with the op context", async () => {
     const db = strictDb({ [T + "inventory/p1"]: { stock: 5 } });

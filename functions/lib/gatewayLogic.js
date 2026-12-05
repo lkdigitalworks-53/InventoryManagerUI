@@ -85,6 +85,9 @@ function validateMutationRequest(body, entityCollections) {
     if (body.kindHint !== undefined) {
         return { ok: false, status: 400, error: "kind-hint-not-supported" };
     }
+    // P1 F1: the reason for an inventory stock change; required when stock goes down (movementLogic.checkStockReason).
+    const sr = MovementLogic.checkStockReason(entity, action, before, after, body.stockReason);
+    if (!sr.ok) return sr;
 
     return {
         ok: true,
@@ -94,6 +97,7 @@ function validateMutationRequest(body, entityCollections) {
         requestId: requestId,
         before: before,
         after: after,
+        stockReason: sr.stockReason,
         clientTimestamp: clientTimestamp,
         collection: collection
     };
@@ -241,7 +245,7 @@ async function applyMutation(db, params) {
         // row (P1 spec D11): derive one from the stock before/after. `current` equals
         // params.before here (the CAS above), so the row explains exactly this change.
         const movements = params.entity === "inventory"
-            ? MovementLogic.deriveForMutation(params.action, current, params.after) : [];
+            ? MovementLogic.deriveForMutation(params.action, current, params.after, params.stockReason) : [];
 
         if (params.action === "delete") {
             txn.delete(workingRef);

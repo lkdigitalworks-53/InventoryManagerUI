@@ -622,7 +622,7 @@ async function applyOperation(db, params) {
                 // Inventory stock changes leave a server-derived ledger row (P1 D11); `before` is proven
                 // equal to the running state by the check above.
                 const movements = op.entity === "inventory"
-                    ? MovementLogic.deriveForMutation(op.action, op.before, op.action === "delete" ? null : (afterDoc || {})) : [];
+                    ? MovementLogic.deriveForMutation(op.action, op.before, op.action === "delete" ? null : (afterDoc || {}), op.stockReason) : [];
                 audits.push({ i: i, op: op, action: op.action, before: op.before, after: afterDoc, movements: movements,
                               productName: MovementLogic.nameFor(op.before, op.action === "delete" ? null : afterDoc) });
                 results.push({ entity: op.entity, entityId: op.entityId, kind: "mutation",
