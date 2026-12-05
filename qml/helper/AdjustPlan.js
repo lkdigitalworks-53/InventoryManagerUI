@@ -25,6 +25,10 @@
 // cannot drift apart. Dormant until AO3 wires DataModel._tryAdjustOrder to it.
 
 var MAX_OPS = 200
+// MIRRORS functions/lib/movementLogic.js MAX_TXN_WRITES and the budget formula in operationLogic.js validateOperationRequest
+// (functions/test/adjustPlan.test.js pins both). The server refuses a bigger operation with `operation-too-large`, a terminal 400 that
+// FailureCause shows as an app bug; refusing here gives the person the real reason before anything is sent (AO2b, D-AB-4).
+var MAX_TXN_WRITES = 500
 // Our own cap, not a server limit: every ledger row of one adjustment carries a copy of the reason and note, so an unbounded
 // text would multiply into the request (sweep of PR #230, KNOWN-ISSUES 207).
 var MAX_TEXT = 500
@@ -145,7 +149,7 @@ function _lineDiscAmt(ln) {
 //           predicted: { stock, batches, created } }
 //      or { ok: false, reason, errors?, index? } with reason one of: bad-key, bad-order, not-completed, bad-time, bad-text,
 //         bad-condition, text-too-long, ledger-incomplete, stock-incomplete, bad-lines, bad-inventory, product-gone, out-of-stock,
-//         reserved-text, too-many-ops, too-large. A refused input builds nothing and changes nothing (the input is never modified).
+//         reserved-text, too-many-ops (more than 200 ops or more than 500 server writes), too-large. A refused input builds nothing and changes nothing (the input is never modified).
 function build(input) {
     var inp = _isObj(input) ? input : {}
     if (!Keys.isAdjustOrderKey(inp.key)) return _refuse("bad-key")
@@ -261,8 +265,8 @@ function build(input) {
         if (qtyRemaining > 0) predicted.batches[id] = qtyRemaining
         return doc
     }
-    function addStockDelta(productId, signed, kind, text) {
-        var movements = [SM.make(kind, signed, text)]
+    // One stock delta per product, naming its movements (D-AO-1). `signed` is the NET change; `movements` sum to it.
+    function addStockDelta(productId, signed, movements) {
         invOps.push({ kind: "delta", entity: "inventory", entityId: productId, deltas: { stock: signed },
                       floors: signed < 0 ? { stock: 0 } : {}, clamps: {}, movements: movements })
         var base = _has(predicted.stock, productId) ? predicted.stock[productId] : inp.inventory[productId].stock
@@ -302,12 +306,18 @@ function build(input) {
                     }
                     // pre-FIFO line, or a lineage that does not cover every returned unit: repair the rest, as topUpOldest did
                     if (uncovered > 0) repairDoc(d.productId, uncovered, uncovered)
-                    addStockDelta(d.productId, d.returnedQty, "sales_return", "Return - order " + orderId)
+                    addStockDelta(d.productId, d.returnedQty, [SM.make("sales_return", d.returnedQty, "Return - order " + orderId)])
                 } else {
                     notRestocked.push(d.name || d.productId || "")
                 }
+            } else if (inv) {
+                // C-AO-5 (AO2b): a damaged return is the PAIR in ONE delta: `sales_return` +N and `write_off` -N, net 0. The stock already
+                // lost these units at the sale, so the number does not move; the ledger shows the unit coming back and going out as a
+                // loss (CA-QUESTIONS T11). No batch credit: a damaged unit is not sellable. A deleted product has no stock doc, and a delta
+                // on a missing doc is 404 for the WHOLE operation, so it gets no delta (the return row alone is written, as before).
+                addStockDelta(d.productId, 0, [SM.make("sales_return", d.returnedQty, "Return - order " + orderId),
+                                               SM.make("write_off", -d.returnedQty, "Returned damaged - order " + orderId)])
             }
-            // a damaged return writes off the units: no batch credit, no stock change (stock already reflects the sale)
             var rNet = 0, rTax = 0, rDisc = 0
             var rl = allocByPid[d.productId]
             if (rl && rl.qty > 0) {
@@ -354,7 +364,7 @@ function build(input) {
                 var rep = repairDoc(d.productId, remaining, 0)
                 cons.push({ batchId: rep.batchId, supplierId: "", qtyConsumed: remaining, unitCost: 0 })
             }
-            addStockDelta(d.productId, -d.addedQty, "sale", "Exchange / modify - order " + orderId)
+            addStockDelta(d.productId, -d.addedQty, [SM.make("sale", -d.addedQty, "Exchange / modify - order " + orderId)])
             // the added units are taxed at the product's CURRENT setting (bug 3)
             var saleLine = { productId: d.productId, name: d.name, price: d.newPrice, quantity: d.addedQty, consumption: cons,
                              taxable: !!inv.taxable, taxPercent: inv.taxable ? (inv.taxPercent || 0) : 0 }
@@ -467,9 +477,26 @@ function build(input) {
         ops.push({ kind: "mutation", entity: "transaction", entityId: txDocs[t].txId, action: "create", before: null, after: txDocs[t] })
     if (ops.length > MAX_OPS)
         return _refuse("too-many-ops", { errors: [FC.forAdjustOrder({ error: "operation-too-large" }, "").text + " (" + ops.length + " changes, limit " + MAX_OPS + ")"] })
+    // AO2b D-AB-4: the server also counts WRITES (one doc and one audit row per op, a movement row per movement, one marker). A damaged
+    // return costs two ops and two movement rows per product, so about 82 of them fill it long before 200 ops.
+    var writes = _writeBudget(ops)
+    if (writes > MAX_TXN_WRITES)
+        return _refuse("too-many-ops", { errors: [FC.forAdjustOrder({ error: "operation-too-large" }, "").text + " (" + writes + " writes, limit " + MAX_TXN_WRITES + ")"] })
 
     return { ok: true, key: inp.key, opType: "adjustOrder", ops: ops, orderAfter: after, txDocs: txDocs, refundAmount: record.refundAmount,
              notRestocked: notRestocked, legacyTotals: legacyTotals, predicted: predicted }
+}
+
+// The server's write budget for an operation (operationLogic.js validateOperationRequest): 2 per op, 1 marker, and at least one
+// movement row for every inventory op. No mint op is ever planned here.
+function _writeBudget(ops) {
+    var work = 0
+    var rows = 0
+    for (var i = 0; i < ops.length; ++i) {
+        work++
+        if (ops[i].entity === "inventory") rows += Math.max(1, Array.isArray(ops[i].movements) ? ops[i].movements.length : 0)
+    }
+    return 2 * work + 1 + rows
 }
 
 // One price_adjust row, built like TransactionStore.recordPriceAdjust (and returns the same two numbers as properties).
