@@ -29,7 +29,7 @@ Its non-goal "multi-tenant switching UI" is what this doc now challenges (sectio
 
 ## Status (2026-11-30)
 - RA0 done. **RA1a built** (plan `plans/2026-11-30-ra1a-role-policy-staff-link.md`, test plan `test-plans/2026-11-30-ra1a-role-policy-test-plan.md`, Skill 197): one role table, manager restock, unlinked-staff notice and refusal, name-match deleted, fail-closed empty role.
-- **RA1b next:** A3 (invite/add dialog picks or creates the staff profile; "Link to profile" for existing logins), wording when provisioning is unavailable.
+- **RA1b built 2026-12-01** (branch `feat/2026-12-01-ra1b-staff-profile-link`, section "RA1b design" below): a staff invite must name a free profile; "Link to profile" for existing staff logins. Create-in-invite, unlink and the provisioning wording are NOT in it (see the section).
 - RA2 writes-only enforcement, RA3 logins + the one-workspace refusal (`already-in-another-workspace`, leave and cleanup fixes), RA4 rest of the button pass.
 - Correction to RA-F8: the "Staff added" message does say login access is not enabled yet (`_provisionErrorMessage`), so it is not silent. The real gap is that nothing links the login later; that is RA1b's "Link to profile". RA-F7 (manager sees salary?) is still unchecked (RA4). M5 is already in KNOWN-ISSUES ("users delete denied by rules").
 
@@ -156,3 +156,42 @@ say if you want it in.
 - Remote branch `feature/staff-login-provisioning` may overlap RA3; not reviewed.
 - Old multi-role-login design assumed PRs #159-#161 merged; they are (#160-#165). Its Q0 is already answered in-file (2026-10-31).
 - Rules comment says `stock_batches` (cost prices) is readable by every member (KNOWN-ISSUES, P1 S4a item 19): overlaps RA-F3.
+
+
+## RA1b design (2026-12-01)
+Scope: Q-RA-5 A3, client only, dormant parts and one part testable now. Plan `plans/2026-12-01-ra1b-staff-profile-link.md`, test plan `test-plans/2026-12-01-ra1b-staff-profile-link-test-plan.md`, Skill 203.
+
+**What is true today (read from source):** Add Staff already creates the profile and the login together and stamps `appUid` after the server answers. Invite by UID makes a member with no profile, which is how RA-F1 happens. A login made by hand in the console has no profile either. `StaffStore.setAppUid` overwrites silently, and `findByAppUid` takes the first match, so two profiles with one login would pick one at random.
+
+**Rule built:** one profile holds one login, one login sits on one profile (`StaffLinkPolicy.checkLink`). It refuses until the WHOLE staff list has loaded, because a profile on an unloaded page may already hold that uid.
+
+| ID | Decision (taken by default, owner may veto) | Trade-off |
+|---|---|---|
+| D-1 | Invite for role staff picks an existing free profile. No inline "create one". | Ruling Q-RA-5 said pick or create. Add Staff with the person's email already creates the profile and attaches an existing account, so inline create would copy that form and add an async mint-then-provision order. Cost: two screens for "new person who already has an account". |
+| D-2 | The link action is a block at the top of Team members listing staff logins with no profile, not a button on each row. | The row has no width left on a phone (role box + two icons). Cost: one more section above the list; it also puts the problem first. |
+| D-3 | The invite is checked BEFORE the request, the link stamped AFTER it. A refusal after the member exists says so in words. | Cannot be one atomic step without a server change (`provisionMember` taking a `staffId` and stamping in its transaction). That is the robust fix and belongs to RA2/RA3. |
+| D-4 | Pickers start on a "Choose a staff profile" placeholder and clear when the free list really changes. | One more tap, but a default pick would link the login to the wrong person. |
+| D-5 | Reuses the `inviteMembers` capability (owner, admin). No new table row. | A new row needs a server mirror and parity test for no behaviour gain. |
+| D-6 | No unlink or relink UI. | Left out to fit one turn. A wrong link is fixable only in the console. Owner call Q-RB-1. |
+| D-7 | `provisionStaffCredentials` keeps using unguarded `setAppUid`. | Dormant (flag false) and covered by existing tests; guarding it needs a rule for "list not loaded yet" that must not break Add Staff. Owner call Q-RB-4. |
+| D-8 | The provisioning-unavailable wording is unchanged. | Both messages already say login access comes later. Revisit in RA3 when the flag flips. |
+
+**Owner calls:** Q-RB-1 unlink/relink in RA1b-2? Q-RB-2 changing a login to staff in Team members requires a profile (today only the notice covers it)? Q-RB-3 accept pick-only (D-1)? Q-RB-4 guard the Add Staff path against one login on two profiles?
+
+## RA1b-2 design (2026-12-02)
+Owner answers to the RA1b calls: **Q-RB-1** unlink/relink yes; **Q-RB-3** pick-only invite accepted; **Q-RB-2** option (c), refuse a role change to staff until linked ("correct solution, no shortcuts"); **Q-RB-4** guard the Add Staff path. Branch `feat/2026-12-02-ra1b2-unlink-and-role-guard`, stacked on RA1b (#232). Plan `plans/2026-12-02-ra1b2-unlink-and-role-guard.md`, test plan `test-plans/2026-12-02-ra1b2-unlink-and-role-guard-test-plan.md`, Skill 204.
+
+**Honest note on (c).** A role change and a link are two documents in two places (Firestore member doc, staff doc), so "refuse until linked" cannot be one atomic step on the client. It is built as: the rule lives in the ONE place a role is written (`updateMemberRole` refuses `staff` unless a profile points at the login and the roster is complete), and the Team members flow satisfies it by **linking first, then writing the role, and undoing the link if the role write fails**. Failure states: link first leaves a linked manager (harmless, listed in the section, freed by Unlink); role first would leave a staff login with no profile, the exact state the rule exists to prevent. The atomic fix is a server op that takes the role and the `staffId` together (RA2/RA3, KNOWN-ISSUES 229).
+
+| ID | Decision | Trade-off |
+|---|---|---|
+| D-9 | One section "Staff profile links" lists every staff login (linked or not) and any member a profile points at, each with Link to profile or Change. Replaces the RA1b "without a profile" block. | Always visible when there is a staff login, so one more section; but it answers "who is linked to whom", and a manager who used to be staff keeps a profile only this section can free. |
+| D-10 | Change = clear the OLD link first, then set the new one; a refusal after the first write restores the old link. | Two writes. Clear-first leaves, at worst, an unlinked login (visible, Orders notice, red row). Set-first could leave one login on two profiles (wrong orders, and a profile delete would remove the login's access). The target is checked as free before anything is written. |
+| D-11 | Unlink, Change and Make staff ask for a confirmation naming both sides; a first Link does not. | A first link starts from "nothing"; the sheet already names the login and the picker starts on a placeholder. The others take something away or change who sees whose orders. |
+| D-12 | Unlink needs no complete roster; Link, Change and Make staff do. | Letting go claims nothing new; taking a profile cannot be proven free on a partial list. |
+| D-13 | Add Staff stamps through `linkAppUid`; if the login is already on another profile, or the list is loading, the new profile is saved WITHOUT a link and the owner is told where to finish (Team members, Staff profile links). | The duplicate profile stays unlinked until the owner deletes it (safe: it holds no login). Stamping anyway would put one login on two profiles. |
+| D-14 | The role box for an unlinked member opens the sheet in "role" mode and puts the box back on the real role. A member whose state is "unknown" (list loading) takes the plain confirm and the service refuses with the loading text. | Confirm-then-refuse in a rare window, instead of a second special path. |
+| D-15 | The writer of `appUid` is `setAppUid` (fresh profile only, kept for its own tests) plus the guarded `linkAppUid` / `unlinkAppUid`; a source pin fails if any other file writes it. | A pin is only as good as its regex; it also catches `.appUid =` anywhere in `qml/`. |
+
+**Still open (KNOWN-ISSUES 229, 231 stay; 232 to 234 new).**
+

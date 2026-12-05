@@ -5654,3 +5654,50 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 
 **The check:** `cd functions && node --test test/adjustFlow.test.js` is 25/25; `node --test` is 2634/2634.
 
+
+## Skill 203: A link between two records is checked as a pair against the WHOLE list, written only after the check, and offered through a picker that starts on nothing
+
+**Why:** RA1b. A staff login sees only the orders of the staff profile whose `appUid` is its uid. The link was stamped silently, overwrote anything, and was missing for invites and hand-made logins.
+
+**Rules:**
+1. One pure helper owns the rule (`StaffLinkPolicy.checkLink`): free profile, free login, the same pair again is a no-op success. Every writer calls it; none re-implements it.
+2. Uniqueness cannot be proven on a partial list. Refuse until the list is complete, and say "still loading", never "none".
+3. Check BEFORE the network call, stamp AFTER it, and when the stamp is refused say the member exists and where to finish (the Team members block). Do not claim success, do not undo the member.
+4. A picker for a link that decides who sees whose data starts on a placeholder, never on a row. Clear the pick when the list really changes (compare the list, not the reload), so an index never points at a different person.
+5. The writer returns the result and writes only on `ok && !already`; the second tap writes nothing.
+6. Reuse the existing capability (`inviteMembers`) unless behaviour differs; a new table row needs a server mirror and parity test.
+7. Run the real function bodies against stubs (invite, link, store) and pin the ORDER (check < network < stamp) by index in the source.
+8. Name what is left open: no unlink, not atomic, client-only enforcement (RA2).
+
+**The check:** `node --test functions/test/staffLinkPolicy.test.js` (53 cases); `tests/tst_StaffLinkPolicy.qml`, `tests/tst_StaffStore_link.qml` in CI. On a device: `test-plans/2026-12-01-ra1b-staff-profile-link-test-plan.md`.
+
+## Skill 204: When a rule spans two documents the client cannot make atomic, enforce it at the single writer, order the writes by their failure, and undo the first if the second fails
+
+**Why:** RA1b-2. "No staff login without a staff profile" spans a member doc (role) and a staff doc (link). Two screens could break it (a role change, Add Staff), and no client step can write both at once.
+
+**Rules:**
+1. Put the refusal in the ONE function that writes the value (`updateMemberRole` refuses staff without a link), not in each screen. A screen that forgets the check then cannot create the bad state; the screen's job is only to make the rule easy to satisfy (the pick sheet).
+2. Order the writes so the half-done state is the harmless one. Make staff: link first (worst case a linked manager). Change profile: clear first (worst case an unlinked login that is visible). The opposite orders leave a staff login with no profile, or one login on two profiles.
+3. If the second write fails, undo the first, but only what THIS call wrote (an already-linked pair is not unlinked).
+4. Judge the target before writing anything (`checkRelink` treats the old link as already gone); after the first write a refusal restores the old link.
+5. A callback `done(ok)` on the shared writer must fire exactly once on every path, and be optional; pin that on every branch.
+6. Letting go needs no complete list; claiming something does.
+7. Remove a field with a whole-doc replace under a before-check, never by writing an empty string: the server replaces the doc, so the field really goes and a stale device conflicts.
+8. Pin who may write the field: one source test fails if any other file writes `appUid`.
+9. Name what stays non-atomic (KNOWN-ISSUES 229, 233) and the real fix (one server op).
+
+**The check:** `node --test functions/test/staffLinkChange.test.js` (48 cases), `tests/tst_StaffLinkPolicy.qml`, `tests/tst_StaffStore_link.qml` in CI; device: `test-plans/2026-12-02-ra1b2-unlink-and-role-guard-test-plan.md`.
+
+## Skill 205: When a rule pairs two records, give every way the pair can end a release path, and keep nested sheets on the Back and close paths of their owner
+
+**Why:** PR #232 review sweep. RA1b made "one profile, one login" a rule (a taken profile is hidden from the picker). The rule had a way in (link) and a way to move (change, unlink) but not the way the login simply goes away: removing the member left the profile "taken" forever, with no row to free it, and a later profile delete ran the account cleanup on a stale uid.
+
+**Rules:**
+1. For a pairing rule, list every event that ends one side (remove, suspend, role change, delete of the other record) and decide for each: release, keep, or refuse. An unlisted event is a leak. Do the release after the ending write really succeeded, never before.
+2. Release only what the loaded data can prove. Say what an unloaded list leaves behind (KNOWN-ISSUES 236) instead of guessing.
+3. A control that shows a value the user picked must go back to the real value on EVERY path (cancel, refuse, sheet instead of write), not only the path that opens a sheet. Rebind once on the shared path (`currentIndex = Qt.binding(...)`), after the handler has captured what was picked.
+4. A sheet opened from inside another sheet is its own popup: it needs its own place in Back (`consumeBack()` on the owner, `handleBack()` on the child: confirm first, then the sheet) and must close when the owner closes (`onClosed`).
+5. Pass a display name as its own field. Never cut it back out of a label.
+6. Pin each QML-only fix with a source test and prove it with a mutant that removes it.
+
+**The check:** `node --test functions/test/staffLinkSweep.test.js` (13 cases), `tests/tst_StaffLinkPolicy.qml` in CI; device: `test-plans/2026-12-02-ra1b-sweep-test-plan.md`.

@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import "../components"
 import "../helper/StaffScope.js" as StaffScope
+import "../helper/StaffLinkPolicy.js" as StaffLinkPolicy
 
 QtObject {
     id: root
@@ -356,6 +357,29 @@ QtObject {
         arr[idx].appUid = appUid
         staff = arr
         Gateway.recordMutation("staff", staffId, "update", before, arr[idx])
+    }
+
+    // RA1b: tie a login to a staff profile by hand (Invite staff, Team members > Link to profile). Unlike setAppUid, which
+    // the new-staff provisioning path calls on a profile it just made, this refuses a profile that already holds a link,
+    // a login already linked elsewhere, and a roster that has not fully loaded (StaffLinkPolicy.checkLink). Returns that result.
+    function linkAppUid(staffId, appUid) {
+        const r = StaffLinkPolicy.checkLink(staff, listComplete, staffId, appUid)
+        if (r.ok && !r.already) setAppUid(staffId, appUid)
+        return r
+    }
+
+    // RA1b-2: let a profile go of its login (Unlink, and the first half of Change profile). The doc is replaced whole under the
+    // gateway's before-check, so the field really disappears and a second device holding a stale copy gets a conflict, not an overwrite.
+    function unlinkAppUid(staffId, appUid) {
+        const r = StaffLinkPolicy.checkUnlink(staff, staffId, appUid)
+        if (!r.ok) return r
+        const idx = findIndexById(staffId)
+        const arr = _clone()
+        const before = Object.assign({}, arr[idx])
+        delete arr[idx].appUid
+        staff = arr
+        Gateway.recordMutation("staff", staffId, "update", before, arr[idx])
+        return r
     }
 
     function clear() {
