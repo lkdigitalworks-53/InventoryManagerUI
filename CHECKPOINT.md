@@ -10,13 +10,15 @@
 - [x] 1. Read memory, cloned, read the role-access design (RA1a/RA1b/RA1b-2 built), `docs/ROLE-ACCESS.md`, `RolePolicy.js`, the server endpoints, every client write call site, `CompletionPlan`/`RestockPlan`/`AdjustPlan` op shapes, the e2e seed.
 - [x] 2. Baseline: `npm ci` in `functions/`, full functions suite 2742/2742 green before any change.
 - [x] 3. Scope call: RA2 is cut in three (RA2a this turn, RA2b, RA2c). Reasons in the design section.
-- [ ] 4. Design section "RA2a design" (decisions D-RA2-1..), owner calls.
-- [ ] 5. `functions/lib/rolePolicy.js` (table, `can`, `writeDenied`, `operationDenied`, `canRaiseStock`).
-- [ ] 6. `functions/index.js`: every endpoint that carries a write asks the table; `isOwnerOrAdmin` / `canAdjustOrders` gone.
-- [ ] 7. Tests: parity (client table == server table), unit rules, handler tests per endpoint x role, regression (staff sales still pass), monkey; fix the tests the new gates change.
-- [ ] 8. E2E seed: an admin identity for the conflict-generator tests that wrote as staff (3 QML e2e files).
-- [ ] 9. Docs: design, test plan + index, ROLE-ACCESS rows, SECURITY.md, KNOWN-ISSUES, Skill, README, AGENTS, STATUS.
-- [ ] 10. Full functions suite green, commit (email in message), push, open PR, read CI.
+- [x] 4. Design section "RA2a design" (decisions D-RA2-1..), owner calls.
+- [x] 5. `functions/lib/rolePolicy.js` (table, `can`, `writeDenied`, `operationDenied`, `canRaiseStock`).
+- [x] 6. `functions/index.js`: every endpoint that carries a write asks the table; `isOwnerOrAdmin` / `canAdjustOrders` gone.
+- [x] 7. Tests (functions 2789/2789, 10/10 mutants): parity (client table == server table), unit rules, handler tests per endpoint x role, regression (staff sales still pass), monkey; fix the tests the new gates change.
+- [x] 8. E2E seed: an admin identity for the conflict-generator tests that wrote as staff (3 QML e2e files).
+- [x] 9. Docs: design, test plan + index, ROLE-ACCESS rows, SECURITY.md, KNOWN-ISSUES, Skill, README, AGENTS, STATUS.
+- [x] 10a. Full functions suite green (2789/2789), code pushed (`eb0303b`), docs committed.
+- [ ] 10b. Push docs, open PR, read CI, record it in test plan section 5.
+- [ ] 11. Owner: veto D-RA2-1..8, answer Q-RA2-1 (manager import) and Q-RA2-2.
 
 ## Next (after this PR)
 RA2b: staff seller binding (a staff token may create/update only orders sold by its own linked profile), completed-order guard (KNOWN-ISSUES 183), supplier / transaction write shape. RA2c: `provisionMember` takes `staffId` (KNOWN-ISSUES 229, 231, 233), rules read scope. RA3: flip `provisioningAvailable`, first-login password change, workspace refusal. RA4: button pass, cross-actor E2E, two-device test plan.

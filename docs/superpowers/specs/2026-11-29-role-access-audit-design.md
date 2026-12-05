@@ -30,6 +30,7 @@ Its non-goal "multi-tenant switching UI" is what this doc now challenges (sectio
 ## Status (2026-11-30)
 - RA0 done. **RA1a built** (plan `plans/2026-11-30-ra1a-role-policy-staff-link.md`, test plan `test-plans/2026-11-30-ra1a-role-policy-test-plan.md`, Skill 197): one role table, manager restock, unlinked-staff notice and refusal, name-match deleted, fail-closed empty role.
 - **RA1b built 2026-12-01** (branch `feat/2026-12-01-ra1b-staff-profile-link`, section "RA1b design" below): a staff invite must name a free profile; "Link to profile" for existing staff logins. Create-in-invite, unlink and the provisioning wording are NOT in it (see the section).
+- **RA2a built 2026-12-03** (branch `feat/2026-12-03-ra2a-server-role-table`, section "RA2a design" below): one server role table and the write gates that cannot break a staff sale. RA2b (seller binding, completed orders, supplier and transaction shapes) and RA2c (atomic staff link, read scope) are next.
 - RA2 writes-only enforcement, RA3 logins + the one-workspace refusal (`already-in-another-workspace`, leave and cleanup fixes), RA4 rest of the button pass.
 - Correction to RA-F8: the "Staff added" message does say login access is not enabled yet (`_provisionErrorMessage`), so it is not silent. The real gap is that nothing links the login later; that is RA1b's "Link to profile". RA-F7 (manager sees salary?) is still unchecked (RA4). M5 is already in KNOWN-ISSUES ("users delete denied by rules").
 
@@ -195,3 +196,22 @@ Owner answers to the RA1b calls: **Q-RB-1** unlink/relink yes; **Q-RB-3** pick-o
 
 **Still open (KNOWN-ISSUES 229, 231 stay; 232 to 234 new).**
 
+
+
+## RA2a design (2026-12-03)
+Scope: Q-RA-2 and Q-RA-6 (server enforcement of WRITES; reads stay open). RA2 as one slice does not fit a turn and the second half needs owner calls, so it is cut in three. **RA2a (this):** `functions/lib/rolePolicy.js`, a copy of the phone's table pinned equal by test, and every write endpoint asks it. **RA2b:** staff may touch only orders sold by their own linked profile (needs a staff-doc lookup by `appUid` inside the write), completed-order guard (KNOWN-ISSUES 183), supplier / transaction / batch-cost write shapes. **RA2c:** `provisionMember` takes `staffId` (229, 233), read scope. Plan `plans/2026-12-03-ra2a-server-role-table.md`, test plan `test-plans/2026-12-03-ra2a-server-role-table-test-plan.md`, Skill 207.
+
+**What is true today (read from source):** the gateway held four separate role literals (`isOwnerOrAdmin`, `isOwnerAdminOnlyWrite`, `canAdjustOrders`, `canManagePhotos`) and only a staff delete, the tombstone, a product delete and one op type were gated. A staff token could edit a product price, a salary, an `appUid`, delete an order, or add stock through `recordDelta`, a restock operation or a batch create. `recordMutationsBatch` (the import, caller: `ImportPreviewDialog` only) had no role check beyond that list.
+
+| ID | Decision (taken by default, owner may veto) | Trade-off |
+|---|---|---|
+| D-RA2-1 | Cut RA2 in three (above). | Longer arc, but each cut is verifiable; RA2b needs the seller-binding design and the staff lookup inside a transaction, a different risk. |
+| D-RA2-2 | The server table is a copy of `RolePolicy.js`, pinned equal by `serverRolePolicy.test.js` (every capability, every role, same order). | Two files to edit per change, but a drift fails a test. A shared JSON needs a build step the repo does not have (design approach 3). |
+| D-RA2-3 | The write rule is by entity and action, not by screen: staff docs and `removed_staff` need `manageStaff`, `inventory` needs `manageInventory`, an order delete needs `deleteOrders`. | Coarse on purpose: it matches the matrix rows. Finer rules (which fields) are RA2b. |
+| D-RA2-4 | "Raises stock" = any positive delta on `inventory` or `stock_batch`, or a `stock_batch` write whose `qtyRemaining` goes above its `before`. Needs ANY of restock, adjustOrders, deleteOrders. | A sale only lowers, so staff sales are untouched (checked against `CompletionPlan`). Any-of means moving one capability later cannot lock a flow out or let staff in through the other two. Cost: over-blocks a hypothetical staff flow that raises stock (none found; device step D-12). |
+| D-RA2-5 | Operation types carry their own capability: `addProduct` manageInventory, `restock` restock, `adjustOrder` adjustOrders. `completeOrder` and `createOrder` have none yet. | The type check is cheap and early; the per-op rules still run on every op, so a staff completion cannot carry a rider. |
+| D-RA2-6 | `recordMutationsBatch` needs `importExport`, then per-item rules, EXCEPT a product create or update stays allowed (a manager's import still adds products). | Keeps the open owner call KNOWN-ISSUES 188 honest: the server cannot tell an import from an edit on that endpoint. The edit path (`recordMutation`, operations) is closed. |
+| D-RA2-7 | One 403 `role-not-allowed` for every refusal, after validation (a malformed request is a 400 for every role), before any read or write. The missing capability goes to the log only. | The client learns nothing new; the log has uid, role, endpoint, capability. |
+| D-RA2-8 | A non-object entry in an op list or a batch is refused (`invalid-write`), not skipped. | Validated requests never hold one; fail closed. |
+
+**Owner calls:** Q-RA2-1 should a manager's products import be refused too (the server then needs a client change: managers lose product import)? Q-RA2-2 `recordDelta` for `order` and `transaction` is still open to every role: accept until RA2b?
