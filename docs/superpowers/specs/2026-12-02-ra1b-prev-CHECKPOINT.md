@@ -14,7 +14,7 @@ RA0 done. RA1a merged (#228). IE1 merged (#229). **RA1b in progress (this branch
 - [x] 4. UI: invite sheet profile picker (placeholder first, clears on real list change), `LinkProfileSheet.qml`, Team members "Staff logins without a staff profile" block, `Logic.qml`/`Main.qml` wiring.
 - [x] 5. Tests: `functions/test/staffLinkPolicy.test.js` 53 cases RUN pass; functions suite 2608/2608, CI scripts 1254/1254 RUN; 26/26 hand mutants killed; QML twins `tests/tst_StaffLinkPolicy.qml`, `tests/tst_StaffStore_link.qml` written, CI only.
 - [x] 6. Code pushed (first commit). CI: check after the docs push.
-- [x] 7. Docs: design section (D-1..D-8, Q-RB-1..4), plan, test plan (+ index), KNOWN-ISSUES 202-208, ROLE-ACCESS, Skill 199 + index, README, AGENTS.
+- [x] 7. Docs: design section (D-1..D-8, Q-RB-1..4), plan, test plan (+ index), KNOWN-ISSUES 225-231, ROLE-ACCESS, Skill 203 + index, README, AGENTS.
 - [ ] 8. Owner: device steps (test plan), answer open calls.
 
 ## Decisions taken (owner may veto)

@@ -159,7 +159,7 @@ say if you want it in.
 
 
 ## RA1b design (2026-12-01)
-Scope: Q-RA-5 A3, client only, dormant parts and one part testable now. Plan `plans/2026-12-01-ra1b-staff-profile-link.md`, test plan `test-plans/2026-12-01-ra1b-staff-profile-link-test-plan.md`, Skill 199.
+Scope: Q-RA-5 A3, client only, dormant parts and one part testable now. Plan `plans/2026-12-01-ra1b-staff-profile-link.md`, test plan `test-plans/2026-12-01-ra1b-staff-profile-link-test-plan.md`, Skill 203.
 
 **What is true today (read from source):** Add Staff already creates the profile and the login together and stamps `appUid` after the server answers. Invite by UID makes a member with no profile, which is how RA-F1 happens. A login made by hand in the console has no profile either. `StaffStore.setAppUid` overwrites silently, and `findByAppUid` takes the first match, so two profiles with one login would pick one at random.
 
@@ -179,9 +179,9 @@ Scope: Q-RA-5 A3, client only, dormant parts and one part testable now. Plan `pl
 **Owner calls:** Q-RB-1 unlink/relink in RA1b-2? Q-RB-2 changing a login to staff in Team members requires a profile (today only the notice covers it)? Q-RB-3 accept pick-only (D-1)? Q-RB-4 guard the Add Staff path against one login on two profiles?
 
 ## RA1b-2 design (2026-12-02)
-Owner answers to the RA1b calls: **Q-RB-1** unlink/relink yes; **Q-RB-3** pick-only invite accepted; **Q-RB-2** option (c), refuse a role change to staff until linked ("correct solution, no shortcuts"); **Q-RB-4** guard the Add Staff path. Branch `feat/2026-12-02-ra1b2-unlink-and-role-guard`, stacked on RA1b (#232). Plan `plans/2026-12-02-ra1b2-unlink-and-role-guard.md`, test plan `test-plans/2026-12-02-ra1b2-unlink-and-role-guard-test-plan.md`, Skill 200.
+Owner answers to the RA1b calls: **Q-RB-1** unlink/relink yes; **Q-RB-3** pick-only invite accepted; **Q-RB-2** option (c), refuse a role change to staff until linked ("correct solution, no shortcuts"); **Q-RB-4** guard the Add Staff path. Branch `feat/2026-12-02-ra1b2-unlink-and-role-guard`, stacked on RA1b (#232). Plan `plans/2026-12-02-ra1b2-unlink-and-role-guard.md`, test plan `test-plans/2026-12-02-ra1b2-unlink-and-role-guard-test-plan.md`, Skill 204.
 
-**Honest note on (c).** A role change and a link are two documents in two places (Firestore member doc, staff doc), so "refuse until linked" cannot be one atomic step on the client. It is built as: the rule lives in the ONE place a role is written (`updateMemberRole` refuses `staff` unless a profile points at the login and the roster is complete), and the Team members flow satisfies it by **linking first, then writing the role, and undoing the link if the role write fails**. Failure states: link first leaves a linked manager (harmless, listed in the section, freed by Unlink); role first would leave a staff login with no profile, the exact state the rule exists to prevent. The atomic fix is a server op that takes the role and the `staffId` together (RA2/RA3, KNOWN-ISSUES 206).
+**Honest note on (c).** A role change and a link are two documents in two places (Firestore member doc, staff doc), so "refuse until linked" cannot be one atomic step on the client. It is built as: the rule lives in the ONE place a role is written (`updateMemberRole` refuses `staff` unless a profile points at the login and the roster is complete), and the Team members flow satisfies it by **linking first, then writing the role, and undoing the link if the role write fails**. Failure states: link first leaves a linked manager (harmless, listed in the section, freed by Unlink); role first would leave a staff login with no profile, the exact state the rule exists to prevent. The atomic fix is a server op that takes the role and the `staffId` together (RA2/RA3, KNOWN-ISSUES 229).
 
 | ID | Decision | Trade-off |
 |---|---|---|
@@ -193,5 +193,5 @@ Owner answers to the RA1b calls: **Q-RB-1** unlink/relink yes; **Q-RB-3** pick-o
 | D-14 | The role box for an unlinked member opens the sheet in "role" mode and puts the box back on the real role. A member whose state is "unknown" (list loading) takes the plain confirm and the service refuses with the loading text. | Confirm-then-refuse in a rare window, instead of a second special path. |
 | D-15 | The writer of `appUid` is `setAppUid` (fresh profile only, kept for its own tests) plus the guarded `linkAppUid` / `unlinkAppUid`; a source pin fails if any other file writes it. | A pin is only as good as its regex; it also catches `.appUid =` anywhere in `qml/`. |
 
-**Still open (KNOWN-ISSUES 206, 208 stay; 209 to 211 new).**
+**Still open (KNOWN-ISSUES 229, 231 stay; 232 to 234 new).**
 

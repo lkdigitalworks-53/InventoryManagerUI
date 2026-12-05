@@ -10,7 +10,7 @@
 - [x] 3. UI: `LinkProfileSheet` modes link/change/role + Unlink; Team members "Staff profile links" section (all staff logins + anyone a profile points at); role box opens the sheet for an unlinked member and restores the real role.
 - [x] 4. Tests: `functions/test/staffLinkChange.test.js` 48 cases RUN; functions suite 2656/2656, scripts 1254/1254 RUN; 27/27 mutants killed; QML twins extended (CI only). Existing pins updated (staffLinkPolicy WIRE-06/07/08/11, pickerS5e3b memberLabel count 3->4).
 - [x] 5. Code pushed. PR (base = #232 branch) and CI: see below.
-- [x] 6. Docs: design D-9..D-15, plan, test plan (+index), KNOWN-ISSUES 202/203/205 fixed, 204 decided, 209-211 new, ROLE-ACCESS, Skill 200 + index, README, AGENTS.
+- [x] 6. Docs: design D-9..D-15, plan, test plan (+index), KNOWN-ISSUES 225/226/228 fixed, 227 decided, 232-234 new, ROLE-ACCESS, Skill 204 + index, README, AGENTS.
 - [ ] 7. Owner: device steps, CI.
 
 ## Residual risks named

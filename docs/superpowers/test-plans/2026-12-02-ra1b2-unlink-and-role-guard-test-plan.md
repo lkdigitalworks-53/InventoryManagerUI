@@ -43,7 +43,7 @@ Prerequisites: dev tenant, owner login. Staff profiles Asha, Ravi, Meena (Add st
 10. As a **manager** login, open Team members if reachable: no section.
 11. Two devices: on both open Change for Staff One. Device A moves it to Meena. Device B (stale) moves it to Ravi: the result is a refusal or a conflict, never a login on two profiles. Observe and report the message.
 ### Edge
-12. Staff One linked, delete Asha's profile under Staff while still linked: Staff One loses workspace access (existing behaviour, KNOWN-ISSUES 211). Unlink first to keep the login.
+12. Staff One linked, delete Asha's profile under Staff while still linked: Staff One loses workspace access (existing behaviour, KNOWN-ISSUES 234). Unlink first to keep the login.
 13. No free profile left: the sheet says there is no profile without a login; **Change** can still Unlink.
 14. Add Staff (when logins are live, RA3) with the email of an account already on a profile: the new profile is saved WITHOUT a link and the toast says so and points at Team members. Until RA3 this cannot be run.
 15. TalkBack names: "Link Staff One to a staff profile", "Change or unlink the staff profile of Staff One". Largest font: section and sheet do not clip.

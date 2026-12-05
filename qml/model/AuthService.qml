@@ -1030,7 +1030,7 @@ QtObject {
                 // RA1b sweep: a removed login lets go of its staff profile. Left behind, the profile reads "taken" by an account that
                 // can no longer sign in (the picker hides it, no Team members row offers an unlink), and deleting that profile later
                 // would run cleanupStaffAuthDocs on the uid and delete users/{uid} and members/{uid}: the access of the same
-                // account if it was invited back since. Only a profile on the loaded roster can be found; see KNOWN-ISSUES 213.
+                // account if it was invited back since. Only a profile on the loaded roster can be found; see KNOWN-ISSUES 236.
                 const held = StaffLinkPolicy.profileOf(StaffStore.staff, uid)
                 if (held) StaffStore.unlinkAppUid(held.staffId, uid)
                 memberOperationSucceeded("Member removed")

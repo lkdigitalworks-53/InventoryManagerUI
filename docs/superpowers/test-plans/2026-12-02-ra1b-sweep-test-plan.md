@@ -3,7 +3,7 @@
 Branch `feat/2026-12-01-ra1b-staff-profile-link` (PR #232). Standard format (Skill 49). Plan: `plans/2026-12-02-ra1b-sweep.md`. Honesty: Node tests RUN against the real QML text and function bodies; QML twins and the sheets run in real Qt in CI only; nothing was built or seen on a device.
 
 ## 0. What was wrong
-- Removing a member left its staff profile linked: the profile could never be picked again, and deleting it later deleted the account docs of the same uid (even after an invite back). KNOWN-ISSUES 212.
+- Removing a member left its staff profile linked: the profile could never be picked again, and deleting it later deleted the account docs of the same uid (even after an invite back). KNOWN-ISSUES 235.
 - The role box showed a role the member did not have after a cancelled confirm or a refused change.
 - Android Back with the link sheet open closed the Team members sheet under it and left the link sheet floating; a workspace change did the same.
 - The confirm text got the profile name by splitting the picker label.
@@ -36,7 +36,7 @@ Prerequisites: as the RA1b-2 plan (dev tenant, owner, profiles Asha, Ravi, Meena
 5. Open Change, press Android Back: only the sheet closes, Team members stays. With the confirm open: Back closes the confirm first.
 ### Edge
 6. Staff name containing " · " (for example `A · B`): the Change confirm names `A · B`, not `A`.
-7. Remove a login while the staff list is still loading (right after sign-in): removal succeeds; the profile may stay linked (KNOWN-ISSUES 213). Report what the Team members section shows.
+7. Remove a login while the staff list is still loading (right after sign-in): removal succeeds; the profile may stay linked (KNOWN-ISSUES 236). Report what the Team members section shows.
 8. Switch workspace (access "moved") with the link sheet open: it closes with the rest.
 ### Monkey
 9. Flip the role box between roles 20 times on linked, unlinked and manager rows: the box always ends on the real role, at most one sheet or confirm open, no crash. Remove two members quickly: both profiles freed, no crash.

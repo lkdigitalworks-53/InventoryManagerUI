@@ -5655,7 +5655,7 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 **The check:** `cd functions && node --test test/adjustFlow.test.js` is 25/25; `node --test` is 2634/2634.
 
 
-## Skill 199: A link between two records is checked as a pair against the WHOLE list, written only after the check, and offered through a picker that starts on nothing
+## Skill 203: A link between two records is checked as a pair against the WHOLE list, written only after the check, and offered through a picker that starts on nothing
 
 **Why:** RA1b. A staff login sees only the orders of the staff profile whose `appUid` is its uid. The link was stamped silently, overwrote anything, and was missing for invites and hand-made logins.
 
@@ -5671,7 +5671,7 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 
 **The check:** `node --test functions/test/staffLinkPolicy.test.js` (53 cases); `tests/tst_StaffLinkPolicy.qml`, `tests/tst_StaffStore_link.qml` in CI. On a device: `test-plans/2026-12-01-ra1b-staff-profile-link-test-plan.md`.
 
-## Skill 200: When a rule spans two documents the client cannot make atomic, enforce it at the single writer, order the writes by their failure, and undo the first if the second fails
+## Skill 204: When a rule spans two documents the client cannot make atomic, enforce it at the single writer, order the writes by their failure, and undo the first if the second fails
 
 **Why:** RA1b-2. "No staff login without a staff profile" spans a member doc (role) and a staff doc (link). Two screens could break it (a role change, Add Staff), and no client step can write both at once.
 
@@ -5684,17 +5684,17 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 6. Letting go needs no complete list; claiming something does.
 7. Remove a field with a whole-doc replace under a before-check, never by writing an empty string: the server replaces the doc, so the field really goes and a stale device conflicts.
 8. Pin who may write the field: one source test fails if any other file writes `appUid`.
-9. Name what stays non-atomic (KNOWN-ISSUES 206, 210) and the real fix (one server op).
+9. Name what stays non-atomic (KNOWN-ISSUES 229, 233) and the real fix (one server op).
 
 **The check:** `node --test functions/test/staffLinkChange.test.js` (48 cases), `tests/tst_StaffLinkPolicy.qml`, `tests/tst_StaffStore_link.qml` in CI; device: `test-plans/2026-12-02-ra1b2-unlink-and-role-guard-test-plan.md`.
 
-## Skill 201: When a rule pairs two records, give every way the pair can end a release path, and keep nested sheets on the Back and close paths of their owner
+## Skill 205: When a rule pairs two records, give every way the pair can end a release path, and keep nested sheets on the Back and close paths of their owner
 
 **Why:** PR #232 review sweep. RA1b made "one profile, one login" a rule (a taken profile is hidden from the picker). The rule had a way in (link) and a way to move (change, unlink) but not the way the login simply goes away: removing the member left the profile "taken" forever, with no row to free it, and a later profile delete ran the account cleanup on a stale uid.
 
 **Rules:**
 1. For a pairing rule, list every event that ends one side (remove, suspend, role change, delete of the other record) and decide for each: release, keep, or refuse. An unlisted event is a leak. Do the release after the ending write really succeeded, never before.
-2. Release only what the loaded data can prove. Say what an unloaded list leaves behind (KNOWN-ISSUES 213) instead of guessing.
+2. Release only what the loaded data can prove. Say what an unloaded list leaves behind (KNOWN-ISSUES 236) instead of guessing.
 3. A control that shows a value the user picked must go back to the real value on EVERY path (cancel, refuse, sheet instead of write), not only the path that opens a sheet. Rebind once on the shared path (`currentIndex = Qt.binding(...)`), after the handler has captured what was picked.
 4. A sheet opened from inside another sheet is its own popup: it needs its own place in Back (`consumeBack()` on the owner, `handleBack()` on the child: confirm first, then the sheet) and must close when the owner closes (`onClosed`).
 5. Pass a display name as its own field. Never cut it back out of a label.
