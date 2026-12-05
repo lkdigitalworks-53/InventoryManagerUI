@@ -12,9 +12,9 @@
 - [x] 3. Design written (D-AB-1..5), including the write-budget gap found while tracing the new op shape.
 - [x] 4. `AdjustPlan.js`: pair per damaged product (zero delta, no floor, no batch credit), none for deleted product or no productId; `_writeBudget` + `MAX_TXN_WRITES`.
 - [x] 5. Tests: B-4 changed, B-4b..e, R-9, R-10 (Node 49/49 against the real server); QML twin +3 functions (harness 17/17). 13 hand mutants, 13 killed. Full functions suite 2640/2640.
-- [x] 6. Docs: design, test plan + index, Skill 203 (+ index), KNOWN-ISSUES 225-227, STATUS section 28, AGENTS, README, AO3a design prerequisite marked done.
+- [x] 6. Docs: design, test plan + index, Skill 206 (+ index), KNOWN-ISSUES 239-241, STATUS section 28, AGENTS, README, AO3a design prerequisite marked done.
 - [x] 7. Pushed `3d25417`, PR #236 opened, CI ALL GREEN 6396/6396 (QML 3498, Functions 2640, Rules 129, E2E 129), recorded in the test plan section 5.
-- [ ] 8. Owner: review the PR, veto D-AB-1..5, decide KNOWN-ISSUES 227.
+- [ ] 8. Owner: review the PR, veto D-AB-1..5, decide KNOWN-ISSUES 241.
 
 ## Next
 1. **AO3b** (own PR): wire `DataModel._tryAdjustOrder` + `adjustOrderForImport` to `AdjustFlow` + `recordOperation("adjustOrder", ..., { awaitServer: true })`; delete the old path; rewrite `tst_DataModel_movementKinds`, `tst_DataModel_discountEditTax`, `tst_DataModel_adjustOrderSyncGuard`, `tst_AdjustDiscountRepro`, `tst_OrderMetadataEditPreservesConsumption`, `tst_OrdersStore_applyAdjustment`, `tst_DataModel_deleteGuards`, e2e `tst_ReturnAfterMetadataEditE2E`, `pickerOrder.e2e.test.js`; wiring guard replaces G-2; re-prove C-AO-3. Deploy functions (incl. #231) BEFORE it. Suggested split: AO3b-1 caller + unit-test rewrites, AO3b-2 e2e rewrites.
@@ -27,6 +27,11 @@
 - [x] R2. Ran the Node planner file (49/49) and 11 hand mutants: 2 survived (`>=` at the exact limit, floor of one row).
 - [x] R3. Tests: R-10..R-13 (renamed, real write-count oracle, exact 500, `_writeBudget` alone), QML twin +2 functions and the empty condition. Node 51/51, QML harness 19/19, full functions suite 2642/2642, 16 mutants all killed.
 - [x] R4. Ponytail: one redundant comment deleted. QML linter on the diff: only the file's existing `var` style and one false-positive `ORD-1`.
-- [x] R5. Docs: test plan section 6, KNOWN-ISSUES 228, Skill 203 rules and counts, STATUS section 28 evidence, test-plan index, AGENTS test ids, AO3 wire design sentence.
+- [x] R5. Docs: test plan section 6, KNOWN-ISSUES 242, Skill 206 rules and counts, STATUS section 28 evidence, test-plan index, AGENTS test ids, AO3 wire design sentence.
 - [x] R6. Pushed `bc29d7e`; CI green 6400/6400 (test plan section 6, last line). PR body numbers refreshed.
-- [ ] R7. Owner: veto D-AB-1..5, decide KNOWN-ISSUES 227 and 228.
+- [ ] R7. Owner: veto D-AB-1..5, decide KNOWN-ISSUES 241 and 242.
+
+## Rebase on main (session of 2026-12-03)
+- [x] Rebased the 4 commits of this PR onto main `b21f0a7` (#232 RA1b merged). Conflicts were docs only; CHECKPOINT kept ours. #232 took KNOWN-ISSUES 225-238 and Skills 203-205, so this PR's items are renumbered: KNOWN-ISSUES 225-228 -> 239-242, Skill 203 -> 206. SKILLS-INDEX regenerated (207 skills). Force-with-lease pushed.
+- [x] Renumbered every reference (design, test plan, STATUS, AGENTS, CHECKPOINT).
+- [ ] CI on the rebased head not yet read.

@@ -5714,5 +5714,5 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 5. A product that no longer exists gets no delta (404 for the whole operation): test it next to a line with no productId.
 6. Mutants one per decision (13 here, plus 2 survivors the review sweep found: the exact limit and the floor of one row; all killed), and run the old source against the new tests.
 
-**The check:** `cd functions && node --test test/adjustPlan.test.js` is 51/51; `node --test` is 2642/2642.
+**The check:** `cd functions && node --test test/adjustPlan.test.js` is 51/51; `node --test` is 2756/2756.
 

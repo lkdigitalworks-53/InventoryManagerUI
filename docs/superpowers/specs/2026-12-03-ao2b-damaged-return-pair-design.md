@@ -17,5 +17,5 @@ The server (#231) accepts a damaged return as ONE stock delta that names `sales_
 ## 3. What did not change
 Batches (a damaged unit is not sellable: no credit), the `return` ledger row, the refund arithmetic, restock and empty-condition returns, exchanges, price and discount rows, the order doc, `reflect`. Old B-4 changed; every other planner test passed untouched.
 
-## 4. Found, not fixed (KNOWN-ISSUES 225-227)
+## 4. Found, not fixed (KNOWN-ISSUES 239-241)
 The loss row's value comes from the product's cost price (`price` on the inventory doc, server-stamped); a product with no cost price books a 0-value loss. The server still does not compare the pair's quantity with the order (222a). AO3b's UI must not say "not restocked" for a damaged return.
