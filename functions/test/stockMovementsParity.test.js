@@ -17,7 +17,7 @@ const src = fs.readFileSync(file, 'utf8');
 assert.match(src, /^\.pragma library\s*$/m, 'helper must stay a pragma library file');
 const ctx = {};
 vm.runInNewContext(src.replace(/^\.pragma library\s*$/m, '') +
-  '\nthis.api = { KIND_DIRECTION, MAX_MOVEMENTS, MAX_REASON, EPSILON, hasMovements, make, validate, canCoalesce, mergeMovements };', ctx);
+  '\nthis.api = { KIND_DIRECTION, MAX_MOVEMENTS, MAX_REASON, EPSILON, hasMovements, make, validate, canCoalesce, mergeMovements, editReasonProblem, joinReasons };', ctx);
 // values come from another realm: JSON round trip gives plain objects strict deepEqual accepts
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const H = ctx.api;
@@ -206,4 +206,30 @@ test('SM-10 seeded monkey: 4000 random delta calls, client and server never disa
     if (s.ok) accepted++;
   }
   assert.ok(accepted > 100, 'monkey must reach the accept branch (' + accepted + ')');
+});
+
+// ── P1 F1: Edit Product stock decrease needs a reason. The client refuses BEFORE queuing because the server's 400
+// would be terminal and lose the queued edit, so the two predicates must agree on every input.
+test('SM-F1-1 editReasonProblem agrees with the server checkStockReason on a table of (before, after, reason)', () => {
+  const stocks = [0, 1, 2, 5, 5.5, 0.1 + 0.2, 0.3, -1, undefined, null, NaN, '5'];
+  const reasons = [undefined, null, '', ' ', 'ab', 'abc', ' abc ', '\u200b\u200b\u200b', '\u0000\u0000\u0000', 'a b', 'x'.repeat(500)];
+  let n = 0;
+  for (const b of stocks) for (const a of stocks) for (const r of reasons) {
+    const server = ML.checkStockReason('inventory', 'update', { stock: b }, { stock: a }, r);
+    const client = H.editReasonProblem(b, a, r);
+    assert.equal(client === '', server.ok, JSON.stringify({ b, a, r }));
+    n++;
+  }
+  assert.ok(n > 1000);
+});
+
+test('SM-F1-2 joinReasons: distinct, trimmed, joined, capped at the server limit, no lone surrogate', () => {
+  assert.equal(H.joinReasons('a b', 'c d'), 'a b; c d');
+  assert.equal(H.joinReasons('x y', 'x y'), 'x y');
+  assert.equal(H.joinReasons(undefined, ' x '), 'x');
+  const cut = H.joinReasons('a'.repeat(499), '\ud83d\ude00 more');
+  assert.ok(cut.length <= ML.MAX_REASON);
+  assert.ok(!/[\ud800-\udbff]$/.test(cut));
+  // whatever it returns, the server takes it
+  assert.equal(ML.checkStockReason('inventory', 'update', { stock: 5 }, { stock: 1 }, cut).ok, true);
 });

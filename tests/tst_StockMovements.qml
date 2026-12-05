@@ -271,4 +271,39 @@ TestCase {
         compare(SM.mergeMovements(a, undefined).length, 1)
         compare(SM.mergeMovements(undefined, undefined).length, 0)
     }
+
+    // ── P1 F1: Edit Product stock decrease needs a reason (mirror of movementLogic.checkStockReason) ──
+    function test_editReasonProblem_only_a_decrease_needs_a_reason() {
+        compare(SM.editReasonProblem(10, 7, ""), "reason-required")
+        compare(SM.editReasonProblem(10, 7, "ab"), "reason-required")
+        compare(SM.editReasonProblem(10, 7, " abc "), "")
+        compare(SM.editReasonProblem(10, 12, ""), "")
+        compare(SM.editReasonProblem(10, 10, ""), "")
+        compare(SM.editReasonProblem(0.3, 0.1 + 0.2, ""), "", "float noise is not a decrease")
+    }
+    function test_editReasonProblem_invisible_and_non_string_reasons_do_not_count_edge() {
+        compare(SM.editReasonProblem(5, 2, "\u200b\u200b\u200b"), "reason-required")
+        compare(SM.editReasonProblem(5, 2, undefined), "reason-required")
+        compare(SM.editReasonProblem(5, 2, 123), "reason-required")
+    }
+    function test_editReasonProblem_non_numeric_stock_counts_as_zero_edge() {
+        compare(SM.editReasonProblem(5, undefined, ""), "reason-required")
+        compare(SM.editReasonProblem(undefined, 5, ""), "")
+        compare(SM.editReasonProblem("5", 2, ""), "", "a string stock reads as 0, so 0 -> 2 is an increase")
+    }
+    function test_joinReasons() {
+        compare(SM.joinReasons("a b", "c d"), "a b; c d")
+        compare(SM.joinReasons("", " x y "), "x y")
+        compare(SM.joinReasons("x y", ""), "x y")
+        compare(SM.joinReasons("x y", "x y"), "x y")
+        compare(SM.joinReasons(undefined, undefined), "")
+        compare(SM.joinReasons(5, {}), "")
+    }
+    function test_joinReasons_cuts_at_500_and_never_leaves_half_an_emoji_edge() {
+        var a = ""; for (var i = 0; i < 499; ++i) a += "a"
+        var out = SM.joinReasons(a, "\ud83d\ude00 more")
+        verify(out.length <= 500)
+        var last = out.charCodeAt(out.length - 1)
+        verify(!(last >= 0xD800 && last <= 0xDBFF))
+    }
 }

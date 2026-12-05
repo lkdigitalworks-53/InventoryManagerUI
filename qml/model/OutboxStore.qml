@@ -194,9 +194,13 @@ QtObject {
             var key = _keyFor(call.entity, call.entityId)
             if (_inFlightKeys[key] === candidate.requestId) continue // this IS the dispatched one — don't touch it
 
-            arr[i] = Object.assign({}, candidate, {
+            var mergedItem = Object.assign({}, candidate, {
                 after: call.after === undefined ? null : call.after
             })
+            // P1 F1 (D-F1-5): the stock reasons of every merged edit are kept, joined; only an `update` carries one.
+            var mergedReason = candidate.action === "update" ? StockMovements.joinReasons(candidate.stockReason, call.stockReason) : ""
+            if (mergedReason !== "") mergedItem.stockReason = mergedReason
+            arr[i] = mergedItem
             items = arr
             _save()
             return arr[i]
@@ -215,6 +219,8 @@ QtObject {
             nextAttemptAt: nowMs
         }
         if (call.dependsOn) item.dependsOn = call.dependsOn
+        var newReason = call.action === "update" ? StockMovements.joinReasons("", call.stockReason) : ""
+        if (newReason !== "") item.stockReason = newReason
         arr.push(item)
         items = arr
         _save()

@@ -742,8 +742,11 @@ BottomSheet {
             id: reasonField
             Layout.fillWidth: true
             visible: root.editMode
-            label: qsTr("Reason for this change (optional)")
-            placeholderText: qsTr("e.g. damaged stock, recount, price correction")
+            // P1 F1: lowering stock needs a reason (the ledger row carries it); every other edit keeps it optional.
+            readonly property bool stockGoesDown: root.editMode && !isNaN(parseInt(stockField.text))
+                                                  && parseInt(stockField.text) < (InventoryStore.getById(root.productId) ? InventoryStore.getById(root.productId).stock : 0)
+            label: stockGoesDown ? qsTr("Reason for the stock decrease (required)") : qsTr("Reason for this change (optional)")
+            placeholderText: stockGoesDown ? qsTr("e.g. damaged, lost, recount") : qsTr("e.g. damaged stock, recount, price correction")
         }
 
         Text {
@@ -1095,7 +1098,7 @@ BottomSheet {
             minStock: ms
         }
         // Over the Firestore 1 MiB doc limit: stay open so the edit is not lost, and say why.
-        var tooLarge = InventoryStore.updateRefusal(root.productId, fields)
+        var tooLarge = InventoryStore.updateRefusal(root.productId, fields, reasonField.text.trim())
         if (tooLarge !== "") {
             errorLabel.text = tooLarge
             return
