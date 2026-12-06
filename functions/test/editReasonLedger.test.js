@@ -152,7 +152,7 @@ const { handlers, mockState } = installMocks();
 test("F1-13 recordMutation handler: 400 for a reasonless decrease (nothing applied), reason handed to applyMutation otherwise", async () => {
     mockState.docs = {};
     mockState.verifyIdToken = async () => ({ uid: "caller-uid" });
-    seedHappyPathAuth(mockState, { uid: "caller-uid", tenantId: "home-tenant", role: "manager" });
+    seedHappyPathAuth(mockState, { uid: "caller-uid", tenantId: "home-tenant", role: "admin" });   // RA2a: only owner/admin edit a product, so the fixture caller is an admin (a manager is 403 role-not-allowed)
     mockState.applyMutationResult = { ok: true };
     mockState.applyMutationCalls.length = 0;
     const send = async (body) => { const res = mockRes(); await handlers.recordMutation(mockReq({ body: Object.assign({ env: "test", entity: "inventory", entityId: "p1", action: "update",

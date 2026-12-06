@@ -143,7 +143,7 @@ TestCase {
         var plainStaff = _firestoreFieldsToPlain(doc.fields)
         var secondUserAfter = Object.assign({}, plainStaff, { role: "Changed By Second User" })
         var savedToken = AuthStore.idToken
-        AuthStore.idToken = fixture.secondIdToken
+        AuthStore.idToken = fixture.adminIdToken
         Gateway.recordMutation("staff", id, "update", plainStaff, secondUserAfter)
         _pollEmulatorDoc(docPath, id, function(d) {
             return d !== null && d.fields.role.stringValue === "Changed By Second User"

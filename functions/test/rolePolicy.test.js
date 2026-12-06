@@ -124,14 +124,14 @@ test("RP-13 viewRegister = REGISTER_ROLES on the server, in the QML register mod
     assert.deepEqual(m[1].split(",").map((x) => x.trim().replace(/'/g, "")).sort(), want.slice().sort());
 });
 
-test("RP-14 the gateway's isOwnerOrAdmin equals manageStaff, inviteMembers and manageInventory for every role", () => {
-    const m = /const isOwnerOrAdmin = \(role\) => ([^;]+);/.exec(read("functions/index.js"));
-    assert.ok(m, "isOwnerOrAdmin not found in functions/index.js");
-    const server = vm.runInNewContext("(role) => " + m[1]);
-    for (const role of ROLES.concat(["", "x", undefined])) {
-        for (const cap of ["manageStaff", "inviteMembers", "manageInventory"])
-            assert.equal(RP.can(role, cap), !!server(role), role + " / " + cap);
-    }
+test("RP-14 the gateway answers from the server table: for every role and every capability it equals the phone's table (RA2a; the old isOwnerOrAdmin literal is gone)", () => {
+    const SRV = require("../lib/rolePolicy");
+    const src = read("functions/index.js").replace(/\/\/[^\n]*/g, "");
+    assert.equal(/isOwnerOrAdmin|canAdjustOrders/.test(src), false, "no role helper of its own is left in index.js");
+    assert.deepEqual(SRV.capabilities().sort(), plain(RP.capabilities()).sort());
+    for (const role of ROLES.concat(["", "x", undefined, null, 5]))
+        for (const cap of RP.capabilities())
+            assert.equal(SRV.can(role, cap), RP.can(role, cap), String(role) + " / " + cap);
 });
 
 test("RP-15 the photo-cascade gate canManagePhotos equals manageInventory (deleting a product is what cascades)", () => {

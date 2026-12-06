@@ -105,32 +105,77 @@ test("owner-only writes: the product delete inside an operation or a batch is re
     }
 });
 
-test("REGRESSION: every OTHER entity and action stays open to the lowest role on every endpoint (the gate blocks three writes and nothing else)", async () => {
-    let reached = 0;
+// RA2a: what the LOWEST role may still write on each endpoint, written by hand and independent of lib/rolePolicy.js. Staff do the sales
+// (order create/update, stock and batch decrements, transactions, supplier and stock_batch rows a completion needs); they may not touch
+// staff docs, the tombstone, products, an order delete, anything on the restock operation type, or anything on the import batch endpoint.
+const STAFF_MAY = (endpoint, entity, action) => {
+    if (endpoint === "recordMutationsBatch") return false;                          // the import endpoint is importExport
+    if (endpoint === "recordOperation (restock)") return false;                     // the restock operation type is restock
+    if (entity === "staff" || entity === "removed_staff" || entity === "inventory") return false;
+    if (entity === "order" && action === "delete") return false;
+    return true;
+};
+
+test("RA2a grid: on every endpoint x entity x action the lowest role gets exactly what the hand-written table says (200 reaches the write, 403 role-not-allowed reaches none)", async () => {
+    let allowed = 0, refused = 0;
     for (const ep of ENDPOINTS) {
         for (const entity of Object.keys(ENTITY_COLLECTIONS)) {
             for (const action of ["create", "update", "delete"]) {
-                if (OWNER_ONLY(entity, action)) continue;
+                // The product delete is refused by the validator inside an operation or a batch (400 for every role): not a role question.
+                if (entity === "inventory" && action === "delete" && ep.label !== "recordMutation") continue;
                 reset("staff");
                 const req = ep.make(entity, action);
                 const res = await call(req);
                 const label = ep.label + " " + entity + ":" + action + " as staff -> " + JSON.stringify(jsonBody(res));
-                assert.equal(res.statusCode, 200, label);
-                assert.equal(calls[req.counter], 1, label);
-                reached++;
+                if (STAFF_MAY(ep.label, entity, action)) {
+                    assert.equal(res.statusCode, 200, label);
+                    assert.equal(calls[req.counter], 1, label);
+                    allowed++;
+                } else {
+                    assert.equal(res.statusCode, 403, label);
+                    assert.equal(jsonBody(res).error, "role-not-allowed", label);
+                    assert.equal(calls[req.counter], 0, label + ": a refused write reaches no apply step");
+                    refused++;
+                }
             }
         }
     }
-    assert.ok(reached >= ENDPOINTS.length * 3, "the loop really ran: " + reached);
+    assert.ok(allowed >= 12 && refused >= 30, "the loop really ran both ways: " + allowed + " allowed, " + refused + " refused");
 });
 
-test("REGRESSION: the real operations a staff-role phone sends today (an order completion delta, a restock) still pass the role gate", async () => {
-    for (const opType of ["completeOrder", "restock"]) {
-        reset("staff");
-        const res = await call({ handler: "recordOperation", counter: "operation", body: { env: "test", requestId: opType + ":real1", opType: opType, clientTimestamp: 1,
-            ops: [{ kind: "delta", entity: "inventory", entityId: "p1", deltas: { stock: opType === "restock" ? 3 : -1 }, floors: { stock: 0 } }] } });
-        assert.equal(res.statusCode, 200, opType + " " + JSON.stringify(jsonBody(res)));
-        assert.equal(calls.operation, 1);
+test("RA2a grid: a manager gets what staff get PLUS order delete and the restock operation, and still no staff doc, tombstone or product write on the single endpoints", async () => {
+    const MANAGER_MAY = (endpoint, entity, action) => {
+        if (entity === "staff" || entity === "removed_staff") return false;
+        if (entity === "inventory" && !(endpoint === "recordMutationsBatch" && action !== "delete")) return false;   // import may still add/update products (KNOWN-ISSUES 188)
+        return true;
+    };
+    for (const ep of ENDPOINTS) {
+        for (const entity of Object.keys(ENTITY_COLLECTIONS)) {
+            for (const action of ["create", "update", "delete"]) {
+                if (entity === "inventory" && action === "delete" && ep.label !== "recordMutation") continue;
+                reset("manager");
+                const req = ep.make(entity, action);
+                const res = await call(req);
+                const label = ep.label + " " + entity + ":" + action + " as manager -> " + JSON.stringify(jsonBody(res));
+                if (MANAGER_MAY(ep.label, entity, action)) { assert.equal(res.statusCode, 200, label); assert.equal(calls[req.counter], 1, label); }
+                else { assert.equal(res.statusCode, 403, label); assert.equal(calls[req.counter], 0, label); }
+            }
+        }
+    }
+});
+
+test("REGRESSION: the real operations a staff-role phone sends today (an order completion delta) still pass the role gate; a restock is the restock capability", async () => {
+    reset("staff");
+    let res = await call({ handler: "recordOperation", counter: "operation", body: { env: "test", requestId: "completeOrder:real1", opType: "completeOrder", clientTimestamp: 1,
+        ops: [{ kind: "delta", entity: "inventory", entityId: "p1", deltas: { stock: -1 }, floors: { stock: 0 } }] } });
+    assert.equal(res.statusCode, 200, JSON.stringify(jsonBody(res)));
+    assert.equal(calls.operation, 1);
+    for (const [role, status] of [["staff", 403], ["manager", 200], ["admin", 200], ["owner", 200]]) {
+        reset(role);
+        res = await call({ handler: "recordOperation", counter: "operation", body: { env: "test", requestId: "restock:real1", opType: "restock", clientTimestamp: 1,
+            ops: [{ kind: "delta", entity: "inventory", entityId: "p1", deltas: { stock: 3 }, floors: { stock: 0 } }] } });
+        assert.equal(res.statusCode, status, role + " " + JSON.stringify(jsonBody(res)));
+        assert.equal(calls.operation, status === 200 ? 1 : 0, role);
     }
 });
 
