@@ -68,7 +68,26 @@ Checked and fine: server rule and client predicate agree (parity 1584 cases re-r
 - G2. Offline: change the price of a product, then delete the product, go online. Today (by reading): the product may survive as an empty record. Wanted: it is deleted.
 - G3. Open Edit Product, leave it open, raise that product's stock from a second phone, save without touching the stock box. Today: the dialog asks for a reason for a decrease. Wanted: no question, newer stock kept.
 
-Template note: the repo has no test-plan template file; this plan follows the structure of the existing plans (unit, regression, e2e, rules, on-device: happy, negative, edge, affected, regression, monkey). Send the template if one exists outside the repo.
+Template note: the repo has no test-plan template file; this plan follows the structure of the existing plans (unit, regression, e2e, rules, on-device: happy, negative, edge, affected, regression, monkey). **Owner 2026-12-06: no template exists outside the repo; these plans are the template. Closed.**
 
 Review evidence RUN: functions 2773/2773 (2772 + F1-15), scripts 1257/1257 (+EW-03). CI result of the review head `9b9d6ac`: **ALL GREEN 6585/6585** (QML 3552, Functions 2773, Rules 129, E2E 131; +1 over `bf8408a` is F1-15). The scripts suite (EW-03) is not in the CI total, it ran here only. No QML changed in the review, so the QML count is unchanged and findings 1 and 4 stay unproven by any test.
 
+## 7. Second review sweep of PR #237 (session of 2026-12-06, later, same branch)
+Method: single-threaded, no agents. Baseline RUN on the PR head `e0eb54b`: functions 2773/2773, scripts 1257/1257. Read the whole server diff against the design and the client diff against the server, traced the operation path (`ops.push(Object.assign({kind}, v))` carries the CLEANED reason), the CAS (a deep equal, so before and after are trustworthy), the baseline the client predicate compares (the list doc, the same doc sent as `before`), every other caller that could lower stock (none), and the new tests for gaps. Probed the real client file in Node. No app build, no Qt: QML is CI only.
+
+| # | Finding | Kind | Evidence | State |
+|---|---|---|---|---|
+| 1 | `joinReasons("recount; damaged", "damaged")` returned "recount; damaged; damaged": only a whole-string match was dropped (D-F1-5 says distinct) | Bug, LOW | probe on the real file, then RUN tests | FIXED (KNOWN-ISSUES 253) |
+| 2 | The existing "not doubled" test only fed `join(a, a)`, never the joined output back in | Missing test | read | FIXED: SM-F1-3 (table incl. word and prefix cases), SM-F1-4 (monkey), QML x3 |
+| 3 | The `update` with `after: null` shape is not inventory-only: `SupplierStore` and `OrdersStore` queue update then delete through the same merge; create-then-delete merges into `create` with `after: null` (server writes `{}`) | Risk, MEDIUM | read, NOT run (QML merge) | OPEN, goes to OB1 (KNOWN-ISSUES 252); scope of the server refusal is the owner question Q5 |
+| 4 | Lint on the changed files: `var`, `==`, `BND-2` hits sit on lines outside the diff (repo style); none on the new lines | Style | RUN | nothing to fix |
+
+Checked and fine (not changed): server rule and client predicate stay in parity (1584 cases, SM-F1-1); the audit entry does not store `stockReason`; no other caller of `recordEdit` or `updateProduct` lowers stock without a reason (the import sends one, KNOWN-ISSUES 244); `EditProductDialog` and `updateRefusal` read the same typed stock; no legitimate caller sends a non-object `after` on `create` or `update` (needed for Q5).
+
+**Owner answers (V8, 2026-12-06): "1 now, 2 yes, 3 typed, 4 none".** OB1 next with the server refusal inside it; IM1 (one typed reason per import) after it; no external template. Plan, advice and designs: `specs/2026-12-06-ob1-im1-owner-answers-and-plan.md`. Open: Q5 only.
+
+**Device case added (Taher), expected to PASS after this fix:**
+- D1. Offline: Edit Product, stock 10 -> 8 reason "recount", Save; 8 -> 6 reason "damaged", Save; 6 -> 5 reason "damaged", Save. Reconnect. Expect: one product row 5 and ONE ledger row qty -5 with the reason "recount; damaged" (before the fix: "recount; damaged; damaged").
+Cases for OB1 (G1, G2 of section 6, plus supplier and order edit-then-delete offline) are written when OB1 is built.
+
+Evidence RUN: functions 2775/2775 (+2: SM-F1-3, SM-F1-4), scripts 1257/1257, 5 hand mutants of the dedupe (old whole-string match, off by one, substring match, no closing delimiter, never dedupe) all killed (the missing-delimiter one first survived, a prefix case killed it). CI on the final head: see the last line of this section.
