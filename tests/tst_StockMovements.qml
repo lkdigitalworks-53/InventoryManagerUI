@@ -299,6 +299,19 @@ TestCase {
         compare(SM.joinReasons(undefined, undefined), "")
         compare(SM.joinReasons(5, {}), "")
     }
+    // PR #237 second sweep, KNOWN-ISSUES 253: the first argument is often a list joined by an earlier merge
+    function test_joinReasons_drops_a_reason_that_is_already_one_part_of_the_list() {
+        compare(SM.joinReasons("recount; damaged", "damaged"), "recount; damaged")
+        compare(SM.joinReasons("recount; damaged", "recount"), "recount; damaged")
+        compare(SM.joinReasons("recount; damaged", " damaged "), "recount; damaged")
+        compare(SM.joinReasons("recount; damaged", "water"), "recount; damaged; water")
+    }
+    function test_joinReasons_keeps_a_word_or_a_prefix_of_a_part_edge() {
+        compare(SM.joinReasons("damaged in rain", "rain"), "damaged in rain; rain")
+        compare(SM.joinReasons("damaged in rain", "damaged"), "damaged in rain; damaged")
+        compare(SM.joinReasons("recount; damaged", "dam"), "recount; damaged; dam")
+        compare(SM.joinReasons("recount; damaged", "count"), "recount; damaged; count")
+    }
     function test_joinReasons_cuts_at_500_and_never_leaves_half_an_emoji_edge() {
         var a = ""; for (var i = 0; i < 499; ++i) a += "a"
         var out = SM.joinReasons(a, "\ud83d\ude00 more")

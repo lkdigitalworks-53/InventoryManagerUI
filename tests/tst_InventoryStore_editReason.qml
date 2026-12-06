@@ -88,6 +88,16 @@ TestCase {
         InventoryStore.updateProduct("PRD-001", { stock: 6 }, "recount")
         compare(_edit().stockReason, "recount")
     }
+    // PR #237 second sweep, KNOWN-ISSUES 253: the stored text is already "recount; damaged", a third edit says "damaged" again
+    function test_the_same_reason_in_a_later_edit_is_not_doubled() {
+        InventoryStore.updateProduct("PRD-001", { stock: 8 }, "recount")
+        InventoryStore.updateProduct("PRD-001", { stock: 6 }, "damaged")
+        InventoryStore.updateProduct("PRD-001", { stock: 5 }, "damaged")
+        compare(OutboxStore.items.filter(function(i) { return i.entity === "inventory" }).length, 1)
+        compare(_edit().stockReason, "recount; damaged")
+        compare(_edit().before.stock, 10)
+        compare(_edit().after.stock, 5)
+    }
     function test_a_merge_into_a_non_update_item_drops_the_reason_edge() {
         OutboxStore.clear()
         OutboxStore.enqueue({ requestId: "c1", entity: "inventory", entityId: "PRD-001", action: "create", before: null, after: {} })

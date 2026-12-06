@@ -69,11 +69,12 @@ function editReasonProblem(before, after, reason) {
 
 // Two stock reasons of merged edits in ONE text: distinct, trimmed, joined by "; ", cut at MAX_REASON (a cut never
 // leaves half of an emoji). Either side may be empty or not a string. Mirror: nothing on the server (it only
-// receives the result).
+// receives the result). `a` is often a list joined by an earlier merge, so `b` is dropped when it is any one of
+// a's "; " parts, not only when it equals the whole of `a` (PR #237 second sweep, KNOWN-ISSUES 253).
 function joinReasons(a, b) {
     var x = (typeof a === "string") ? a.trim() : ""
     var y = (typeof b === "string") ? b.trim() : ""
-    var out = x === "" ? y : (y === "" || y === x ? x : x + "; " + y)
+    var out = x === "" ? y : (y === "" || ("; " + x + "; ").indexOf("; " + y + "; ") >= 0 ? x : x + "; " + y)
     if (out.length > MAX_REASON) {
         out = out.substring(0, MAX_REASON)
         var last = out.charCodeAt(out.length - 1)
