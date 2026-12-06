@@ -13,9 +13,10 @@ import "../qml/helper/OrderAdjust.js" as OrderAdjust
 // edit, persisted the way the FIXED OrderDetailDialog._save() actually
 // persists it (OrdersStore.updateOrder's full products replace, fed a
 // RECONCILED products array), really does leave consumption[] intact on
-// the stored order, and that a SUBSEQUENT return (DataModel._tryAdjustOrder
-// -> TransactionStore.recordReturn) then produces a return event
-// RealisedMath can actually attribute revenue/profit to.
+// the stored order, and that a SUBSEQUENT return (DataModel._tryAdjustOrder,
+// one adjustOrder operation since atomic-ops AO3b; the server's answer is
+// simulated by _return()) then produces a return event RealisedMath can
+// actually attribute revenue/profit to.
 //
 // This calls OrdersStore.updateOrder(orderId, fields) DIRECTLY rather than
 // emitting the real `logic.updateOrder(...)` signal that OrderDetailDialog
@@ -32,9 +33,8 @@ import "../qml/helper/OrderAdjust.js" as OrderAdjust
 // genuinely untested territory in this codebase, and not worth risking
 // when the direct call is both faithful and already-proven (same
 // direct-OrdersStore-call convention as tests/tst_OrdersStore_
-// applyAdjustment.qml). `_tryAdjustOrder`, by contrast, IS called directly
-// on a real `dm` instance, matching tests/tst_DataModel_
-// adjustOrderSyncGuard.qml's established precedent for that function.
+// applyAdjustment.qml, since deleted). `_tryAdjustOrder`, by contrast, IS
+// called directly on a real `dm` instance.
 //
 // NOT RUN IN THIS SANDBOX — no Qt/qmltestrunner toolchain available. Needs
 // a real qmltestrunner pass before merge, same status as every other
@@ -51,11 +51,58 @@ TestCase {
         TransactionStore.hasMore = false   // Skill 38 guard: _tryAdjustOrder refuses a completed-
                                             // order return while true (defaults to true) — every
                                             // test here seeds its ledger directly, never pages it.
-        InventoryStore.products = []
-        StockBatchStore.batches = []
+        InventoryStore.products = [{
+            productId: "P1", name: "Widget", sku: "P1", category: "", description: "", unit: "pc",
+            price: 100, sellingPrice: 100, taxable: false, taxPercent: 0, size: "", stock: 4, minStock: 0
+        }]
+        StockBatchStore.batches = [{
+            batchId: "B1", productId: "P1", supplierId: "S1", qtyReceived: 5, qtyRemaining: 4, unitCost: 50,
+            receivedDate: "2026-08-01T00:00:00.000Z", poId: "", note: "",
+            createdAt: "2026-08-01T00:00:00.000Z", updatedAt: "2026-08-01T00:00:00.000Z"
+        }]
+        InventoryStore.hasMore = false
+        InventoryStore.loadingMore = false
+        InventoryStore._resetPending = false
+        StockBatchStore.hasMore = false
+        StockBatchStore.loadingMore = false
+        StockBatchStore._resetPending = false
+        OrdersStore._serverBase = ({})
         OutboxStore.clear()
+        Gateway.clear()
         AuthStore.idToken = ""    // keeps Gateway._send's guard closed — no real network
+        AuthStore._settings.sessionJson = ""
+        AuthStore.uid = "u-1"
+        AuthService.isOnline = true
+        dm._adjusts = ({})
         dm.stockErrorMsg = ""
+    }
+
+    function cleanup() {
+        AuthService.isOnline = false
+        AuthStore.uid = ""
+        OutboxStore.clear()
+    }
+
+    // The full return of order ORD-META-1, answered by the "server": a delta lands on the local value, a mutation echoes
+    // its `after`. Returns the callback's status ("" if it never called back).
+    function _return() {
+        var status = ""
+        dm._tryAdjustOrder("ORD-META-1", [], "return", "restock", "", function(ok, st) { status = st })
+        var item = null
+        for (var i = 0; i < OutboxStore.items.length; ++i)
+            if (OutboxStore.items[i].opType === "adjustOrder") item = OutboxStore.items[i]
+        if (item === null) return status
+        var results = item.ops.map(function(op) {
+            if (op.kind !== "delta") return { kind: "mutation", entity: op.entity, entityId: op.entityId, after: op.after }
+            var after = op.entity === "inventory"
+                ? { stock: InventoryStore.getById(op.entityId).stock + op.deltas.stock }
+                : { qtyRemaining: StockBatchStore.getById(op.entityId).qtyRemaining + op.deltas.qtyRemaining }
+            return { kind: "delta", entity: op.entity, entityId: op.entityId, after: after }
+        })
+        OutboxStore.markSent(item.requestId)
+        Gateway._finishOperation({ requestId: item.requestId, opType: "adjustOrder" },
+                                 { ok: true, results: results, idempotentReplay: false })
+        return status
     }
 
     // A just-completed single-line order, exactly the shape
@@ -137,9 +184,7 @@ TestCase {
         // Now return the item — full removal, matching the "-" stepper's
         // real UI behavior (OrderDetailDialog.qml confirmed: decrementing
         // to 0 removes the row rather than leaving quantity:0).
-        var done = false
-        dm._tryAdjustOrder("ORD-META-1", [], "return", "resellable", "", function(ok) { done = true })
-        tryVerify(function() { return done }, 5000, "_tryAdjustOrder callback never fired")
+        compare(_return(), "applied", "the return must be accepted: " + dm.stockErrorMsg)
 
         var returnEvent = null
         for (var i = 0; i < TransactionStore.entries.length; ++i) {
@@ -165,9 +210,7 @@ TestCase {
             products: reconciled, orderChannel: "in-store", staffId: "STF-1"
         })
 
-        var done = false
-        dm._tryAdjustOrder("ORD-META-1", [], "return", "resellable", "", function(ok) { done = true })
-        tryVerify(function() { return done }, 5000, "_tryAdjustOrder callback never fired")
+        compare(_return(), "applied", "the return must be accepted: " + dm.stockErrorMsg)
 
         var totals = InventoryStore.realisedTotals(null)
         compare(totals.net, 0, "Revenue must net to 0 after a full return — this is the exact " +

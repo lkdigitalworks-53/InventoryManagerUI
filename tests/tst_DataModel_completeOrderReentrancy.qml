@@ -161,7 +161,7 @@ TestCase {
     function test_already_completed_order_short_circuits_unaffected_by_new_guard() {
         // Seeds the postcondition directly rather than driving a real
         // completion to it (which needs a live Gateway backend -- see
-        // header) -- same convention tst_DataModel_adjustOrderSyncGuard.qml
+        // header) -- same convention tst_DataModel_adjustOrderSyncGuard.qml (removed in AO3b)
         // uses for its own guard precondition.
         OrdersStore.orders = [{
             orderId: "ORD-RACE-1", customer: "Test Customer", status: "completed",

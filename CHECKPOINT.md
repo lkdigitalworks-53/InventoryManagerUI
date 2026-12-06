@@ -27,4 +27,4 @@
 
 Also found: `applyRemoteOrder` recomputes totals (design G-E).
 
-Step 5 progress: [x] Node wire tests `functions/test/adjustWire.test.js` (29; functions 2787 pass, .github scripts 1255 pass at 3609e8b) | [ ] QML tests of the old path rewritten/removed | [ ] new QML test of the wire | [ ] e2e suites | [ ] test plan.
+Step 5 progress: [x] Node wire tests `functions/test/adjustWire.test.js` (29; functions 2787 pass, .github scripts 1255 pass at 3609e8b) | [x] QML tests of the old path rewritten/removed (movementKinds trimmed to reopen, discountEditTax, OrderMetadataEditPreservesConsumption rewritten; adjustOrderSyncGuard deleted) | [x] new QML test `tests/tst_DataModel_adjustOrderAtomic.qml` (written, UNVERIFIED until CI) | [x] e2e `tst_ReturnAfterMetadataEditE2E.qml` moved to the operation (UNVERIFIED until CI) | [ ] test plan.

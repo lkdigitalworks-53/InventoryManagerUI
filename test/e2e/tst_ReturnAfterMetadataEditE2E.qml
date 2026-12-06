@@ -19,8 +19,9 @@ import "E2EHelpers.js" as E2EHelpers
 //   a real fixture.idToken here, unlike tests/tst_OrderMetadataEditPreserves
 //   Consumption.qml's local-only equivalent, which deliberately keeps
 //   AuthStore.idToken empty to guarantee no network call) -> then
-//   DataModel._tryAdjustOrder's return path, ALSO a real recordMutation
-//   POST for the "transaction" entity.
+//   DataModel._tryAdjustOrder's return path: since atomic-ops AO3b ONE real
+//   recordOperation (adjustOrder) POST, which the emulator applies in a
+//   single transaction (batch, stock, order and ledger row together).
 //
 // Deliberately does NOT parse the order doc's products[].consumption out of
 // Firestore's typed REST encoding (mapValue/arrayValue nesting) — same
@@ -128,6 +129,12 @@ TestCase {
         TransactionStore.entries = []
         TransactionStore.hasMore = false   // Skill 38 guard — no pagination in this scenario,
                                             // everything is seeded/created fresh within the test
+        // AO3b: the edit planner refuses while products or batches might be paged in (stockComplete).
+        InventoryStore.hasMore = false
+        InventoryStore.loadingMore = false
+        StockBatchStore.hasMore = false
+        StockBatchStore.loadingMore = false
+        AuthStore.uid = fixture.uid         // the planner needs the actor; the fixture user is the owner
         dm.stockErrorMsg = ""
         lastConflict = null
         // See tst_OrdersE2E.qml's init() -- same shared-singleton contamination
@@ -279,14 +286,20 @@ TestCase {
                "THE regression: consumption must survive a metadata-only edit")
 
         // ── 3. return the item ──────────────────────────────────────────
+        // The rename is a queued mutation: the edit below plans on the server's image of the order, so wait
+        // until it has been delivered and acknowledged.
+        tryVerify(function() { return OutboxStore.pendingCount === 0 }, 5000, "the rename never left the outbox")
         lastConflict = null
-        var returned = false
-        dm._tryAdjustOrder(orderId, [], "return", "resellable", "", function(ok) { returned = true })
-        tryVerify(function() { return returned }, 5000, "_tryAdjustOrder callback never fired")
+        var returnStatus = ""
+        _withOnline(function() {
+            dm._tryAdjustOrder(orderId, [], "return", "restock", "", function(ok, status) { returnStatus = status })
+            tryVerify(function() { return returnStatus !== "" }, 10000, "_tryAdjustOrder callback never fired")
+        })
+        compare(returnStatus, "applied", "the adjustOrder operation must be applied: " + dm.stockErrorMsg)
+        compare(lastConflict, null, "no CAS conflict on the order")
 
-        // The return's own recordMutation ("transaction" entity) round trip —
-        // poll the order doc's total, which applyAdjustment also updates,
-        // as the emulator-reachable signal that the adjustment persisted
+        // The adjustOrder operation's answer updated the local stores; poll the order doc's total as the
+        // emulator-reachable signal that the edit persisted
         // (same simple-scalar-only parsing tst_OrdersE2E.qml established).
         _pollEmulatorDoc(orderDocPath, orderId, function(d) {
             return d !== null && Number(d.fields.total.doubleValue || d.fields.total.integerValue || 0) === 0

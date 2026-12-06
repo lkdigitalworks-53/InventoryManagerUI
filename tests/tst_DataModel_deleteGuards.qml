@@ -16,7 +16,7 @@ import "../qml/logic"
 // qml/Main.qml: `Logic { id: logic }` then `DataModel { dispatcher: logic }`)
 // rather than a hardcoded singleton reference, so a fresh Logic+DataModel
 // pair here is fully isolated from any other test file or the real app —
-// same technique as tst_DataModel_adjustOrderSyncGuard.qml, extended to
+// same technique as tst_DataModel_adjustOrderSyncGuard.qml (removed in AO3b), extended to
 // go through the real signal dispatch (logic.deleteProduct(...)/
 // logic.deleteOrder(...)) rather than calling a private function directly,
 // since onDeleteProduct/onDeleteOrder have no separate _tryDeleteX to call

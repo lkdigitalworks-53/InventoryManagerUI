@@ -39,7 +39,7 @@ TestCase {
         // test_resetAndFetch_proceeds_normally_when_nothing_is_in_flight
         // deliberately lets _resetAndFetch() run all the way through to
         // _fetchFromFirebase() -- empty idToken is the same no-real-network
-        // safety pattern tst_Gateway.qml/tst_OrdersStore_applyAdjustment.qml
+        // safety pattern tst_Gateway.qml/tst_OrdersStore_applyAdjustment.qml (removed in AO3b)
         // already rely on elsewhere in this suite.
         AuthStore.idToken = ""
     }
