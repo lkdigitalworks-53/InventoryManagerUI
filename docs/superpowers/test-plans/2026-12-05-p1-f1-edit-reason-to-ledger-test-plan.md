@@ -70,5 +70,5 @@ Checked and fine: server rule and client predicate agree (parity 1584 cases re-r
 
 Template note: the repo has no test-plan template file; this plan follows the structure of the existing plans (unit, regression, e2e, rules, on-device: happy, negative, edge, affected, regression, monkey). Send the template if one exists outside the repo.
 
-Review evidence RUN: functions 2773 expected (2772 + F1-15), scripts 1257/1257 (+EW-03). CI result of the review head: see section 5 after the push.
+Review evidence RUN: functions 2773/2773 (2772 + F1-15), scripts 1257/1257 (+EW-03). CI result of the review head `9b9d6ac`: **ALL GREEN 6585/6585** (QML 3552, Functions 2773, Rules 129, E2E 131; +1 over `bf8408a` is F1-15). The scripts suite (EW-03) is not in the CI total, it ran here only. No QML changed in the review, so the QML count is unchanged and findings 1 and 4 stay unproven by any test.
 

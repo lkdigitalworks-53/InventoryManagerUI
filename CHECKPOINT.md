@@ -36,6 +36,6 @@ Functions 2772/2772 (baseline 2756, +14 new file, +2 parity), scripts 1256/1256,
 - [x] V4. RUN: functions 2773/2773, scripts 1257/1257, probe of update+after:null on real logic (empty doc, whole stock logged with no reason). QML linter on changed lines: only `var` (repo style) and `!==` false positives.
 - [x] V5. Tests read for gaps. Added EW-03 (batch path create-only, not blind, +1 mutant) and F1-15 (characterizes 243). QML monkey cannot see 250 (named in the KNOWN-ISSUES test list).
 - [x] V6. Docs: KNOWN-ISSUES 243 amended, 250, 251 (numbers skip 248-249: the unmerged RA2a branch already uses up to 249; renumber at merge if needed); Skill 207 rules 7-9; test plan section 6 (findings table, device gaps G1-G3, wording fix); STATUS evidence; design section 10.
-- [ ] V7. CI result of the review head: read the PR comment, record in test plan section 5/6.
+- [x] V7. CI on `9b9d6ac`: ALL GREEN 6585/6585 (QML 3552, Functions 2773, Rules 129, E2E 131). Recorded in test plan section 6.
 - [ ] V8. OWNER DECISIONS (see final report of the session): (1) fix 250+243 as own slice OB1 now vs after F2; (2) server refuses `update` with non-object `after` for inventory now vs after the client fix; (3) import reason: keep "Import: overwrite" vs one typed reason per import; (4) send the test-plan template if one exists outside the repo.
 - [ ] V9. Next session, if OB1 is approved: branch `feat/<date>-ob1-outbox-merge-correctness` from main after #237 merges. Flip F1-15, add the tests listed in KNOWN-ISSUES 250, device cases G1/G2 become pass cases.
