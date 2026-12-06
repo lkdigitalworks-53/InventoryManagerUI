@@ -193,3 +193,21 @@ test("F1-14 monkey: 4000 random (before, after, reason) agree with a plain oracl
         }
     }
 });
+
+// ── KNOWN-ISSUES 243 (characterization, RUN in the PR #237 review sweep) ────────────────────────────────────────────
+// OutboxStore.enqueue merges "edit, then delete" of one product into `{ action: "update", after: null }`. Today the
+// server ACCEPTS that shape: F1 deliberately does not enforce on `after: null` (design D-F1-2), applyMutation does
+// `txn.set(ref, params.after || {})`, so the product becomes an EMPTY doc (not deleted, no cleanup marker) and one
+// adjustment row logs the WHOLE stock with NO reason. This test pins today's behaviour so the real fix (the client
+// merge takes the delete, or the server refuses this shape) flips it on purpose. Do not "fix" this test: fix 243.
+test("F1-15 KNOWN-ISSUES 243 (characterization): update with after null empties the product and logs the whole stock with no reason", async () => {
+    const v = G.validateMutationRequest(mut({ requestId: "req-243", before: { stock: 5, name: "A" }, after: null }));
+    assert.equal(v.ok, true, "today this shape is accepted, with no reason");
+    const params = Object.assign({}, v, { tenantId: "t1", actorUid: "u1", actorRole: "owner", serverTimestamp: TS });
+    const db = strictDb({ [T + "inventory/p1"]: { stock: 5, name: "A" } });
+    assert.equal((await G.applyMutation(db, params)).ok, true);
+    assert.deepEqual(db.store[T + "inventory/p1"], {}, "the product is an empty doc, not deleted");
+    const row = db.store[T + "stock_movements/req-243~m0"];
+    assert.equal(row.qty, -5);
+    assert.equal(row.reason, "", "the F1 rule did not apply: this is the hole 243 describes");
+});
