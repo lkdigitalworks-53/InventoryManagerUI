@@ -31,10 +31,11 @@ Functions 2772/2772 (baseline 2756, +14 new file, +2 parity), scripts 1256/1256,
 **Rules (owner, this session):** clone each session; branch work; push without asking; do not build or run the app; no Qt install (CI runs QML); every commit message text carries `tsadmin@gmail.com` (earlier commits of this PR carry `taher.lkdw@gmail.com`, left as they are); PAT topic: no tokens; tests + test plan for every change; honest trade-offs, no blind agreement.
 **Resume:** `git clone`, `git checkout feat/2026-12-05-p1-f1-edit-reason-to-ledger`, read this section, do the first unchecked step. Push target: that same branch.
 - [x] V1. Cloned. Read the 3 skills. Read PR #237 body, CI comment (6584/6584 green on `9b37481`), design D-F1-1..9, PR checkpoint.
-- [ ] V2. Read server diff (`movementLogic`, `batchMutationLogic`, `gatewayLogic`, `operationLogic`, `index.js`) against the design; trace every path that can write a stock decrease.
-- [ ] V3. Read client diff (`StockMovements.js`, `Gateway.qml`, `InventoryStore.qml`, `OutboxStore.qml`, `EditProductDialog.qml`) and every other caller of `updateProduct` / `recordEdit` / `enqueue`.
-- [ ] V4. Run Node tests here (functions + scripts). Hand-mutate new rules. Run the QML linter on changed QML.
-- [ ] V5. Read tests for gaps (negative, edge, monkey). Add missing ones.
-- [ ] V6. Fix findings in this PR. Update test plan section, KNOWN-ISSUES, Skill 207, README/AGENTS if needed.
-- [ ] V7. Push, read CI, record result.
-- [ ] V8. Owner: answer open decisions (listed in the final report).
+- [x] V2. Server diff read against the design; every writer of an inventory `update` traced (only `updateProduct`; operations use deltas, batches only `create`). Audit entry does not store `stockReason` (no `undefined` write). Operation path carries it via `perOp`.
+- [x] V3. Client diff read (StockMovements, Gateway, InventoryStore, OutboxStore, EditProductDialog) plus DataModel/Main/Import callers. Found the merge-across-delta hole (KNOWN-ISSUES 250) and the dialog stale-stock prompt (251).
+- [x] V4. RUN: functions 2773/2773, scripts 1257/1257, probe of update+after:null on real logic (empty doc, whole stock logged with no reason). QML linter on changed lines: only `var` (repo style) and `!==` false positives.
+- [x] V5. Tests read for gaps. Added EW-03 (batch path create-only, not blind, +1 mutant) and F1-15 (characterizes 243). QML monkey cannot see 250 (named in the KNOWN-ISSUES test list).
+- [x] V6. Docs: KNOWN-ISSUES 243 amended, 250, 251 (numbers skip 248-249: the unmerged RA2a branch already uses up to 249; renumber at merge if needed); Skill 207 rules 7-9; test plan section 6 (findings table, device gaps G1-G3, wording fix); STATUS evidence; design section 10.
+- [ ] V7. CI result of the review head: read the PR comment, record in test plan section 5/6.
+- [ ] V8. OWNER DECISIONS (see final report of the session): (1) fix 250+243 as own slice OB1 now vs after F2; (2) server refuses `update` with non-object `after` for inventory now vs after the client fix; (3) import reason: keep "Import: overwrite" vs one typed reason per import; (4) send the test-plan template if one exists outside the repo.
+- [ ] V9. Next session, if OB1 is approved: branch `feat/<date>-ob1-outbox-merge-correctness` from main after #237 merges. Flip F1-15, add the tests listed in KNOWN-ISSUES 250, device cases G1/G2 become pass cases.

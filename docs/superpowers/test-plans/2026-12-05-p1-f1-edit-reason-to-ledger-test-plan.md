@@ -6,11 +6,11 @@ Honesty note: server logic and the Node-side client helper tests were RUN here. 
 ## 1. Unit tests
 | File | Cases | Run? | Covers |
 |---|---|---|---|
-| `functions/test/editReasonLedger.test.js` (new) | 14 | RUN 14/14 | F1-01..07 `checkStockReason` table (3 visible chars, trim, invisible, increase, float noise, type/length on every entity, shapes that cannot carry a reason, missing stock) and `deriveForMutation`; F1-08 `validateMutationRequest`; F1-09/10 `applyMutation` (row has the reason, replay writes nothing, stale before = 409 no row); F1-11 batch (one bad item refuses the whole batch, rows carry the reason); F1-12 operation (opIndex named, row carries it); F1-13 the real `recordMutation` handler hands `stockReason` to `applyMutation` (the index.js seam); F1-14 monkey, 4000 random inputs against an independent oracle on the single and batch validators |
+| `functions/test/editReasonLedger.test.js` (new) | 15 | RUN 15/15 | F1-01..07 `checkStockReason` table (3 visible chars, trim, invisible, increase, float noise, type/length on every entity, shapes that cannot carry a reason, missing stock) and `deriveForMutation`; F1-08 `validateMutationRequest`; F1-09/10 `applyMutation` (row has the reason, replay writes nothing, stale before = 409 no row); F1-11 batch (one bad item refuses the whole batch, rows carry the reason); F1-12 operation (opIndex named, row carries it); F1-13 the real `recordMutation` handler hands `stockReason` to `applyMutation` (the index.js seam); F1-14 monkey, 4000 random inputs against an independent oracle on the single and batch validators; F1-15 (review sweep) characterizes KNOWN-ISSUES 243 |
 | `functions/test/stockMovementsParity.test.js` | 13 (was 11) | RUN 13/13 | SM-F1-1 client `editReasonProblem` equals server `checkStockReason` on 1584 combinations; SM-F1-2 `joinReasons` cap, surrogate, and the server accepts the result |
 | `tests/tst_StockMovements.qml` | +5 functions | CI | the same helper cases in the Qt engine |
 | `tests/tst_InventoryStore_editReason.qml` (new) | 15 functions | CI | refusal before queue (empty, 2 chars, invisible), `updateRefusal` order, increase/unchanged/other fields need none, reason on the queued item, no reason on a non-stock edit, merge keeps both reasons, no doubling, merge into a create drops it, 500 cut with no half emoji, monkey (no decrease is queued without a reason) |
-| `.github/scripts/__tests__/editReasonWiring.test.js` (new) | 2 | RUN 2/2 | EW-01 dialog -> store -> gateway -> wire -> index.js wiring; EW-02 11 mutants of that wiring each noticed |
+| `.github/scripts/__tests__/editReasonWiring.test.js` (new) | 3 | RUN 3/3 | EW-01 dialog -> store -> gateway -> wire -> index.js wiring; EW-02 12 mutants of that wiring each noticed; EW-03 (review sweep) the client batch path stays `create`-only for inventory, and the guard is not blind |
 
 **Hand mutants on the server logic (18, 17 killed, 1 equivalent):** threshold `< 0`, inverted comparison, min length 1, MAX_REASON x10, no trim, update-only guard removed, inventory-only guard removed, array allowed, derive without the update guard, validator result ignored in single and batch, `stockReason` dropped in the validator output, in `applyMutation`, in the batch apply, in the batch normalizer, in the operation apply, in `index.js`. The survivor (`stockReason !== ""` always true) is equivalent: an empty string copied onto an empty reason changes nothing.
 
@@ -35,7 +35,7 @@ Prerequisite: deploy functions (`recordMutation`, `recordMutationsBatch`, `recor
 6. Change only the price (stock untouched), reason empty: saves.
 7. Offline (airplane mode): stock 9 -> 5, reason "recount", Save; then 5 -> 3, reason "damaged". Reconnect. Expect: one product row 3 and ONE ledger row qty -6 with the reason "recount; damaged".
 ### Edge cases
-8. Reason of 600 characters: the field stops at its limit or the server-side cut keeps 500; no crash.
+8. Reason of 600 characters: the field stops at its limit, or the CLIENT keeps the first 500 when it queues the edit (`StockMovements.joinReasons`); the server does not cut, it refuses over 500 (400 `invalid-movement-reason`), so the ledger row must never show a refusal here. No crash.
 9. Type 8 in the stock box then change it back to 10 before Save: the label flips back to optional.
 10. A restock still queued for the product: the existing "restock still syncing" message wins over the reason message.
 ### Affected areas
@@ -47,3 +47,28 @@ Two minutes of rapid stock edits (up, down, empty reason, junk reason), going of
 
 ## 5. CI result
 Head `bf8408a` (PR #237): **ALL GREEN 6584/6584** (QML 3552, Functions 2772, Rules 129, E2E 131, +2 emulator cases). The QML tests I could not run here (`tst_InventoryStore_editReason`, the +5 helper cases, the six fixed fixtures) all passed on the real `qmltestrunner`.
+
+## 6. Review sweep of PR #237 (session of 2026-12-06, same branch)
+Method: read the server diff against the design, traced every writer of an inventory `update` (only `InventoryStore.updateProduct`; inventory operations use deltas, batches only `create`), ran the Node suites, ran the QML linter on the changed lines, read every new test for gaps, probed the server with the real logic. No app build, no Qt. QML behaviour is CI only.
+
+| # | Finding | Kind | Evidence | State |
+|---|---|---|---|---|
+| 1 | An edit can be merged across a queued delta or operation; the merged whole can be a decrease with no reason, then a terminal 400 loses the edits (KNOWN-ISSUES 250) | Risk, MEDIUM | read, NOT run (QML) | OPEN, needs an owner decision (own slice) |
+| 2 | An `update` with `after: null` (edit then delete merge) is accepted, empties the product and logs the whole stock with no reason (KNOWN-ISSUES 243) | Bug, MEDIUM | server half RUN (F1-15) | OPEN, pinned by F1-15, same slice as 1 |
+| 3 | Nothing stopped a future inventory `update` in the client batch path, which carries no reason (a 400 for a whole chunk) | Missing test | read | FIXED: EW-03 + 1 mutant |
+| 4 | The dialog compares with the stock at save time, so a remote rise makes it ask for a reason the person did not owe (KNOWN-ISSUES 251) | UX, LOW | read | OPEN, documented |
+| 5 | Test plan said the 500-character cut is server-side; it is client-side, the server refuses | Doc error | read | FIXED here |
+| 6 | The QML monkey repeats edits only; it cannot find finding 1 | Missing test | read | OPEN, named in KNOWN-ISSUES 250 (test list), added with the fix |
+| 7 | `EditProductDialog` calls `getById` twice in one binding | Lean, nice to have | read | NOT changed: no QML instance test, the gain is nil, the risk is not |
+
+Checked and fine: server rule and client predicate agree (parity 1584 cases re-read); the audit entry does not store `stockReason`, so no `undefined` reaches Firestore; the operation path carries `stockReason` because `perOp` copies the raw op; the outbox keeps unknown fields on reload (no whitelist); lint hits on changed lines are `var` (repo style) and `!==` flagged as loose by the linter (false positive); no other caller of `updateProduct` or `recordEdit` lowers stock without a reason (the import sends one).
+
+**Device cases added by the sweep (Taher), expected to FAIL today (KNOWN-ISSUES 250, 243, 251), do not count them as regressions:**
+- G1. Offline: edit the price of a product (stock untouched), sell one unit of it, edit the price again, go online. Today: the second edit merges across the sale, the server refuses (net decrease of 1, no reason), both price edits sit in Stuck writes. Wanted: both edits arrive, stock correct.
+- G2. Offline: change the price of a product, then delete the product, go online. Today (by reading): the product may survive as an empty record. Wanted: it is deleted.
+- G3. Open Edit Product, leave it open, raise that product's stock from a second phone, save without touching the stock box. Today: the dialog asks for a reason for a decrease. Wanted: no question, newer stock kept.
+
+Template note: the repo has no test-plan template file; this plan follows the structure of the existing plans (unit, regression, e2e, rules, on-device: happy, negative, edge, affected, regression, monkey). Send the template if one exists outside the repo.
+
+Review evidence RUN: functions 2773 expected (2772 + F1-15), scripts 1257/1257 (+EW-03). CI result of the review head: see section 5 after the push.
+

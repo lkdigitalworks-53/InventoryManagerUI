@@ -62,3 +62,6 @@ Node against the real logic: validator table, derive, apply paths with the fake 
 
 ## 9. What stays open (documented, not built)
 F2 (delete with stock), F4 (`opening`), F5 (picker help text), S2e-2 pickers, F6/S4c register refinements, F10 back-up (HIGH before production), F15 tax-inclusive prices. New: KNOWN-ISSUES 243 (update-then-delete merge), 244 (import reason text), 245 (merged reason on a net increase), 246 (free text is not a classification), 247 (old queued edits after deploy).
+
+## 10. Review sweep of PR #237 (2026-12-06)
+No decision D-F1-1..9 was overturned by the sweep. Two holes sit NEXT to the rule, in the outbox merge: 250 (an edit merged across a queued delta or operation can make the merged item a reasonless decrease, then a terminal 400) and 243 (update-then-delete, now proven on the server side by F1-15). D-F1-2 says "this slice must not turn those paths into new 400s"; 250 shows the rule can create a new 400 for a path that is not on the list, and it is reachable as soon as the server rule is live, with the old or the new client, because the client's per-edit check cannot see the merged whole. Dev data only; fix before production (own slice). Details: test plan section 6.
