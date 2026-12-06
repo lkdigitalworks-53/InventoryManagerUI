@@ -315,6 +315,38 @@ test("SRP-27 GUARD: the gateway holds no role literal helper of its own any more
     assert.match(code, /logger\.warn\("role refused"/);
 });
 
+test("SRP-31 can() fails closed on a role or capability that is not a plain string (an array or object that coerces to a real key is not that key)", () => {
+    const sneaky = { toString() { return "restock"; } };
+    for (const cap of [["restock"], sneaky, 5, null, undefined, {}]) for (const role of ["owner", "admin", "manager", "staff"]) assert.equal(SRV.can(role, cap), false, String(role) + " / " + JSON.stringify(cap));
+    for (const role of [["owner"], { toString() { return "owner"; } }, 0, null, undefined, {}]) assert.equal(SRV.can(role, "restock"), false, JSON.stringify(role));
+    assert.equal(SRV.can("manager", "restock"), true, "the plain strings still work");
+});
+
+// canRaiseStock is "any of restock, adjustOrders, deleteOrders" (Skill 208 rule 3). Today the three are the same set, so no call through the real table can
+// tell "any of" from "all of" or from "two of three". Load the module again with ONE of the three left open to managers and the other two owner/admin only.
+const Module = require("module");
+function loadWith(edit) {
+    const file = path.join(__dirname, "..", "lib", "rolePolicy.js");
+    const m = new Module(file); m.filename = file; m.paths = Module._nodeModulePaths(path.dirname(file));
+    m._compile(edit(fs.readFileSync(file, "utf8")), file);
+    return m.exports;
+}
+test("SRP-32 canRaiseStock is ANY of restock, adjustOrders, deleteOrders: one capability moved to a lower role is enough, all three moved away is not", () => {
+    const caps = ["restock", "adjustOrders", "deleteOrders"];
+    const lock = (src, list) => list.reduce((s, c) => { assert.equal(s.split(c + ": NOT_STAFF,").length - 1, 1, c); return s.replace(c + ": NOT_STAFF,", c + ": OWNER_ADMIN,"); }, src);
+    for (const open of caps) {
+        const R = loadWith((src) => lock(src, caps.filter((c) => c !== open)));
+        assert.equal(R.canRaiseStock("manager"), true, "only " + open + " open to managers");
+        assert.equal(R.canRaiseStock("staff"), false, "only " + open + " open: staff still no");
+        assert.equal(R.canRaiseStock("admin"), true);
+    }
+    const none = loadWith((src) => lock(src, caps));
+    assert.equal(none.canRaiseStock("manager"), false, "all three owner/admin only");
+    assert.equal(none.canRaiseStock("owner"), true);
+    // and the unmodified load really is the module under test
+    assert.equal(loadWith((s) => s).canRaiseStock("manager"), SRV.canRaiseStock("manager"));
+});
+
 // ---- monkey ----
 
 function oracle(role, it, bulk) {
