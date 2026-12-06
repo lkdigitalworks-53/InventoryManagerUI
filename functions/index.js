@@ -245,21 +245,11 @@ exports.recordMutation = functions.onRequest(
             return;
         }
 
-        // Staff delete has real security weight (it can cascade-revoke a
-        // teammate's login, see AuthService.cleanupStaffAuthDocs) and the
-        // client-side DataModel.onDeleteStaff check is not a trust boundary —
-        // anyone with a valid ID token can call this endpoint directly. This
-        // is scoped to staff/delete only; recordMutation has no general
-        // per-entity/action authorization matrix yet (tracked separately,
-        // KNOWN-ISSUES.md).
-        // The removed_staff tombstone is only ever written as part of a staff
-        // delete (StaffStore.deleteStaff), so it carries the same restriction:
-        // otherwise a low-privilege token could burn staff ids or plant names.
-        // BC1 (Q-BC-8): a product delete now also destroys the product's stock batches (server
-        // sweep), so it carries the same owner/admin restriction as the client's
-        // DataModel.onDeleteProduct gate. Checked before the prefix build and any transaction:
-        // 403, zero writes, no marker, no sweep. stock_batch deletes stay ungated (restock / FIFO
-        // paths use them for non-owner roles).
+        // RA2a: the role table (lib/rolePolicy.js) decides here, before the prefix build and any transaction: 403, zero writes, no
+        // marker, no sweep. It covers staff docs (a staff delete can cascade-revoke a teammate's login, see
+        // AuthService.cleanupStaffAuthDocs) and the removed_staff tombstone (else a low token could burn staff ids or plant names),
+        // product writes and the product delete that also destroys the product's stock batches (BC1, Q-BC-8), order delete, and
+        // anything that raises stock. stock_batch deletes stay ungated (restock / FIFO paths use them for non-owner roles).
         const isProductDelete = PhotoCleanup.isCascadeEntityDelete(validated.entity, validated.action);
         const mutationDenied = RolePolicy.writeDenied(ctx.role, validated);
         if (mutationDenied) {
