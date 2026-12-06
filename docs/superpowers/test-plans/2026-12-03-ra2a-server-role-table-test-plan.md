@@ -31,7 +31,8 @@ Branch `feat/2026-12-03-ra2a-server-role-table`. Design: role-access-audit desig
 - After: **2789/2789** (+47: 30 + 16 + 1 net from rewrites).
 - Hand mutants against the new module (10, each run against the unit, handler, grid and old suites): raise rule always true; bulk skips product delete; order delete unruled; raise threshold `> 1`; batch without importExport; restock op type unruled; raise measured from zero; staff docs unruled; junk op skipped; `delete` counted as raise. **10/10 killed.**
 - Not run: QML tests and the emulator cases (CI), the app (owner rule).
-- CI result on the pushed head: see section 5.
+- CI result on the pushed head: see sections 5 and 6.
+- Review sweep (section 6): 30 hand mutants on `rolePolicy.js` against the unit, handler, grid and old suites, all killed after SRP-31 and SRP-32 (3 survived before); 2 reintroduced role literals each fail guard SRP-27.
 
 ## 3. How to test on a device
 Server code is deployed with the functions; deploy BEFORE testing (`firebase deploy --only functions`, or let CI deploy on merge). There is no app change, so these are mostly regression steps. Prerequisites: an owner login; for the role steps, a staff and a manager login made by hand in the console (`provisioningAvailable` is still false: KNOWN-ISSUES, RA3) with a `members/{uid}` doc of that role and, for staff, a staff profile whose `appUid` is that uid.
@@ -65,8 +66,22 @@ Affected areas to eyeball: Inventory list and detail, Orders, Staff page (Add / 
 
 D-12 (the over-block check): as staff, try every button you can reach that touches stock (Approve, Approve all if visible, cancel a pending order). Expected: nothing is refused. Any 403 here means a staff flow raises stock and must be reported.
 
-## 4. Known gaps this PR does not close (see KNOWN-ISSUES 254-260)
-Staff can still update any order including completed ones; supplier, transaction and batch-cost writes are unchecked; a manager's import can add and update products; reads are open.
+## 4. Known gaps this PR does not close (see KNOWN-ISSUES 254-261)
+Staff can still update any order including completed ones; supplier, transaction and batch-cost writes are unchecked; a manager's import can add and update products; any role can still lower stock through `recordDelta` with no order, and call it a sale (KNOWN-ISSUES 261); reads are open.
 
 ## 5. CI
 PR #238, head `bd6119c`: **ALL GREEN 6592/6592** (QML 3529, Functions 2803, Rules 129, E2E 131). E2E was 129 before this PR: the two new emulator cases ran and passed, and the three conflict tests that now use the admin identity passed. (CI reports Functions 2803, my local run of `functions/test/*.test.js` 2789; I did not check what the 14 extra are.)
+
+## 6. Review sweep (PR #238, 2026-12-06)
+Rebased on main 39281c7 (#237). Findings and fixes, all in this PR:
+| # | Finding | Fix | Test |
+|---|---|---|---|
+| 0 | #237's F1-13 handler test posted a product edit as manager; RA2a refuses that | the test's caller is an admin (the rule stays) | editReasonLedger F1-13 |
+| 1 | `canManagePhotos` and the `provisionMember` gate kept their own role literals while a comment said none were left | both ask `can()` (`manageInventory`, `inviteMembers`) | SRP-27 widened: fails on a `ctx.role` literal in `index.js` or a role literal in `photoCleanup.js` (both proven) |
+| 2 | `can()` with an array or object capability that coerces to a real key survived a mutant | none needed, test added | SRP-31 |
+| 3 | `canRaiseStock` "any of" could not be told from "all of" through the real table (the three sets are equal today) | none needed, test added: the module is reloaded with one capability open to managers and the other two owner/admin only | SRP-32 |
+| 4 | Stale comment in `recordMutation` ("no general per-entity matrix yet") | rewritten | none (comment) |
+| 5 | Staff can lower stock via `recordDelta` with no order and label it `sale` | documented, owner call in RA2b | KNOWN-ISSUES 261; HG-01 already pins today's behaviour |
+Checked and fine (not changed): the server compares the client's `before` with the stored doc before applying, so a gate that reads `before` cannot be fooled by a claimed value; the real staff completion, restock and adjust planner op shapes pass; the gate sits after validation and context and before any write on all four endpoints; the QML linter on the 3 changed E2E files has 0 findings.
+Ponytail: lean. `capabilities()` is the one export only tests call (the parity test), kept because it keeps the parity test free of `Object.keys(TABLE)` coupling.
+Evidence: local functions 2808/2808 before the sweep tests (+2 SRP-31/32, CI counts 14 more than local, as before); guard scripts 1257/1257. CI on `d3532e2`: ALL GREEN 6641/6641 (QML 3555, Functions 2824, Rules 129, E2E 133).
