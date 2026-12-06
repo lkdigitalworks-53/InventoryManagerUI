@@ -22,9 +22,9 @@
 Functions 2772/2772 (baseline 2756, +14 new file, +2 parity), scripts 1256/1256, 18 hand mutants on the server rule (17 killed, 1 equivalent), 11 on the wiring guard. NOT run (CI only): all QML tests, the 2 emulator cases.
 
 ## Next
-1. CI is green; nothing to fix unless the owner vetoes a decision.
-2. Owner: veto D-F1-1..9; answer the open questions in the PR (F2 delete with stock; import reason column).
-3. Next slice candidates: F2 (needs owner answer), F4 `opening` + product-creation question, F5 + S2e-2 pickers (named loss kinds), KNOWN-ISSUES 243 (emulator run of update-then-delete merge).
+1. Owner: veto D-F1-1..9; answer Q5 (W8 below) and the F2 question (delete with stock).
+2. **OB1 next (owner, 2026-12-06):** merge only into the last item for a key, never merge a delete, server refuses a non-object `after` (KNOWN-ISSUES 243, 250, 252). Plan: `docs/superpowers/specs/2026-12-06-ob1-im1-owner-answers-and-plan.md`.
+3. Then IM1 (one typed reason per import, KNOWN-ISSUES 244), then F2 (needs owner answer), F4 `opening`, F5 + S2e-2 pickers (named loss kinds).
 
 ## Review sweep of PR #237 (session of 2026-12-06, same branch, fixes in the same PR)
 **Ask:** full deep review via requesting-code-review, qt-qml-review, ponytail-audit; no parallel agents; one chat turn; fixes in the same PR; push often; decide open questions with the owner; done / next at the end.
@@ -37,5 +37,18 @@ Functions 2772/2772 (baseline 2756, +14 new file, +2 parity), scripts 1256/1256,
 - [x] V5. Tests read for gaps. Added EW-03 (batch path create-only, not blind, +1 mutant) and F1-15 (characterizes 243). QML monkey cannot see 250 (named in the KNOWN-ISSUES test list).
 - [x] V6. Docs: KNOWN-ISSUES 243 amended, 250, 251 (numbers skip 248-249: the unmerged RA2a branch already uses up to 249; renumber at merge if needed); Skill 207 rules 7-9; test plan section 6 (findings table, device gaps G1-G3, wording fix); STATUS evidence; design section 10.
 - [x] V7. CI on `9b9d6ac`: ALL GREEN 6585/6585 (QML 3552, Functions 2773, Rules 129, E2E 131). Recorded in test plan section 6.
-- [ ] V8. OWNER DECISIONS (see final report of the session): (1) fix 250+243 as own slice OB1 now vs after F2; (2) server refuses `update` with non-object `after` for inventory now vs after the client fix; (3) import reason: keep "Import: overwrite" vs one typed reason per import; (4) send the test-plan template if one exists outside the repo.
-- [ ] V9. Next session, if OB1 is approved: branch `feat/<date>-ob1-outbox-merge-correctness` from main after #237 merges. Flip F1-15, add the tests listed in KNOWN-ISSUES 250, device cases G1/G2 become pass cases.
+- [x] V8. OWNER DECISIONS, answered 2026-12-06 ("1 now, 2 yes, 3 typed, 4 none"): (1) OB1 now, before F2; (2) the server refuses a non-object `after` now, built inside OB1; (3) one TYPED reason per import (slice IM1, after OB1); (4) no test-plan template outside the repo, the repo plans are the template. Advice, trade-offs and designs: `docs/superpowers/specs/2026-12-06-ob1-im1-owner-answers-and-plan.md`.
+- [ ] V9. Next session: branch `feat/<date>-ob1-outbox-merge-correctness` from main after #237 merges. Design gate first (ask Q5 below), then build D-OB1-1..3 of the plan doc. Flip F1-15, add the tests listed in the plan doc section 4, device cases G1/G2 become pass cases.
+
+## Second review sweep of PR #237 (session of 2026-12-06, later, same branch, fixes in the same PR)
+**Ask:** same three skills, full sweep again, fixes in the PR, no parallel agents, finalise the 4 open questions (answers above), document them, start OB1 in a new session, push often, done / next at the end.
+**Rules (owner, this session):** clone each session; branch work; push without asking; do not build or run the app; no Qt install (CI runs QML); every commit message carries `lkdigitalworks@gmail.com`; PAT topic: no tokens; tests + test plan for every change; honest trade-offs. Earlier commits of this PR carry other addresses and are left as they are.
+**Resume:** `git clone`, `git checkout feat/2026-12-05-p1-f1-edit-reason-to-ledger`, read this section, do the first unchecked step.
+- [x] W1. Cloned, attached the repo, read the 3 skills, PR #237 (head `e0eb54b`, clean), checkpoint, design, test plan. Baseline RUN: functions 2773/2773, scripts 1257/1257.
+- [x] W2. Re-read the server diff (validators, apply paths, operation `ops.push(Object.assign({kind}, v))` carries the CLEANED reason, CAS is a deep equal so before/after are trustworthy) and the client diff (predicate baseline = the list doc = `auditBefore`, same as the wire). QML linter on the changed files: only repo-style `var`, `==`, `BND-2` on lines outside the diff.
+- [x] W3. Found, by reading: (a) `joinReasons` repeats a reason that is already one part of the joined text (probe on the real client file: "recount; damaged" + "damaged" gives "recount; damaged; damaged"), against D-F1-5 and Skill 207 rule 3 -> KNOWN-ISSUES 253, FIXED below. (b) the update+null shape is not inventory-only: suppliers and orders do update-then-delete through the same merge, and create-then-delete merges into `create` with `after: null` -> KNOWN-ISSUES 252, goes to OB1.
+- [x] W4. Docs commit pushed: plan doc `specs/2026-12-06-ob1-im1-owner-answers-and-plan.md` (answers, advice, OB1 and IM1 designs, Q5), KNOWN-ISSUES 243/244/250 amended, 252, 253, this checkpoint.
+- [ ] W5. Fix 253: `StockMovements.joinReasons` + Node parity cases + QML cases (`tests/tst_StockMovements.qml`, `tests/tst_InventoryStore_editReason.qml`). Push.
+- [ ] W6. Docs for the fix: test plan section 7, Skill 207 rule 3 wording, STATUS 29 evidence, design section 11, AGENTS line. Push.
+- [ ] W7. Read the CI result of the final head and record it (test plan section 7). If CI is still running when the turn ends, the next session reads it first.
+- [ ] W8. **OWNER, ONE OPEN QUESTION (Q5):** should the server refusal of a non-object `after` cover every entity, not only inventory? Recommended yes (plan doc section 3).
