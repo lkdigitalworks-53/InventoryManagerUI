@@ -1234,3 +1234,46 @@ test("AO1: the shape is enforced on the real endpoint: a reopen (status pending)
         assert.equal((await read("orders/" + AO_ORDER)).status, "completed");
     } finally { await wipeAdjust(); }
 });
+
+// ── P1 F1: Edit Product stock decrease needs a reason that reaches the ledger row (real recordMutation endpoint) ──
+const F1_ID = "opE2E-f1-prd";
+const f1Doc = (stock) => ({ productId: F1_ID, name: "F1 Widget", sku: "SKU-F1", stock: stock, price: 10, sellingPrice: 15 });
+async function f1Wipe() {
+    await db.doc(T + "inventory/" + F1_ID).delete();
+    for (const coll of ["audit_log", "stock_movements"])
+        for (const ref of await db.collection(T + coll).listDocuments()) if (ref.id.startsWith("req-opE2E-f1")) await ref.delete();
+}
+
+test("F1: a stock decrease WITH a reason lands the typed reason on the ledger row (adjustment, derived)", async () => {
+    try {
+        await seed("inventory/" + F1_ID, f1Doc(10));
+        const r = await post({ entity: "inventory", entityId: F1_ID, action: "update", requestId: "req-opE2E-f1-a",
+            before: f1Doc(10), after: f1Doc(7), stockReason: " damaged in rain ", clientTimestamp: "2026-12-05T10:00:00.000Z" }, undefined, "/recordMutation");
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        assert.equal((await read("inventory/" + F1_ID)).stock, 7);
+        const row = await read("stock_movements/req-opE2E-f1-a~m0");
+        assert.equal(row.kind, "adjustment");
+        assert.equal(row.qty, -3);
+        assert.equal(row.reason, "damaged in rain");
+        assert.equal(row.derived, true);
+    } finally { await f1Wipe(); }
+});
+
+test("F1: a stock decrease WITHOUT a reason is 400 movement-reason-required and nothing is written; an increase needs none", async () => {
+    try {
+        await seed("inventory/" + F1_ID, f1Doc(10));
+        const bad = await post({ entity: "inventory", entityId: F1_ID, action: "update", requestId: "req-opE2E-f1-b",
+            before: f1Doc(10), after: f1Doc(7), stockReason: "ab", clientTimestamp: "2026-12-05T10:00:00.000Z" }, undefined, "/recordMutation");
+        assert.equal(bad.status, 400, JSON.stringify(bad.body));
+        assert.equal(bad.body.error, "movement-reason-required");
+        assert.equal((await read("inventory/" + F1_ID)).stock, 10);
+        assert.equal(await read("audit_log/req-opE2E-f1-b"), null);
+        assert.equal(await read("stock_movements/req-opE2E-f1-b~m0"), null);
+        const up = await post({ entity: "inventory", entityId: F1_ID, action: "update", requestId: "req-opE2E-f1-c",
+            before: f1Doc(10), after: f1Doc(12), clientTimestamp: "2026-12-05T10:00:00.000Z" }, undefined, "/recordMutation");
+        assert.equal(up.status, 200, JSON.stringify(up.body));
+        const row = await read("stock_movements/req-opE2E-f1-c~m0");
+        assert.equal(row.qty, 2);
+        assert.equal(row.reason, "");
+    } finally { await f1Wipe(); }
+});

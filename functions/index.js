@@ -290,6 +290,7 @@ exports.recordMutation = functions.onRequest(
                 requestId: validated.requestId,
                 before: validated.before,
                 after: validated.after,
+                stockReason: validated.stockReason,
                 clientTimestamp: validated.clientTimestamp,
                 collection: validated.collection,
                 serverTimestamp: FieldValue.serverTimestamp(),

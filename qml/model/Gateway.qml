@@ -219,7 +219,10 @@ QtObject {
     // merge this call into an older not-in-flight item for the same record (which keeps ITS
     // requestId), and a dependent must hang off the item that will really be sent. Returns ""
     // on a bad entity/id.
-    function recordEdit(entity, entityId, action, before, after) {
+    // `stockReason` (optional, LAST; P1 F1): the reason typed for a stock change in this edit. It travels on the item
+    // and the server puts it on the derived ledger row; the server REFUSES an inventory update that lowers stock
+    // without one, so InventoryStore checks first. Merged edits keep all of their reasons (OutboxStore.enqueue).
+    function recordEdit(entity, entityId, action, before, after, stockReason) {
         var collection = _collectionFor(entity)
         if (!collection || !entityId) {
             console.warn("[Gateway] recordEdit: bad entity/id", entity, entityId)
@@ -232,6 +235,7 @@ QtObject {
             action: action,
             before: before === undefined ? null : before,
             after: after === undefined ? null : after,
+            stockReason: stockReason,
             clientTimestamp: new Date().toISOString()
         })
         drainNow()
@@ -828,6 +832,7 @@ QtObject {
             action: item.action,
             before: item.before,
             after: item.after,
+            stockReason: item.stockReason,
             requestId: item.requestId,
             clientTimestamp: item.clientTimestamp
         }))

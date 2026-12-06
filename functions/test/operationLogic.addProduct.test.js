@@ -159,7 +159,7 @@ test("V-7 the row must name a product THIS operation creates, earlier in the lis
     assert.equal(invalid(body(addOps({ activity: activityOp({ entityId: "PRD-999" }) }))).error, "invalid-activity");
     assert.equal(invalid(body(addOps({ activity: activityOp({ entityId: "{{other}}" }) }))).error, "invalid-activity");
     // (d) an inventory UPDATE or a stock delta for the product is not "created"
-    const upd = [{ kind: "mutation", entity: "inventory", entityId: "PRD-500", action: "update", before: productDoc({ productId: "PRD-500" }), after: productDoc({ productId: "PRD-500", stock: 3 }) },
+    const upd = [{ kind: "mutation", entity: "inventory", entityId: "PRD-500", action: "update", before: productDoc({ productId: "PRD-500" }), after: productDoc({ productId: "PRD-500", stock: 3 }), stockReason: "recount" },
                  create("activity", "act-PRD-500", activityDoc({ id: "act-PRD-500", entityId: "PRD-500" }))];
     assert.equal(invalid(body(upd)).error, "invalid-activity");
     const delta = [{ kind: "delta", entity: "inventory", entityId: "p1", deltas: { stock: 5 }, floors: {}, clamps: {}, movements: [{ kind: "receipt", qty: 5, reason: "" }] },

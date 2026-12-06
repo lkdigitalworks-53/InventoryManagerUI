@@ -57,6 +57,33 @@ function _sameFloors(a, b) {
     return true
 }
 
+// P1 F1 (design 2026-12-05-p1-f1-edit-reason-to-ledger-design.md): an Edit Product that LOWERS stock needs a reason of
+// MIN_REASON_LENGTH visible characters (mirror of movementLogic.checkStockReason). Numbers are read like the server's
+// stockOf: anything absent or non-numeric counts as 0. "" = fine, "reason-required" = the edit must not be queued.
+function _stockNum(v) { return (typeof v === "number" && isFinite(v)) ? v : 0 }
+function editReasonProblem(before, after, reason) {
+    if (!(_stockNum(after) - _stockNum(before) < -EPSILON)) return ""
+    var text = (typeof reason === "string") ? reason.replace(_INVISIBLE_RE, "") : ""
+    return text.length >= MIN_REASON_LENGTH ? "" : "reason-required"
+}
+
+// Two stock reasons of merged edits in ONE text: distinct, trimmed, joined by "; ", cut at MAX_REASON (a cut never
+// leaves half of an emoji). Either side may be empty or not a string. Mirror: nothing on the server (it only
+// receives the result). `a` is often a list joined by an earlier merge, so `b` is dropped when it is any one of
+// a's "; " parts, not only when it equals the whole of `a` (PR #237 second sweep, KNOWN-ISSUES 253).
+function joinReasons(a, b) {
+    var x = (typeof a === "string") ? a.trim() : ""
+    var y = (typeof b === "string") ? b.trim() : ""
+    var out = x === "" ? y : (y === "" || ("; " + x + "; ").indexOf("; " + y + "; ") >= 0 ? x : x + "; " + y)
+    if (out.length > MAX_REASON) {
+        out = out.substring(0, MAX_REASON)
+        var last = out.charCodeAt(out.length - 1)
+        if (last >= 0xD800 && last <= 0xDBFF) out = out.substring(0, out.length - 1)
+        out = out.trim()
+    }
+    return out
+}
+
 // True when this kind needs a reason before it may be recorded (the picker uses it to show the field as
 // required and to keep its confirm button off).
 function reasonRequired(kind) {

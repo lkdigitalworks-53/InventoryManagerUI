@@ -17,7 +17,7 @@ const src = fs.readFileSync(file, 'utf8');
 assert.match(src, /^\.pragma library\s*$/m, 'helper must stay a pragma library file');
 const ctx = {};
 vm.runInNewContext(src.replace(/^\.pragma library\s*$/m, '') +
-  '\nthis.api = { KIND_DIRECTION, MAX_MOVEMENTS, MAX_REASON, EPSILON, hasMovements, make, validate, canCoalesce, mergeMovements };', ctx);
+  '\nthis.api = { KIND_DIRECTION, MAX_MOVEMENTS, MAX_REASON, EPSILON, hasMovements, make, validate, canCoalesce, mergeMovements, editReasonProblem, joinReasons };', ctx);
 // values come from another realm: JSON round trip gives plain objects strict deepEqual accepts
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const H = ctx.api;
@@ -206,4 +206,76 @@ test('SM-10 seeded monkey: 4000 random delta calls, client and server never disa
     if (s.ok) accepted++;
   }
   assert.ok(accepted > 100, 'monkey must reach the accept branch (' + accepted + ')');
+});
+
+// ── P1 F1: Edit Product stock decrease needs a reason. The client refuses BEFORE queuing because the server's 400
+// would be terminal and lose the queued edit, so the two predicates must agree on every input.
+test('SM-F1-1 editReasonProblem agrees with the server checkStockReason on a table of (before, after, reason)', () => {
+  const stocks = [0, 1, 2, 5, 5.5, 0.1 + 0.2, 0.3, -1, undefined, null, NaN, '5'];
+  const reasons = [undefined, null, '', ' ', 'ab', 'abc', ' abc ', '\u200b\u200b\u200b', '\u0000\u0000\u0000', 'a b', 'x'.repeat(500)];
+  let n = 0;
+  for (const b of stocks) for (const a of stocks) for (const r of reasons) {
+    const server = ML.checkStockReason('inventory', 'update', { stock: b }, { stock: a }, r);
+    const client = H.editReasonProblem(b, a, r);
+    assert.equal(client === '', server.ok, JSON.stringify({ b, a, r }));
+    n++;
+  }
+  assert.ok(n > 1000);
+});
+
+test('SM-F1-2 joinReasons: distinct, trimmed, joined, capped at the server limit, no lone surrogate', () => {
+  assert.equal(H.joinReasons('a b', 'c d'), 'a b; c d');
+  assert.equal(H.joinReasons('x y', 'x y'), 'x y');
+  assert.equal(H.joinReasons(undefined, ' x '), 'x');
+  const cut = H.joinReasons('a'.repeat(499), '\ud83d\ude00 more');
+  assert.ok(cut.length <= ML.MAX_REASON);
+  assert.ok(!/[\ud800-\udbff]$/.test(cut));
+  // whatever it returns, the server takes it
+  assert.equal(ML.checkStockReason('inventory', 'update', { stock: 5 }, { stock: 1 }, cut).ok, true);
+});
+
+// PR #237 second sweep, KNOWN-ISSUES 253: `a` is a list joined by an earlier merge; `b` is dropped when it is ANY one of its parts.
+test('SM-F1-3 joinReasons: a reason that is already one part of the joined text is not repeated', () => {
+  assert.equal(H.joinReasons('recount; damaged', 'damaged'), 'recount; damaged');
+  assert.equal(H.joinReasons('recount; damaged', 'recount'), 'recount; damaged');
+  assert.equal(H.joinReasons('recount; damaged', ' damaged '), 'recount; damaged');
+  assert.equal(H.joinReasons('recount; damaged', 'water'), 'recount; damaged; water');
+  // a part must match WHOLE: a word inside another reason is a different reason
+  assert.equal(H.joinReasons('damaged in rain', 'rain'), 'damaged in rain; rain');
+  assert.equal(H.joinReasons('recount; damaged', 'count'), 'recount; damaged; count');
+  // ... and a PREFIX of a part is a different reason too (a missing closing "; " in the check would drop it)
+  assert.equal(H.joinReasons('recount; damaged', 'dam'), 'recount; damaged; dam');
+  assert.equal(H.joinReasons('damaged in rain', 'damaged'), 'damaged in rain; damaged');
+  // three edits with the same two reasons end as two parts, in the order first typed
+  let t = H.joinReasons('', 'recount');
+  for (const r of ['damaged', 'damaged', 'recount', 'damaged']) t = H.joinReasons(t, r);
+  assert.equal(t, 'recount; damaged');
+  // known limit (KNOWN-ISSUES 253): a typed reason that itself holds "; " is matched as one whole text
+  assert.equal(H.joinReasons('a b', 'a b; c d'), 'a b; a b; c d');
+});
+
+test('SM-F1-4 joinReasons monkey: never repeats a part, never over the cap, never empty from a non-empty side, the server takes it', () => {
+  let seed = 4242;
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+  const words = ['recount', 'damaged', 'lost', 'water', 'expired', ' recount ', '', ' ', 'x'.repeat(300), '😀 hi'];
+  for (let run = 0; run < 400; run++) {
+    let t = '';
+    const seen = [];
+    for (let i = 0, n = 1 + rnd(8); i < n; i++) {
+      const w = words[rnd(words.length)];
+      t = H.joinReasons(t, w);
+      if (w.trim() !== '') seen.push(w.trim());
+      assert.ok(t.length <= ML.MAX_REASON, 'cap');
+      assert.ok(!/[\ud800-\udbff]$/.test(t), 'no lone surrogate');
+      assert.equal(t, t.trim(), 'trimmed');
+    }
+    if (seen.length > 0) assert.notEqual(t, '', 'a typed reason is never lost to an empty text');
+    // a short joined text never holds the same part twice
+    if (t.length < ML.MAX_REASON - 10) {
+      const parts = t.split('; ');
+      assert.equal(new Set(parts).size, parts.length, JSON.stringify(t));
+    }
+    if (t !== '') assert.equal(ML.checkStockReason('inventory', 'update', { stock: 5 }, { stock: 1 }, t).ok, visibleOk(t));
+  }
+  function visibleOk(t) { return ML.visibleLength(t.trim()) >= ML.MIN_REASON_LENGTH; }
 });

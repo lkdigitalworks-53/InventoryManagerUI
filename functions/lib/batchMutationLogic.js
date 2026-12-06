@@ -86,11 +86,17 @@ function validateBatchMutationRequest(body) {
         if (isCascadeEntityDelete(entity, action)) {
             return { ok: false, status: 400, error: "cascade-delete-not-allowed" };
         }
+        const itemBefore = item.before === undefined ? null : item.before;
+        const itemAfter = item.after === undefined ? null : item.after;
+        // P1 F1: same reason rule as a single mutation (a batch item that lowers stock needs one).
+        const sr = MovementLogic.checkStockReason(entity, action, itemBefore, itemAfter, item.stockReason);
+        if (!sr.ok) return sr;
         normalized.push({
             entityId: entityId,
             action: action,
-            before: item.before === undefined ? null : item.before,
-            after: item.after === undefined ? null : item.after,
+            before: itemBefore,
+            after: itemAfter,
+            stockReason: sr.stockReason,
             clientTimestamp: item.clientTimestamp || null
         });
     }
@@ -158,7 +164,7 @@ async function applyMutationsBatch(db, params) {
             // check above proved the stored doc equals item.before, so before/after explain the change.
             if (params.entity === "inventory") {
                 const rows = MovementLogic.buildRows(
-                    MovementLogic.deriveForMutation(r.item.action, r.item.before, r.item.after), {
+                    MovementLogic.deriveForMutation(r.item.action, r.item.before, r.item.after, r.item.stockReason), {
                         baseId: params.requestId + ":" + r.item.entityId,
                         productId: r.item.entityId,
                         productName: MovementLogic.nameFor(r.item.before, r.item.action === "delete" ? null : r.item.after),

@@ -85,7 +85,7 @@ TestCase {
         compare(InventoryStore.syncStateOf("P1"), "")
     }
     function test_ledger_rows_held_behind_the_edit_do_not_show_a_state_of_their_own_edge() {
-        InventoryStore.updateProduct("P1", { sellingPrice: 30, stock: 4 }, "")
+        InventoryStore.updateProduct("P1", { sellingPrice: 30, stock: 4 }, "recount")
         compare(Object.keys(InventoryStore.syncStates).join(), "P1")
     }
     function test_stock_delta_alone_does_not_badge_edge() {
@@ -130,7 +130,7 @@ TestCase {
         compare(page[0].sellingPrice, 30)
     }
     function test_overlay_replays_a_stock_edit_the_user_made() {
-        InventoryStore.updateProduct("P1", { stock: 4 }, "")
+        InventoryStore.updateProduct("P1", { stock: 4 }, "recount")
         compare(InventoryStore._overlayUnsynced(_serverPage(25, 10))[0].stock, 4)
     }
     function test_overlay_net_of_two_merged_edits() {
@@ -261,7 +261,7 @@ TestCase {
     // ── DataModel route ──────────────────────────────────────────────────
 
     function test_dataModel_update_oversize_reports_and_skips_side_effects() {
-        testLogic.updateProduct("P1", { description: _rep("a", 1100000), stock: 3 }, "")
+        testLogic.updateProduct("P1", { description: _rep("a", 1100000), stock: 3 }, "recount")
         compare(errSpy.count, 1)
         compare(errSpy.signalArguments[0][0], "inventory")
         compare(errSpy.signalArguments[0][1], InventoryStore.tooLargeMessage)
