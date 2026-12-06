@@ -24,7 +24,7 @@
 - [x] R3. #237's F1-13 test fixed (caller is admin). R-1 role literals out of `photoCleanup.js` and the provisioning gate, SRP-27 widened (`6d33945`). R-2 SRP-31, SRP-32, 30/30 hand mutants killed (`d3532e2`). R-3 stale recordMutation comment (`6ee46ac`).
 - [x] R4. CI on `d3532e2` green 6641/6641 (test plan section 6). QML lint of the diff: 0 findings.
 - [x] R5. New finding KNOWN-ISSUES 261 (staff can lower stock with no order through recordDelta), Skill 208 rules 10-12, test plan section 6.
-- [ ] R6. Read CI on the docs head of this sweep and tick here; refresh the PR body numbers.
+- [x] R6. CI on `2f87522` (docs head of the sweep) all green (QML, E2E, Functions, Rules, PR summary); PR body numbers refreshed.
 
 ## Next (after this PR)
 RA2b: staff seller binding (a staff token may create/update only orders sold by its own linked profile), completed-order guard (KNOWN-ISSUES 183), supplier / transaction write shape. RA2c: `provisionMember` takes `staffId` (KNOWN-ISSUES 229, 231, 233), rules read scope. RA3: flip `provisioningAvailable`, first-login password change, workspace refusal. RA4: button pass, cross-actor E2E, two-device test plan.
