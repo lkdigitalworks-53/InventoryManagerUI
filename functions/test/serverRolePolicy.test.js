@@ -306,6 +306,10 @@ test("SRP-26 GUARD: the endpoints that cannot carry an entity write (locks, anal
 test("SRP-27 GUARD: the gateway holds no role literal helper of its own any more, and every refusal goes through refuseRole (one 403 shape, one log line)", () => {
     const code = indexSrc.replace(/\/\/[^\n]*/g, "");
     assert.equal(/isOwnerOrAdmin|isOwnerAdminOnlyWrite|canAdjustOrders/.test(code), false);
+    // RA2a review: no role comparison against a role literal anywhere in the gateway (the provisioning hierarchy compares `actorRole`, a
+    // different question: who may create whom, not what a role may do) and none in the photo helper either.
+    assert.equal(/\bctx\.role\s*[!=]==?\s*["']/.test(code), false, "index.js compares ctx.role with a literal");
+    assert.equal(/\brole\s*[!=]==?\s*["'](owner|admin|manager|staff)["']/.test(fs.readFileSync(path.join(__dirname, "..", "lib", "photoCleanup.js"), "utf8").replace(/\/\/[^\n]*/g, "")), false, "photoCleanup.js compares a role with a literal");
     assert.match(code, /function refuseRole\(res, ctx, actorUid, endpoint, missing, what\)/);
     assert.equal(code.split(/(?<!function )refuseRole\(res, ctx, actorUid,/).length - 1, 4, "one call per endpoint");
     assert.match(code, /logger\.warn\("role refused"/);

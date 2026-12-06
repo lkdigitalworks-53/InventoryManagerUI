@@ -810,7 +810,7 @@ exports.provisionMember = functions.onRequest(
         const ctx = await deriveContextSafe(db, decoded.uid);
         if (ctx === CONTEXT_FAILED) { send(res, 500, { ok: false, error: "auth-failed" }); return; }
         if (!ctx) { send(res, 403, { ok: false, error: "no-tenant-context" }); return; }
-        if (ctx.role !== "owner" && ctx.role !== "admin") {
+        if (!RolePolicy.can(ctx.role, "inviteMembers")) {
             send(res, 403, { ok: false, error: "not-authorized" });
             return;
         }
