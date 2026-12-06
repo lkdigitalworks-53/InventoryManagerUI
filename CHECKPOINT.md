@@ -25,3 +25,16 @@ Functions 2772/2772 (baseline 2756, +14 new file, +2 parity), scripts 1256/1256,
 1. CI is green; nothing to fix unless the owner vetoes a decision.
 2. Owner: veto D-F1-1..9; answer the open questions in the PR (F2 delete with stock; import reason column).
 3. Next slice candidates: F2 (needs owner answer), F4 `opening` + product-creation question, F5 + S2e-2 pickers (named loss kinds), KNOWN-ISSUES 243 (emulator run of update-then-delete merge).
+
+## Review sweep of PR #237 (session of 2026-12-06, same branch, fixes in the same PR)
+**Ask:** full deep review via requesting-code-review, qt-qml-review, ponytail-audit; no parallel agents; one chat turn; fixes in the same PR; push often; decide open questions with the owner; done / next at the end.
+**Rules (owner, this session):** clone each session; branch work; push without asking; do not build or run the app; no Qt install (CI runs QML); every commit message text carries `tsadmin@gmail.com` (earlier commits of this PR carry `taher.lkdw@gmail.com`, left as they are); PAT topic: no tokens; tests + test plan for every change; honest trade-offs, no blind agreement.
+**Resume:** `git clone`, `git checkout feat/2026-12-05-p1-f1-edit-reason-to-ledger`, read this section, do the first unchecked step. Push target: that same branch.
+- [x] V1. Cloned. Read the 3 skills. Read PR #237 body, CI comment (6584/6584 green on `9b37481`), design D-F1-1..9, PR checkpoint.
+- [ ] V2. Read server diff (`movementLogic`, `batchMutationLogic`, `gatewayLogic`, `operationLogic`, `index.js`) against the design; trace every path that can write a stock decrease.
+- [ ] V3. Read client diff (`StockMovements.js`, `Gateway.qml`, `InventoryStore.qml`, `OutboxStore.qml`, `EditProductDialog.qml`) and every other caller of `updateProduct` / `recordEdit` / `enqueue`.
+- [ ] V4. Run Node tests here (functions + scripts). Hand-mutate new rules. Run the QML linter on changed QML.
+- [ ] V5. Read tests for gaps (negative, edge, monkey). Add missing ones.
+- [ ] V6. Fix findings in this PR. Update test plan section, KNOWN-ISSUES, Skill 207, README/AGENTS if needed.
+- [ ] V7. Push, read CI, record result.
+- [ ] V8. Owner: answer open decisions (listed in the final report).
