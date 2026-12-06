@@ -7,7 +7,7 @@ Design: `docs/superpowers/specs/2026-11-29-role-access-audit-design.md`, section
 2. `functions/index.js`: `refuseRole` helper (one 403, one log line); `recordMutation`, `recordDelta`, `recordOperation`, `recordMutationsBatch` ask the table after the context and before the apply step. `isOwnerOrAdmin`, `isOwnerAdminOnlyWrite`, `canAdjustOrders` deleted.
 3. Tests: `serverRolePolicy.test.js` (SRP-01..30), `index.handlers.roleGates.test.js` (HG-01..16), six old tests that pinned the open behaviour rewritten (R-3, R-5, ownerOnlyWrites grid, staff update, BC-H04, RP-14).
 4. E2E: seed an admin identity (`e2e-admin`); three conflict-generator tests use it (`tst_InventoryE2E`, `tst_StaffStoreE2E`, `tst_StockBatchStoreE2E`); two new emulator cases in `recordOperation.e2e.test.js`.
-5. Docs: design, this plan, test plan + index, ROLE-ACCESS, SECURITY, KNOWN-ISSUES 243-249 (231 closed, 183 narrowed), Skill 207, README, AGENTS, checkpoint.
+5. Docs: design, this plan, test plan + index, ROLE-ACCESS, SECURITY, KNOWN-ISSUES 254-260 (231 closed, 183 narrowed), Skill 208, README, AGENTS, checkpoint.
 
 ## Order of risk
 The gate touches every write. Done in this order so each step is testable alone: table (pure), then each endpoint, then the tests the gate changes, then the E2E fixtures the gate would break in CI.

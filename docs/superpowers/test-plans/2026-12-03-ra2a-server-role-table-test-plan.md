@@ -65,7 +65,7 @@ Affected areas to eyeball: Inventory list and detail, Orders, Staff page (Add / 
 
 D-12 (the over-block check): as staff, try every button you can reach that touches stock (Approve, Approve all if visible, cancel a pending order). Expected: nothing is refused. Any 403 here means a staff flow raises stock and must be reported.
 
-## 4. Known gaps this PR does not close (see KNOWN-ISSUES 243-249)
+## 4. Known gaps this PR does not close (see KNOWN-ISSUES 254-260)
 Staff can still update any order including completed ones; supplier, transaction and batch-cost writes are unchecked; a manager's import can add and update products; reads are open.
 
 ## 5. CI

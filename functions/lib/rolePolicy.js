@@ -3,7 +3,7 @@
 // THE server role table, and the rules that turn a request into "which capability does this write need".
 //
 // TABLE is a copy of qml/helper/RolePolicy.js (the phone's table); functions/test/serverRolePolicy.test.js fails if the
-// two ever differ (same pattern as REGISTER_ROLES). Change them together, with docs/ROLE-ACCESS.md (Skill 197, 207).
+// two ever differ (same pattern as REGISTER_ROLES). Change them together, with docs/ROLE-ACCESS.md (Skill 197, 208).
 // Before RA2a the gateway held its own role literals (isOwnerOrAdmin, canAdjustOrders, canManagePhotos): three places that
 // could drift from the phone's table. They now all ask `can()`.
 //

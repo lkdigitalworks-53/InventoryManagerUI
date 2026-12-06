@@ -20,7 +20,7 @@ Who enforces what: **UI** = `AuthStore` flags bound in `Main.qml`; **Client** = 
 | Open order detail | yes | yes | yes | own only | UI only |
 | See Stock list | yes | yes | yes | yes, no cost, no supplier | UI only |
 | Open product detail / edit dialog | yes | yes | yes | no | UI only |
-| Add / edit / delete product | yes | yes | no | no | UI + Client + Server (RA2a: product writes through `recordMutation` and operations, the `addProduct` operation type, and the photo cascade); WARN the import batch still lets a manager add or update products (KNOWN-ISSUES 188, 246) |
+| Add / edit / delete product | yes | yes | no | no | UI + Client + Server (RA2a: product writes through `recordMutation` and operations, the `addProduct` operation type, and the photo cascade); WARN the import batch still lets a manager add or update products (KNOWN-ISSUES 188, 257) |
 | Restock a product | yes | yes | **yes** (owner ruling 2026-11-30) | no | UI + Client (card button, dialog check, DataModel) + Server (RA2a: the `restock` operation type, and any write that RAISES stock, whatever endpoint) |
 | Dashboard | yes | yes | yes | yes, no financial KPIs | UI only |
 | Analysis (Sales) tab | yes | yes | yes | own sales only, no financials, no suppliers | UI only |
@@ -33,7 +33,7 @@ Who enforces what: **UI** = `AuthStore` flags bound in `Main.qml`; **Client** = 
 | Link, change or unlink a login's staff profile (staff invite must pick a free profile; Team members "Staff profile links"); change a role to staff (needs a linked profile) | yes | yes | no | no | UI + `AuthService` (`inviteMembers`) + Server for the staff-doc write (RA2a); WARN invite-then-link and Change are not atomic (KNOWN-ISSUES 229, 233) |
 | Roles a member may hand out | admin, manager, staff | manager, staff | none | none | Client + Server + Rules |
 | Change / remove a member | any non-owner | manager, staff only | no | no | Client + Rules (judged on target's CURRENT role) |
-| Import and export spreadsheets (any data) | yes | yes | yes | **no** (owner ruling 2026-11-30) | UI + Client (buttons, sheets, picked file) + Server (RA2a: the import batch endpoint needs `importExport`). A manager's products import still ADDS and UPDATES products (open owner call, KNOWN-ISSUES 188, 246) |
+| Import and export spreadsheets (any data) | yes | yes | yes | **no** (owner ruling 2026-11-30) | UI + Client (buttons, sheets, picked file) + Server (RA2a: the import batch endpoint needs `importExport`). A manager's products import still ADDS and UPDATES products (open owner call, KNOWN-ISSUES 188, 257) |
 | Stock register (ledger) | yes | yes | yes | no | UI + Server + Rules (the model for the rest) |
 | Rename workspace | yes | no | no | no | UI + Rules |
 | Leave workspace | no (would orphan it) | yes | yes | yes | UI + Rules |
