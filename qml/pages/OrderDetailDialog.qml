@@ -529,7 +529,7 @@ BottomSheet {
                         + "please wait a few seconds and try again.")
                     return
                 }
-                // AO3b: same idea for the two other refusals the person can act on (offline, an edit still waiting).
+                // AO3b: same idea for the other refusals the person can act on (offline, an edit or the completion still syncing).
                 var notNow = dataModel.adjustBlockedMessage(dlg.orderId)
                 if (notNow !== "") {
                     stockErrorLabel.text = notNow

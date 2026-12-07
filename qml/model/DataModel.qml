@@ -1348,7 +1348,11 @@ Item {
 
     // Why an edit of this order cannot be sent right now, or "". The order sheet asks before it opens the confirm sheet.
     function adjustBlockedMessage(orderId) {
-        return AuthService.isOnline !== true ? AdjustFlow.OFFLINE_TEXT : adjustHoldMessage(orderId)
+        if (AuthService.isOnline !== true) return AdjustFlow.OFFLINE_TEXT
+        return adjustHoldMessage(orderId) || AdjustFlow.guardText({
+            completionQueued: OutboxStore.hasQueuedOperationFor("completeOrder", "order", orderId)
+                || _openCompletionKeyFor(orderId) !== null || _completingOrderIds[orderId] === true
+        })
     }
 
     // callback(ok, status, message, notRestocked), exactly once:
@@ -1364,11 +1368,6 @@ Item {
         var o = OrdersStore.getById(orderId)
         if (!o || o.status !== "completed") { refuse(AdjustFlow.NOT_COMPLETED_TEXT); return }
         var held = adjustBlockedMessage(orderId)
-        if (held !== "") { refuse(held); return }
-        held = AdjustFlow.guardText({
-            completionQueued: OutboxStore.hasQueuedOperationFor("completeOrder", "order", orderId)
-                || _openCompletionKeyFor(orderId) !== null || _completingOrderIds[orderId] === true
-        })
         if (held !== "") { refuse(held); return }
 
         // A plain array: the planner checks Array.isArray, and a list that crossed a signal may not pass it.

@@ -366,6 +366,9 @@ test("W-13 adjustBlockedMessage (the sheet asks before the confirm step): offlin
     const w = world();
     ui(w, returnOne(w));
     assert.equal(w.dm.adjustBlockedMessage(OID), AF.BUSY_TEXT);
+    const c = world();
+    c.dm._completingOrderIds[OID] = true;
+    assert.equal(c.dm.adjustBlockedMessage(OID), AF.COMPLETING_TEXT, "told before the confirm sheet, not after it");
 });
 
 // ---------------------------------------------------------------- the server says no, or says something odd
