@@ -282,11 +282,16 @@ QtObject {
     // "" = the edit may go ahead, otherwise the message to show: a restock or an order edit of this product is still
     // queued (restockHoldMessage, review D-1; adjustHoldMessage, AO3b) or the product is over the doc limit. Used by the dialogs before they
     // close and by updateProduct as the last line of defence.
-    function updateRefusal(productId, fields) {
+    // P1 F1 (T8/T12): lowering stock in Edit Product needs a typed reason; the server refuses it otherwise (a terminal
+    // 400 would lose the queued edit), so this says no BEFORE anything is queued. Order: restock hold, reason, size.
+    readonly property string stockReasonMessage: qsTr("Say why the stock went down (at least 3 characters)")
+    function updateRefusal(productId, fields, reason) {
         var idx = findIndexById(productId)
         if (idx < 0) return ""
         var held = restockHoldMessage(productId) || adjustHoldMessage(productId)
         if (held !== "") return held
+        if (fields && fields.stock !== undefined
+                && StockMovements.editReasonProblem(products[idx].stock, fields.stock, reason) !== "") return stockReasonMessage
         return DocLimits.exceedsDoc(Object.assign({}, products[idx], fields || {})) ? tooLargeMessage : ""
     }
 
@@ -1608,11 +1613,11 @@ QtObject {
         return -1
     }
 
-    // Returns tooLargeMessage when refused (nothing changed), otherwise undefined.
+    // Returns the refusal text (tooLargeMessage, restock hold or stockReasonMessage) when refused (nothing changed), otherwise undefined.
     function updateProduct(productId, fields, reason) {
         var idx = findIndexById(productId)
         if (idx < 0) return
-        var refusal = updateRefusal(productId, fields)
+        var refusal = updateRefusal(productId, fields, reason)
         if (refusal !== "") return refusal
         var arr = _clone()
         var prev = arr[idx]
@@ -1658,7 +1663,7 @@ QtObject {
         var reasonText = (reason || "").trim()
         // Enqueue the edit FIRST: its stored requestId is what the ledger rows and the Activity
         // entry wait for. The product exists (checked above), so this is never "".
-        var parentId = Gateway.recordEdit("inventory", productId, "update", auditBefore, p)
+        var parentId = Gateway.recordEdit("inventory", productId, "update", auditBefore, p, stockChange ? reasonText : "")
         var activityTitle = "Product updated: " + p.name
         var activitySubtitle = (p.sku ? p.sku + " · " : "") + "stock " + p.stock
                                + (reasonText ? " · " + reasonText : "")

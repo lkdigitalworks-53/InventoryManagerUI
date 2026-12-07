@@ -61,15 +61,23 @@ test("R-2 a malformed adjustOrder is refused by the validator BEFORE the role qu
     }
 });
 
-test("R-3 REGRESSION: the staff-role phone's other operations (completion, restock, create order) still pass; only adjustOrder is gated", async () => {
-    for (const opType of ["completeOrder", "restock"]) {
-        reset("staff");
-        const res = await call(send(opType, [{ kind: "delta", entity: "inventory", entityId: "p1", deltas: { stock: opType === "restock" ? 3 : -1 }, floors: { stock: 0 } }]));
-        assert.equal(res.statusCode, 200, opType + " " + JSON.stringify(jsonBody(res)));
-        assert.equal(applied, 1, opType);
-    }
+test("R-3 REGRESSION: the staff-role phone's own operations (completion, create order) still pass; restock is now the restock capability (RA2a: staff 403, manager 200)", async () => {
     reset("staff");
-    const res = await call(send("createOrder", [{ kind: "mint", counter: "order", bind: "o" },
+    let res = await call(send("completeOrder", [{ kind: "delta", entity: "inventory", entityId: "p1", deltas: { stock: -1 }, floors: { stock: 0 } }]));
+    assert.equal(res.statusCode, 200, "completeOrder " + JSON.stringify(jsonBody(res)));
+    assert.equal(applied, 1, "completeOrder");
+    const restock = () => send("restock", [{ kind: "delta", entity: "inventory", entityId: "p1", deltas: { stock: 3 }, floors: { stock: 0 } }]);
+    reset("staff");
+    res = await call(restock());
+    assert.equal(res.statusCode, 403, "staff restock " + JSON.stringify(jsonBody(res)));
+    assert.equal(jsonBody(res).error, "role-not-allowed");
+    assert.equal(applied, 0, "a refused restock reaches no write");
+    reset("manager");
+    res = await call(restock());
+    assert.equal(res.statusCode, 200, "manager restock " + JSON.stringify(jsonBody(res)));
+    assert.equal(applied, 1);
+    reset("staff");
+    res = await call(send("createOrder", [{ kind: "mint", counter: "order", bind: "o" },
         { kind: "mutation", entity: "order", entityId: "{{o}}", action: "create", before: null, after: { orderId: "{{o}}", status: "pending" } }]));
     assert.equal(res.statusCode, 200, JSON.stringify(jsonBody(res)));
     assert.equal(applied, 1);
@@ -87,9 +95,11 @@ test("R-4 a manager's adjustment does not get the owner-only writes: the shape c
     }
 });
 
-test("R-5 guard: the gate sits in recordOperation only, after the owner/admin rule, and names exactly owner, admin, manager", () => {
+test("R-5 guard (RA2a): the adjustOrder gate is the server table's adjustOrders capability, asked once, by the operation endpoint, and names exactly owner, admin, manager", () => {
     const src = fs.readFileSync(path.join(__dirname, "..", "index.js"), "utf8");
-    assert.ok(/const canAdjustOrders = \(role\) => role === "owner" \|\| role === "admin" \|\| role === "manager";/.test(src));
-    assert.equal(src.split("canAdjustOrders(").length - 1, 1, "called exactly once (the definition is an arrow, not a call)");
-    assert.equal(src.split('validated.opType === "adjustOrder"').length - 1, 1);
+    const RP = require("../lib/rolePolicy");
+    assert.equal(RP.OP_TYPE_CAPABILITY.adjustOrder, "adjustOrders");
+    assert.deepEqual(RP.TABLE.adjustOrders.slice(), ["owner", "admin", "manager"]);
+    assert.equal(src.split("RolePolicy.operationDenied(").length - 1, 1, "recordOperation asks the table exactly once");
+    assert.equal(/canAdjustOrders|isOwnerOrAdmin/.test(src.replace(/\/\/[^\n]*/g, "")), false, "no role literal helper is left in the gateway");
 });

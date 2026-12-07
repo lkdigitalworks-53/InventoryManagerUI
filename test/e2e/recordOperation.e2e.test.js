@@ -1234,3 +1234,110 @@ test("AO1: the shape is enforced on the real endpoint: a reopen (status pending)
         assert.equal((await read("orders/" + AO_ORDER)).status, "completed");
     } finally { await wipeAdjust(); }
 });
+
+// ── P1 F1: Edit Product stock decrease needs a reason that reaches the ledger row (real recordMutation endpoint) ──
+const F1_ID = "opE2E-f1-prd";
+const f1Doc = (stock) => ({ productId: F1_ID, name: "F1 Widget", sku: "SKU-F1", stock: stock, price: 10, sellingPrice: 15 });
+async function f1Wipe() {
+    await db.doc(T + "inventory/" + F1_ID).delete();
+    for (const coll of ["audit_log", "stock_movements"])
+        for (const ref of await db.collection(T + coll).listDocuments()) if (ref.id.startsWith("req-opE2E-f1")) await ref.delete();
+}
+
+test("F1: a stock decrease WITH a reason lands the typed reason on the ledger row (adjustment, derived)", async () => {
+    try {
+        await seed("inventory/" + F1_ID, f1Doc(10));
+        const r = await post({ entity: "inventory", entityId: F1_ID, action: "update", requestId: "req-opE2E-f1-a",
+            before: f1Doc(10), after: f1Doc(7), stockReason: " damaged in rain ", clientTimestamp: "2026-12-05T10:00:00.000Z" }, undefined, "/recordMutation");
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        assert.equal((await read("inventory/" + F1_ID)).stock, 7);
+        const row = await read("stock_movements/req-opE2E-f1-a~m0");
+        assert.equal(row.kind, "adjustment");
+        assert.equal(row.qty, -3);
+        assert.equal(row.reason, "damaged in rain");
+        assert.equal(row.derived, true);
+    } finally { await f1Wipe(); }
+});
+
+test("F1: a stock decrease WITHOUT a reason is 400 movement-reason-required and nothing is written; an increase needs none", async () => {
+    try {
+        await seed("inventory/" + F1_ID, f1Doc(10));
+        const bad = await post({ entity: "inventory", entityId: F1_ID, action: "update", requestId: "req-opE2E-f1-b",
+            before: f1Doc(10), after: f1Doc(7), stockReason: "ab", clientTimestamp: "2026-12-05T10:00:00.000Z" }, undefined, "/recordMutation");
+        assert.equal(bad.status, 400, JSON.stringify(bad.body));
+        assert.equal(bad.body.error, "movement-reason-required");
+        assert.equal((await read("inventory/" + F1_ID)).stock, 10);
+        assert.equal(await read("audit_log/req-opE2E-f1-b"), null);
+        assert.equal(await read("stock_movements/req-opE2E-f1-b~m0"), null);
+        const up = await post({ entity: "inventory", entityId: F1_ID, action: "update", requestId: "req-opE2E-f1-c",
+            before: f1Doc(10), after: f1Doc(12), clientTimestamp: "2026-12-05T10:00:00.000Z" }, undefined, "/recordMutation");
+        assert.equal(up.status, 200, JSON.stringify(up.body));
+        const row = await read("stock_movements/req-opE2E-f1-c~m0");
+        assert.equal(row.qty, 2);
+        assert.equal(row.reason, "");
+    } finally { await f1Wipe(); }
+});
+
+// RA2a (CI-only, written against the emulator, not run in the sandbox): the server role table on the real endpoints. fixture.secondIdToken is
+// the seeded STAFF member, fixture.adminIdToken the seeded ADMIN. A refusal is 403 role-not-allowed with the document untouched and no audit row.
+test("RA2a: a staff token cannot raise stock (recordDelta, a restock operation, a stock_batch create above zero); it can still lower stock in a sale", async () => {
+    await seed("inventory/opE2E-ra-prd", { productId: "opE2E-ra-prd", name: "RA2a", stock: 10 });
+    const stockOf = async () => (await read("inventory/opE2E-ra-prd")).stock;
+
+    const viaDelta = await post({ entity: "inventory", entityId: "opE2E-ra-prd", requestId: "opE2E-ra-d1", deltas: { stock: 50 }, floors: {}, clamps: {}, clientTimestamp: "2026-12-03T10:00:00.000Z" },
+                                fixture.secondIdToken, "/recordDelta");
+    assert.equal(viaDelta.status, 403, JSON.stringify(viaDelta.body));
+    assert.equal(viaDelta.body.error, "role-not-allowed");
+    assert.equal(await stockOf(), 10, "stock untouched");
+
+    const viaRestock = await post({ requestId: "restock:opE2E-ra-r1", opType: "restock", clientTimestamp: "2026-12-03T10:00:00.000Z", ops: [stockDelta("opE2E-ra-prd", 50)] }, fixture.secondIdToken);
+    assert.equal(viaRestock.status, 403, JSON.stringify(viaRestock.body));
+    assert.equal(await stockOf(), 10);
+
+    const viaSale = await post(op("completeOrder:opE2E-ra-s1", [stockDelta("opE2E-ra-prd", 50)]), fixture.secondIdToken);
+    assert.equal(viaSale.status, 403, "a raise hidden inside a completion is still a raise: " + JSON.stringify(viaSale.body));
+    assert.equal(await stockOf(), 10);
+
+    const batch = await post({ entity: "stock_batch", entityId: "opE2E-ra-b1", action: "create", requestId: "opE2E-ra-m1", before: null,
+                               after: { batchId: "opE2E-ra-b1", productId: "opE2E-ra-prd", qtyReceived: 99, qtyRemaining: 99 }, clientTimestamp: "2026-12-03T10:00:00.000Z" },
+                             fixture.secondIdToken, "/recordMutation");
+    assert.equal(batch.status, 403, JSON.stringify(batch.body));
+    assert.equal(await read("stock_batches/opE2E-ra-b1"), null, "no invented batch");
+
+    const sale = await post(op("completeOrder:opE2E-ra-s2", [stockDelta("opE2E-ra-prd", -4)]), fixture.secondIdToken);
+    assert.equal(sale.status, 200, "staff sales still work: " + JSON.stringify(sale.body));
+    assert.equal(await stockOf(), 6);
+
+    const admin = await post({ requestId: "restock:opE2E-ra-r2", opType: "restock", clientTimestamp: "2026-12-03T10:00:00.000Z", ops: [stockDelta("opE2E-ra-prd", 5)] }, fixture.adminIdToken);
+    assert.equal(admin.status, 200, "admin restock: " + JSON.stringify(admin.body));
+    assert.equal(await stockOf(), 11);
+    for (const id of ["restock:opE2E-ra-r2", "completeOrder:opE2E-ra-s2"]) for (const sfx of ["", "~0"]) await db.doc(T + "audit_log/" + id + sfx).delete().catch(() => {});
+});
+
+test("RA2a: a staff token cannot edit a product, write a staff doc, delete an order or use the import endpoint; the admin can edit the product", async () => {
+    const prod = { productId: "opE2E-ra-prd2", name: "Before", price: 5 };
+    const stf = { staffId: "opE2E-ra-stf", name: "Ravi", salary: 100 };
+    await seed("inventory/opE2E-ra-prd2", prod);
+    await seed("staff/opE2E-ra-stf", stf);
+    await seed("orders/opE2E-ra-ord", { orderId: "opE2E-ra-ord", status: "pending" });
+    const m = (entity, id, action, before, after, rid) => post({ entity: entity, entityId: id, action: action, requestId: rid, before: before, after: after, clientTimestamp: "2026-12-03T10:00:00.000Z" }, fixture.secondIdToken, "/recordMutation");
+
+    let r = await m("inventory", "opE2E-ra-prd2", "update", prod, Object.assign({}, prod, { price: 0 }), "opE2E-ra-m2");
+    assert.equal(r.status, 403, JSON.stringify(r.body));
+    assert.equal((await read("inventory/opE2E-ra-prd2")).price, 5, "price untouched");
+    r = await m("staff", "opE2E-ra-stf", "update", stf, Object.assign({}, stf, { salary: 999999 }), "opE2E-ra-m3");
+    assert.equal(r.status, 403, JSON.stringify(r.body));
+    assert.equal((await read("staff/opE2E-ra-stf")).salary, 100, "salary untouched");
+    r = await m("order", "opE2E-ra-ord", "delete", { orderId: "opE2E-ra-ord", status: "pending" }, null, "opE2E-ra-m4");
+    assert.equal(r.status, 403, JSON.stringify(r.body));
+    assert.ok(await read("orders/opE2E-ra-ord"), "order still there");
+    r = await post({ entity: "order", requestId: "opE2E-ra-b2", items: [{ entityId: "opE2E-ra-ord2", action: "create", before: null, after: { orderId: "opE2E-ra-ord2" } }] }, fixture.secondIdToken, "/recordMutationsBatch");
+    assert.equal(r.status, 403, JSON.stringify(r.body));
+    assert.equal(await read("orders/opE2E-ra-ord2"), null, "nothing imported");
+
+    r = await post({ entity: "inventory", entityId: "opE2E-ra-prd2", action: "update", requestId: "opE2E-ra-m5", before: prod, after: Object.assign({}, prod, { price: 7 }), clientTimestamp: "2026-12-03T10:00:00.000Z" },
+                   fixture.adminIdToken, "/recordMutation");
+    assert.equal(r.status, 200, "admin edit: " + JSON.stringify(r.body));
+    assert.equal((await read("inventory/opE2E-ra-prd2")).price, 7);
+    await db.doc(T + "audit_log/opE2E-ra-m5").delete().catch(() => {});
+});

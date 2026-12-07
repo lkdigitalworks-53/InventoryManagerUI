@@ -280,7 +280,7 @@ const MUTANTS = [
   ['tag block grows past U+E03FF', '|\\uDB40[', '|[\\uDB40-\\uDB41]['],
   ['every surrogate pair removed (eats emoji)', '|\\uDB40[\\uDC00-\\uDFFF]', '|[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]'],
   ['non-string counted', 'typeof text === "string" ? text.replace', 'typeof text !== "xx" ? String(text).replace'],
-  ['wrong error code', '_fail("movement-reason-required")', '_fail("invalid-movement-reason")'],
+  ['wrong error code', 'MIN_REASON_LENGTH) return _fail("movement-reason-required")', 'MIN_REASON_LENGTH) return _fail("invalid-movement-reason")'],
   ['stored reason untrimmed', 'movements.push({ kind: m.kind, qty: m.qty, reason: trimmed,', 'movements.push({ kind: m.kind, qty: m.qty, reason: reason,'],
   ['stamp dropped from rows', 'valueAtCost: valueFor(m, ctx.unitCost),', 'valueAtCost: m.valueAtCost,'],
   ['free_sample not stamped', 'const VALUE_KINDS = ["loss", "theft", "destroyed", "write_off", "free_sample", "gift"]', 'const VALUE_KINDS = ["loss", "theft", "destroyed", "write_off", "gift"]'],

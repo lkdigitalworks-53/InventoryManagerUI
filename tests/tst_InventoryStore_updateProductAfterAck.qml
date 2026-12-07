@@ -51,7 +51,7 @@ TestCase {
         compare(TransactionStore.entries[0].kind, "field_change")
     }
     function test_stock_only_edit_holds_one_stock_adjustment_row() {
-        InventoryStore.updateProduct("PRD-001", { stock: 4 }, "")
+        InventoryStore.updateProduct("PRD-001", { stock: 4 }, "recount")
         compare(_txItems().length, 1)
         compare(_txItems()[0].after.kind, "stock_adjustment")
     }
@@ -122,7 +122,7 @@ TestCase {
     // ── rejection: nothing registers ─────────────────────────────────────
 
     function test_rejected_edit_drops_held_rows_everywhere() {
-        InventoryStore.updateProduct("PRD-001", { sellingPrice: 150, stock: 7 }, "")
+        InventoryStore.updateProduct("PRD-001", { sellingPrice: 150, stock: 7 }, "recount")
         compare(TransactionStore.entries.length, 2)
         _reject()
         compare(OutboxStore.items.length, 0, "no ledger row will ever be sent")
@@ -196,7 +196,7 @@ TestCase {
             InventoryStore._pendingUpdateActivity = ({})
             var edits = 1 + rnd(3)
             for (var e = 0; e < edits; ++e)
-                InventoryStore.updateProduct("PRD-001", { sellingPrice: 200 + step * 10 + e, stock: 3 + rnd(5) }, "")
+                InventoryStore.updateProduct("PRD-001", { sellingPrice: 200 + step * 10 + e, stock: 3 + rnd(5) }, "recount")
             var held = _txItems().length
             if (rnd(2) === 0) {
                 _ack()

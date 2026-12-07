@@ -22,9 +22,17 @@
 - [x] 3. Design: `docs/superpowers/specs/2026-12-06-ao3b-adjust-order-wire-design.md` (test plan written with the tests, step 5).
 - [x] 4. Implementation done (92e7f75, 3609e8b): store hooks, wire + guards, UI, old path deleted, wiring guard.
 - [x] 5. Tests: Node suites, QML rewrites, e2e rewrites, wiring guard (QML and e2e unverified until CI).
-- [x] 6. Docs: STATUS section 29, KNOWN-ISSUES 242 fixed + 243-248, Skill 207 + index, AGENTS, README, test plan + index.
+- [x] 6. Docs: STATUS section 30, KNOWN-ISSUES 242 fixed + 262-267, Skill 209 + index, AGENTS, README, test plan + index.
 - [ ] 7. PR, CI green.
 
 Also found: `applyRemoteOrder` recomputes totals (design G-E).
 
 Step 5 progress: [x] Node wire tests `functions/test/adjustWire.test.js` (29; functions 2787 pass, .github scripts 1255 pass at 3609e8b) | [x] QML tests of the old path rewritten/removed (movementKinds trimmed to reopen, discountEditTax, OrderMetadataEditPreservesConsumption rewritten; adjustOrderSyncGuard deleted) | [x] new QML test `tests/tst_DataModel_adjustOrderAtomic.qml` (written, UNVERIFIED until CI) | [x] e2e `tst_ReturnAfterMetadataEditE2E.qml` moved to the operation (UNVERIFIED until CI) | [x] test plan `docs/superpowers/test-plans/2026-12-06-ao3b-adjust-order-wire-test-plan.md`.
+
+## Review sweep (2026-12-07, requesting-code-review + qt-qml-review + ponytail-audit, inline, no parallel agents)
+Previous `main` checkpoint archived: `docs/superpowers/specs/2026-12-07-ra2a-merged-prev-CHECKPOINT.md`.
+- [x] R1. Found: PR head had NO CI run at all (merge conflicts stop `pull_request` workflows). Merged `main` (c16f7af, #237 + #238); renumbered this PR to KNOWN-ISSUES 262-267, Skill 209, STATUS section 30.
+- [ ] R2. Deep review of the diff + interaction with #237 / #238.
+- [ ] R3. Fixes with tests, one commit and push each.
+- [ ] R4. Docs, owner questions.
+- [ ] R5. CI green.

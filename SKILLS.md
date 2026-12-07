@@ -5716,7 +5716,45 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 
 **The check:** `cd functions && node --test test/adjustPlan.test.js` is 51/51; `node --test` is 2756/2756.
 
-## Skill 207: When one server-answered operation replaces a local write, list every window the old write closed, give each a guard and a test, and run the real function bodies against the real server
+## Skill 207: When a new server rule can lose a queued write, put the same predicate in the client, refuse before queuing, and make every merge keep what the rule needs
+
+**Why:** P1 F1. The owner decided a stock decrease in Edit Product must have a reason (T8, T12). The server is the right place to enforce it (a client-only rule is bypassable), but a server refusal is a terminal 400 and the outbox then holds a write nobody can send. The outbox also MERGES edits of one record, so a reason typed on edit one could vanish from the sent item and the merged decrease would be refused.
+
+**Rules:**
+1. A server refusal of something a person can type must be mirrored by a client predicate that says no BEFORE the write is queued. Pin the two with a parity test over a table (`SM-F1-1`, 1584 combinations), not by reading.
+2. Enforce only where the rule is certain: an `update` with an object `after` and a stock that went down. A label (`stockReason` on a create, a delete, a net-zero merge) is dropped or ignored, never refused: a label must not lose a product edit.
+3. Anything the rule needs must survive the merge: reasons are joined, deduplicated BY PART (the older text is often already a joined list, so a reason equal to any one "; " part is dropped, not only one equal to the whole), capped at the server limit without splitting a surrogate pair, and dropped when the merged item is not an update.
+4. Check the shared validator, not one endpoint: `validateMutationRequest` serves `recordMutation` and the operation ops; the batch validator is separate. All three apply paths pass the cleaned value to `deriveForMutation`. Pin the `index.js` handoff with a handler test (Skill 43).
+5. A new rule breaks old fixtures that did the forbidden thing quietly. Fix the fixture, not the rule, and say how many (8 server, 6 QML here).
+6. When reading code for a rule, log what you did not change: here the update-then-delete merge (KNOWN-ISSUES 243).
+7. (PR #237 review) A per-edit client rule can pass every edit and still fail the MERGED item: the outbox merge keeps the earliest `before`, and an item queued between (a stock delta, an operation) changes the stock basis. Before relying on a client check to protect a queued write, ask whether the merge can cross another item for the same record (KNOWN-ISSUES 250, open). A monkey test for such a rule must interleave the other writers, not only repeat the same edit.
+8. (PR #237 review) A server rule that a path cannot satisfy is a latent trap, not a non-issue. The client batch path (`Gateway.recordMutations`) carries no `stockReason`; it is safe only because every inventory batch item is a `create`. `EW-03` fails the build if one becomes an `update` without the reason being carried.
+9. (PR #237 review) When a documented "found by reading" issue sits next to your rule, run its server half. KNOWN-ISSUES 243 is now proven by F1-15 (empty product doc, whole stock logged with no reason). A characterization test names the issue and says to flip it with the fix.
+10. (PR #237 second sweep) Test a joining helper on its OWN OUTPUT: feed the result back in as the first argument, three or four times, with repeats. The first review tested `join(a, a)` and passed; `join(join(a, b), b)` repeated the reason (KNOWN-ISSUES 253). Put a prefix and a word-inside-a-part case next to the dedupe test, or a missing closing delimiter survives (mutant M4). Also grep who ELSE reaches the shared merge before calling an issue "inventory only": suppliers and orders share `OutboxStore.enqueue` (KNOWN-ISSUES 252).
+
+**The check:** `cd functions && node --test test/editReasonLedger.test.js test/stockMovementsParity.test.js` and `node --test .github/scripts/__tests__/editReasonWiring.test.js` (EW-01..03); QML `tests/tst_InventoryStore_editReason.qml` in CI; device: `test-plans/2026-12-05-p1-f1-edit-reason-to-ledger-test-plan.md`.
+
+## Skill 208: When the server starts enforcing a role table, list every legitimate caller first, gate by what the write DOES, and treat your own test fixtures as callers
+
+**Why:** RA2a moved the gateway from four named exceptions (staff delete, tombstone, product delete, one op type) to one table asked by every write endpoint. Reading the planners first showed which writes staff really make (a sale lowers stock, creates a consumed repair batch, updates its order, creates sale rows), so the rule could be "raising stock needs a stock role" and not "restock endpoint only". The same read found that three E2E tests used the seeded STAFF identity as their "other user" for product, staff-doc and batch writes: the new gate would have failed all three in CI with nothing wrong in the app.
+
+**Rules:**
+1. Before gating, grep every client call site of every write endpoint and read the planner op shapes. Write down what each role legitimately sends; gate only what no legitimate caller sends.
+2. Gate by effect, not by door. Stock can be raised through four doors (delta endpoint, a restock op, a batch create, a rider inside a completion); a rule on one door leaves three. One predicate (`raisesStock`) applied to every op closes them together.
+3. Express a combined rule as "any of" the capabilities that legitimately do it (restock, adjust, delete order), so moving one capability later neither locks a flow out nor lets the lowest role in through the other two.
+4. Order on every endpoint: validate (400 for every role), derive the caller (403 no-tenant-context), ask the role table (403 role-not-allowed), then write. A guard test pins that order in the source of each handler, and that no other endpoint asks.
+5. One table per side, copied, with a parity test over every capability and every role in the same order; the server file must not keep a role literal of its own (a guard fails on the old helper names).
+6. Fail closed: own-property lookups only (`constructor`, `__proto__` are not op types), junk entries in a list are refused not skipped, a batch item cannot rename its endpoint's entity (spread the item first, then the fixed fields).
+7. Tests that pinned "staff may still do X" are rewritten against a HAND-WRITTEN grid (endpoint x entity x action x role), not patched to green; run the old source against the new tests (mutants) and the new source against the old ones.
+8. Test fixtures are callers. Search every test and E2E seed for the lowest-role token and ask what it writes; give the conflict-generator tests an identity with the right role.
+9. In the sandbox the handler suites need `npm ci` in `functions/`; run the whole suite once BEFORE changing anything, so a red test later is yours.
+10. (PR #238 review) A comment that says "no role literal is left" is a claim: grep for it (`ctx.role ===`, `role === "owner"`) in every file that decides, then pin it with a guard that fails when one comes back, and prove the guard by putting a literal back. Here two were left (`canManagePhotos`, the provisioning gate) behind a guard that only knew three old helper names.
+11. (PR #238 review) A design property that today's data cannot show ("any of three capabilities" when all three are the same set) still gets a test: reload the module with its table edited and assert the property on the edited copy. Otherwise the mutant that breaks it survives forever.
+12. (PR #238 review) A rule that asks "does this write raise stock" says nothing about "is there a sale behind this lowering". When you gate by effect, write down the effect you did NOT gate (here a lowering `recordDelta` with no order, KNOWN-ISSUES 261).
+
+**The check:** `cd functions && node --test test/*.test.js` is 2789/2789; `node --test test/serverRolePolicy.test.js test/index.handlers.roleGates.test.js` is 46/46.
+
+## Skill 209: When one server-answered operation replaces a local write, list every window the old write closed, give each a guard and a test, and run the real function bodies against the real server
 
 **Why:** AO3b swapped a dozen local writes for one awaited operation. The old path changed local data at once; the new one waits for the server, so for a few seconds the screen shows the old order. Four bugs lived only in that window: reopening the order would reverse the OLD lines, a product edit would change the `before` the server compares, the import summary blamed stock for every failure, and `applyRemoteOrder` rebuilt tax and total from the lines instead of the ledger. None showed in a happy-path test.
 

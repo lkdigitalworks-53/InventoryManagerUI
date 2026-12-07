@@ -186,7 +186,7 @@ test("PN-15 applyOperation: a delta op names the product from the running doc; a
     const db = makeDb({ [T + "inventory/p1"]: { name: "Rice", stock: 10 }, [T + "inventory/p2"]: { name: "Dal", stock: 3 } });
     const r = await O.applyOperation(db, opParams([
         { kind: "delta", entity: "inventory", entityId: "p1", deltas: { stock: -3 }, floors: { stock: 0 } },
-        { kind: "mutation", entity: "inventory", entityId: "p2", action: "update", before: { name: "Dal", stock: 3 }, after: { name: "Toor Dal", stock: 2 } }
+        { kind: "mutation", entity: "inventory", entityId: "p2", action: "update", before: { name: "Dal", stock: 3 }, after: { name: "Toor Dal", stock: 2 }, stockReason: "recount" }
     ]));
     assert.equal(r.ok, true, JSON.stringify(r));
     const byProduct = {};

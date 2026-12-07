@@ -292,7 +292,7 @@ The register is only part of the app's tax surface. The app also computes order 
 
 | ID | Change | From | Size | Lands in |
 |---|---|---|---|---|
-| F1 | A negative `adjustment` needs a reason (3 visible characters); the picker nudges a shortage to `loss`, `theft`, `destroyed` or `write_off` with a value; the Edit Product reason is sent to the ledger row. Decided (T8, settled T12): mandatory reason, type not forced | CA-8, T1 | M: server rule, client sends an explicit movement, delete and import paths decided, parity test | S2e-2 |
+| F1 | A negative `adjustment` needs a reason (3 visible characters); the picker nudges a shortage to `loss`, `theft`, `destroyed` or `write_off` with a value; the Edit Product reason is sent to the ledger row. Decided (T8, settled T12): mandatory reason, type not forced | CA-8, T1 | M: server rule, client sends an explicit movement, delete and import paths decided, parity test | **F1 built 2026-12-05** (branch `feat/2026-12-05-p1-f1-edit-reason-to-ledger`, design D-F1-1..9); the picker nudge to a named loss type stays in S2e-2 |
 | F2 | Delete of a product with stock is refused until the stock is cleared by a classified movement | CA-13 | S | S2e-2 |
 | F3 | Damaged return writes two rows in one operation: `sales_return` +N and `write_off` -N with an automatic reason. Approved (T11): the `adjustOrder` server rule changes first; the client sends the pair when it moves to that operation (AO2, AO3) | CA-4 | M | server rule built 2026-12-01 (design D-AO-8), client with AO2/AO3 |
 | F4 | New kind `opening`; product creation asks "stock you already had" or "just bought" | CA-3 | S server and client, M with the picker | before S4c |

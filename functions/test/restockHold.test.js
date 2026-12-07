@@ -178,7 +178,7 @@ test("A-2 a queued restock and a queued order edit together: the restock message
 
 test("P-1 updateProduct asks updateRefusal before it clones or mutates anything", () => {
     const body = extractFunction("model/InventoryStore.qml", "updateProduct");
-    const at = body.indexOf("updateRefusal(productId, fields)");
+    const at = body.indexOf("updateRefusal(productId, fields, reason)");
     assert.ok(at > 0, "updateProduct must call updateRefusal");
     assert.ok(at < body.indexOf("_clone()"), "the refusal comes before the first clone");
     assert.ok(body.indexOf("return refusal") > at && body.indexOf("return refusal") < body.indexOf("_clone()"), "a refusal returns before any change");

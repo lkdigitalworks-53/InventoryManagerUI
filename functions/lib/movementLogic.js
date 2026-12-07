@@ -148,9 +148,35 @@ function stockOf(doc) {
 // Server-derived row for a whole-record inventory mutation, from the stock before
 // and after: create => receipt, update / delete / anything else => adjustment.
 // Delete counts as the stock going to 0 (whatever `after` carries). P1 spec D11.
-function deriveForMutation(action, before, after) {
+// P1 F1: `stockReason` (already cleaned by checkStockReason) is the reason the person typed for an inventory
+// UPDATE; it goes on the derived row. Create and delete never carry one (F4 and F2 decide those).
+function deriveForMutation(action, before, after, stockReason) {
     const delta = (action === "delete" ? 0 : stockOf(after)) - stockOf(before);
-    return deriveMovement(delta, action === "create" ? "receipt" : "adjustment");
+    const rows = deriveMovement(delta, action === "create" ? "receipt" : "adjustment");
+    if (action === "update" && typeof stockReason === "string" && stockReason !== "")
+        for (const r of rows) r.reason = stockReason;
+    return rows;
+}
+
+// P1 F1 (design docs/superpowers/specs/2026-12-05-p1-f1-edit-reason-to-ledger-design.md). Checks the optional
+// `stockReason` of a whole-record mutation. Typed wherever it appears (a non-string or one over MAX_REASON is
+// 400 invalid-movement-reason); ENFORCED only for an inventory `update` whose `after` is an object and whose stock
+// goes DOWN: then it needs MIN_REASON_LENGTH visible characters (400 movement-reason-required, T8/T12). Every
+// other shape (create, delete, opening_balance, `after: null`, another entity, a stock that did not go down) keeps
+// the reason or drops it and is never refused over it: a label must not lose a queued write. Returns
+// { ok: true, stockReason } (a trimmed string, or undefined when the shape cannot carry one) or { ok: false, ... }.
+function checkStockReason(entity, action, before, after, raw) {
+    let reason = "";
+    if (raw !== undefined && raw !== null) {
+        if (typeof raw !== "string" || raw.length > MAX_REASON) return _fail("invalid-movement-reason");
+        reason = raw.trim();
+    }
+    const carries = entity === "inventory" && action === "update"
+        && after !== null && typeof after === "object" && !Array.isArray(after);
+    if (!carries) return { ok: true, stockReason: undefined };
+    if (stockOf(after) - stockOf(before) < -EPSILON && visibleLength(reason) < MIN_REASON_LENGTH)
+        return _fail("movement-reason-required");
+    return { ok: true, stockReason: reason };
 }
 
 // The product name a ledger row carries, so a deleted product stays readable in the stock register
@@ -230,5 +256,5 @@ function buildRows(movements, ctx) {
 
 module.exports = {
     KIND_DIRECTION, MOVEMENT_KINDS, REASON_REQUIRED, MIN_REASON_LENGTH, visibleLength, VALUE_KINDS, HINT_KINDS, validateKindHint, unitCostOf, valueFor, DEFAULT_KIND_BY_OPTYPE, MAX_MOVEMENTS, MAX_REASON, MAX_TXN_WRITES, MAX_PRODUCT_NAME, EPSILON,
-    cleanProductName, nameFor, validateMovements, totalsMatch, deriveMovement, stockOf, deriveForMutation, buildRows
+    cleanProductName, nameFor, validateMovements, totalsMatch, deriveMovement, stockOf, deriveForMutation, checkStockReason, buildRows
 };

@@ -214,4 +214,6 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 204: When a rule spans two documents the client cannot make atomic, enforce it at the single writer, order the writes by their failure, and undo the first if the second fails
 - 205: When a rule pairs two records, give every way the pair can end a release path, and keep nested sheets on the Back and close paths of their owner
 - 206: When the server learns a new shape, change the planner before the wiring, and mirror every server budget the planner can now exceed
-- 207: When one server-answered operation replaces a local write, list every window the old write closed, give each a guard and a test, and run the real function bodies against the real server
+- 207: When a new server rule can lose a queued write, put the same predicate in the client, refuse before queuing, and make every merge keep what the rule needs
+- 208: When the server starts enforcing a role table, list every legitimate caller first, gate by what the write DOES, and treat your own test fixtures as callers
+- 209: When one server-answered operation replaces a local write, list every window the old write closed, give each a guard and a test, and run the real function bodies against the real server
