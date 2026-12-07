@@ -46,7 +46,7 @@ QtObject {
 
     // Retry-timer for a failed sync page. Without this, hasMore stays stuck
     // at true forever after a single transient network failure -- and once
-    // OrdersStore.applyAdjustment/DataModel._tryAdjustOrder start refusing
+    // DataModel._tryAdjustOrder start refusing
     // completed-order returns while hasMore is true (2026-08-11, see
     // docs/superpowers/specs/2026-08-11-ledger-sync-race-CHECKPOINT.md),
     // that would mean one dropped request permanently blocks every return
@@ -447,8 +447,8 @@ QtObject {
         return ""
     }
 
-    // The FIRST original sale event for a product on an order — used by
-    // DataModel._tryAdjustOrder to refund returned units at the ORIGINAL-sale
+    // The FIRST original sale event for a product on an order — was used by
+    // DataModel._tryAdjustOrder (before AO3b; AdjustPlan has its own copy now) to refund returned units at the ORIGINAL-sale
     // per-unit rate (net+tax)/qty, immune to a later adjustment's discount edit
     // (SITE 6). Returns null when no such sale event exists (pre-event legacy).
     function firstSaleEvent(orderId, productId) {
@@ -466,7 +466,7 @@ QtObject {
     // Authoritative booked { net, tax, total } for one order, summed from the
     // STAMPED event log — the same fields and convention the Analysis reports
     // sum, so a completed order's total reconciles with the reports by
-    // construction. Used by OrdersStore.applyAdjustment for completed orders,
+    // construction. AdjustPlan.totalsFromEntries mirrors it for completed orders,
     // whose lines (single tax rate each) can't represent mixed-vintage tax.
     //   tax  = Σ e.tax  over sale + return + price_adjust (returns carry
     //          negative tax → netted; price_adjust carries the signed tax
@@ -683,7 +683,7 @@ QtObject {
     // (it's immutable), so the tax delta must be booked here too, proportional
     // to the SAME revenueDelta this event carries — otherwise
     // TransactionStore.totalsForOrder (the authoritative source for a
-    // completed order's displayed tax/total, see OrdersStore.applyAdjustment)
+    // completed order's displayed tax/total, see AdjustPlan.totalsFromEntries)
     // stays frozen at the pre-edit tax forever, and a later full return of the
     // line (which correctly reverses tax at the LIVE, post-edit rate via
     // OrderMath.allocate) leaves a residual fraction of phantom revenue/tax

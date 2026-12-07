@@ -138,6 +138,45 @@ TestCase {
                 "a field this task adds must not be silently dropped by _normalizeOrder on every other edit")
     }
 
+    // -- an adjusted order keeps the ledger's tax and total (KNOWN-ISSUES 262) --
+
+    function _adjusted(overrides) {
+        return _order(Object.assign({
+            status: "completed", tax: 7.5, total: 207.5, subtotal: 200, items: 2,
+            adjustments: [{ reason: "x" }],
+            products: [{ productId: "", name: "Widget", price: 100, quantity: 2,
+                         taxable: true, taxPercent: 18, discountType: "flat", discountValue: 0 }]
+        }, overrides || {}))
+    }
+
+    function test_adjusted_order_keeps_stored_tax_and_total_through_a_save_with_unchanged_lines() {
+        OrdersStore.orders = [_adjusted()]
+        var r = OrdersStore.buildOrderUpdate("ORD-001", { customer: "N", status: "completed", products: _adjusted().products })
+        compare(r.after.tax, 7.5)
+        compare(r.after.total, 207.5)
+    }
+
+    function test_a_write_of_another_order_does_not_recompute_an_adjusted_one() {
+        OrdersStore.orders = [_adjusted(), _order({ orderId: "ORD-002" })]
+        var r = OrdersStore.buildOrderUpdate("ORD-002", { customer: "N" })
+        compare(r.arr[0].tax, 7.5)
+        compare(r.arr[0].total, 207.5)
+    }
+
+    function test_reopening_an_adjusted_order_goes_back_to_line_totals() {
+        OrdersStore.orders = [_adjusted()]
+        var r = OrdersStore.buildOrderUpdate("ORD-001", { status: "pending", products: _adjusted().products })
+        compare(r.after.tax, 36)
+        compare(r.after.total, 236)
+    }
+
+    function test_an_order_never_adjusted_takes_its_totals_from_the_lines() {
+        OrdersStore.orders = [_adjusted({ adjustments: [] })]
+        var r = OrdersStore.buildOrderUpdate("ORD-001", { customer: "N" })
+        compare(r.after.tax, 36)
+        compare(r.after.total, 236)
+    }
+
     // -- applyRemoteOrder -------------------------------------------------------
 
     function test_applyRemoteOrder_unknown_order_returns_null_and_changes_nothing() {

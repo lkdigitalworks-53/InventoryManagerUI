@@ -85,19 +85,19 @@ test("H-3 a delete whose `before` lacks the restock is refused the same way", as
 // ------------------------------------------------------------------------------ the client hold, real bodies
 
 function sandbox(opts) {
-    const o = Object.assign({ queued: false, parked: false, products: [plain(PRODUCT)] }, opts || {});
+    const o = Object.assign({ queued: false, adjusting: false, parked: false, products: [plain(PRODUCT)] }, opts || {});
     const log = { mutations: [] };
     const ctx = {
         DocLimits, products: o.products, _pendingDeletes: {},
-        tooLargeMessage: "TOO-LARGE", parkedWriteMessage: "PARKED", restockPendingMessage: "PENDING",
-        hasQueuedRestock: () => o.queued, hasParkedWrite: () => o.parked,
+        tooLargeMessage: "TOO-LARGE", parkedWriteMessage: "PARKED", restockPendingMessage: "PENDING", adjustPendingMessage: "ADJUSTING",
+        hasQueuedRestock: () => o.queued, hasQueuedAdjust: () => o.adjusting, hasParkedWrite: () => o.parked,
         findIndexById: (id) => { for (let i = 0; i < ctx.products.length; ++i) if (ctx.products[i].productId === id) return i; return -1; },
         _clone: () => ctx.products.map((p) => Object.assign({}, p)),
         Gateway: { recordMutation: (...a) => log.mutations.push(plain(a)) },
         StockBatchStore: { batches: [{ productId: "p1", batchId: "b1" }, { productId: "p2", batchId: "b2" }] },
     };
     vm.createContext(ctx);
-    for (const f of ["restockHoldMessage", "updateRefusal", "deleteProduct"]) vm.runInContext(extractFunction("model/InventoryStore.qml", f), ctx);
+    for (const f of ["restockHoldMessage", "adjustHoldMessage", "updateRefusal", "deleteProduct"]) vm.runInContext(extractFunction("model/InventoryStore.qml", f), ctx);
     return { ctx, log, o };
 }
 
@@ -155,6 +155,23 @@ test("C-7 deleteProduct: with no queued restock the delete goes ahead exactly as
 test("C-8 deleteProduct of an unknown id with a restock queued for it: still the hold message (nothing to delete, nothing queued)", () => {
     const h = sandbox({ queued: true, products: [] });
     assert.equal(h.ctx.deleteProduct("p1"), "PENDING");
+});
+
+test("A-1 a queued order edit (AO3b) holds the product: edit and delete refused, nothing queued; parked says stuck change", () => {
+    const h = sandbox({ adjusting: true });
+    assert.equal(h.ctx.updateRefusal("p1", { name: "x" }), "ADJUSTING");
+    assert.equal(h.ctx.deleteProduct("p1"), "ADJUSTING");
+    assert.equal(h.ctx.products.length, 1);
+    assert.deepEqual(h.log.mutations, []);
+    const parked = sandbox({ adjusting: true, parked: true });
+    assert.equal(parked.ctx.adjustHoldMessage("p1"), "PARKED");
+    assert.equal(parked.ctx.updateRefusal("p1", {}), "PARKED");
+});
+
+test("A-2 a queued restock and a queued order edit together: the restock message wins; neither = no hold", () => {
+    assert.equal(sandbox({ queued: true, adjusting: true }).ctx.updateRefusal("p1", {}), "PENDING");
+    assert.equal(sandbox({ queued: true, adjusting: true }).ctx.deleteProduct("p1"), "PENDING");
+    assert.equal(sandbox().ctx.adjustHoldMessage("p1"), "");
 });
 
 // ------------------------------------------------------------------------------ pins: no way around the hold
