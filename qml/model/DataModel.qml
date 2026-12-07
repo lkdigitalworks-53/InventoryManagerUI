@@ -266,7 +266,6 @@ Item {
                 return
             }
             // Owner "close and toast": the confirm sheet is already gone, so every outcome is announced here.
-            var notRestocked = []
             _tryAdjustOrder(orderId, newLines, reason, condition, note, function(ok, status, message, dropped) {
                 if (!ok) {
                     dispatcher.errorOccurred("order", message)

@@ -48,3 +48,9 @@ KNOWN-ISSUES 204 (refund rate from the newest sale row) and 205 (flat discount n
 - Old-shape order documents (`qty` instead of `quantity`, lines without tax fields) are refused by the planner.
 - Completing another order, or later import rows, can plan on stale local batches while an edit is queued (server floors protect the data).
 - KNOWN-ISSUES 241 (server side) stays open.
+
+## 9. Changes from the PR #239 review (2026-12-07)
+- **G-E was too weak.** `applyRemoteOrder(doc, true)` kept the ledger's tax and total only until the next `_clone()`. The rule now lives in `OrdersStore._normalizeOrder` (completed and adjusted: stored numbers win) and `buildOrderUpdate`; the flag is gone (KNOWN-ISSUES 262).
+- **G-F (owner): a sale waits.** Completing an order with a product that a queued edit touches is refused with `adjustPendingSaleMessage`, the same family as the queued restock.
+- **G-G (owner): items and details are saved separately** on a completed order (KNOWN-ISSUES 269).
+- The sheet's pre-check also covers a completion that is still syncing.

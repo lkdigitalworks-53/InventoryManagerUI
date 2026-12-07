@@ -23,7 +23,7 @@
 - [x] 4. Implementation done (92e7f75, 3609e8b): store hooks, wire + guards, UI, old path deleted, wiring guard.
 - [x] 5. Tests: Node suites, QML rewrites, e2e rewrites, wiring guard (QML and e2e unverified until CI).
 - [x] 6. Docs: STATUS section 30, KNOWN-ISSUES 242 fixed + 262-267, Skill 209 + index, AGENTS, README, test plan + index.
-- [ ] 7. PR, CI green.
+- [x] 7. PR #239, CI green.
 
 Also found: `applyRemoteOrder` recomputes totals (design G-E).
 
@@ -32,7 +32,11 @@ Step 5 progress: [x] Node wire tests `functions/test/adjustWire.test.js` (29; fu
 ## Review sweep (2026-12-07, requesting-code-review + qt-qml-review + ponytail-audit, inline, no parallel agents)
 Previous `main` checkpoint archived: `docs/superpowers/specs/2026-12-07-ra2a-merged-prev-CHECKPOINT.md`.
 - [x] R1. Found: PR head had NO CI run at all (merge conflicts stop `pull_request` workflows). Merged `main` (c16f7af, #237 + #238); renumbered this PR to KNOWN-ISSUES 262-267, Skill 209, STATUS section 30.
-- [ ] R2. Deep review of the diff + interaction with #237 / #238.
-- [ ] R3. Fixes with tests, one commit and push each.
-- [ ] R4. Docs, owner questions.
-- [ ] R5. CI green.
+- [x] R2. Review done (diff, #237/#238 interaction, QML lint, ponytail).
+- [x] R3. b993a85 (totals 262 + QML test setup), 666e610 (sheet pre-check), 6055ec8 (owner: sale waits; items and details separately).
+- [x] R4. Owner answered both questions 2026-12-07 (recommended options). Docs updated, KNOWN-ISSUES 268/269 added.
+- [x] R5. CI green on 6055ec8; the final commit is docs plus one deleted dead line.
+
+## Next
+1. Owner: review and merge PR #239, then the device pass (AO4) with the test plan.
+2. Outbox ordering slice (KNOWN-ISSUES 268), then `_reverseCompletedOrder`, `completeImportedOrder`, step 4 import chunking. AP4 device pass is still the owner's.
