@@ -1361,6 +1361,7 @@ QtObject {
     // AO3b (G-D): the same hold while a completed-order edit that moves this product's stock is queued. The edit is
     // applied locally only when the server answers, so a whole-record edit or delete would carry the old stock.
     readonly property string adjustPendingMessage: "An edit of an order with this product is still syncing. Wait for it to finish first"
+    readonly property string adjustPendingSaleMessage: "An edit of an order with this product is still syncing. Sell it after it syncs"
     function hasQueuedAdjust(productId) { return OutboxStore.hasQueuedOperationFor("adjustOrder", "inventory", productId) }
     function adjustHoldMessage(productId) {
         if (!hasQueuedAdjust(productId)) return ""

@@ -37,6 +37,12 @@ BottomSheet {
     // True when the opened order never stored a products array (a very old order). Save then sends neither `items` nor
     // `products`: writing [] would zero the order's total and items (Edit.lineFields; PR #202 sweep F2).
     property bool _noLinesStored: false
+    // What the detail fields showed at open (_detailsKey): an item edit of a completed order saves the lines only.
+    property string _openDetails: ""
+    function _detailsKey() {
+        return JSON.stringify([customerField.text, emailField.text, phoneField.text, statusCombo.currentIndex,
+                               channelCombo.currentIndex, staffCombo.currentIndex > 0 ? _staffIds[staffCombo.currentIndex] : ""])
+    }
 
     property string orderId: ""
     property int orderIndex: -1
@@ -301,6 +307,7 @@ BottomSheet {
             }
         }
         _noLinesStored = !Array.isArray(o.products)
+        _openDetails = _detailsKey()
         recomputeSubtotal()
         stockErrorLabel.text = ""
 
@@ -521,6 +528,12 @@ BottomSheet {
             // routed through the adjust/ledger path (per-line discount event).
             var linesChanged = JSON.stringify(_lineKeys(prods)) !== JSON.stringify(_lineKeys(_originalLines))
             if (linesChanged) {
+                // The adjust route writes the lines only: anything else typed here would be dropped without a word.
+                if (_detailsKey() !== _openDetails) {
+                    stockErrorLabel.text = qsTr("Items and order details can't be saved together on a completed order. "
+                        + "Put the details back, save the items, then change the details.")
+                    return
+                }
                 // Same guard as DataModel._tryAdjustOrder, checked here too so the
                 // user finds out BEFORE filling out ConfirmReturnSheet's reason/
                 // condition/note fields, not after (2026-08-11 — see SKILLS Skill 38).

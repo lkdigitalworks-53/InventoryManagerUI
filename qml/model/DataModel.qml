@@ -902,6 +902,7 @@ Item {
         var parkedNames = []
         var unsyncedNames = []
         var restockNames = []
+        var adjustNames = []
         var parkedSeen = {}
         var checkLines = o.products || []
         for (var pi = 0; pi < checkLines.length; ++pi) {
@@ -918,13 +919,18 @@ Item {
                 // is not what the server will hold. Same family as the unsynced-edit refusal.
                 parkedSeen[parkedInv.productId] = true
                 restockNames.push(checkLines[pi].name)
+            } else if (InventoryStore.hasQueuedAdjust(parkedInv.productId)) {
+                // AO3b, owner 2026-12-07: same family. A queued order edit has not moved local stock or batches yet.
+                parkedSeen[parkedInv.productId] = true
+                adjustNames.push(checkLines[pi].name)
             }
         }
-        if (parkedNames.length > 0 || unsyncedNames.length > 0 || restockNames.length > 0) {
+        if (parkedNames.length > 0 || unsyncedNames.length > 0 || restockNames.length > 0 || adjustNames.length > 0) {
             var msgs = []
             if (parkedNames.length > 0) msgs.push(parkedNames.join(", ") + ": " + InventoryStore.parkedWriteMessage)
             if (unsyncedNames.length > 0) msgs.push(unsyncedNames.join(", ") + ": " + InventoryStore.unsyncedEditMessage)
             if (restockNames.length > 0) msgs.push(restockNames.join(", ") + ": " + InventoryStore.restockPendingSaleMessage)
+            if (adjustNames.length > 0) msgs.push(adjustNames.join(", ") + ": " + InventoryStore.adjustPendingSaleMessage)
             dataModel.stockErrorMsg = msgs.join("; ")
             if (callback) callback(false)
             return

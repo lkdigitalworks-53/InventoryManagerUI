@@ -432,6 +432,19 @@ TestCase {
         compare(updatedSpy.count, 0)
     }
 
+    function test_a_sale_of_a_product_in_a_queued_edit_waits() {
+        _send([_line("SKU-1", 1)])
+        OrdersStore.orders = OrdersStore.orders.concat([{ orderId: "ORD-NEW", customer: "N", status: "pending", date: "2026-09-03",
+            email: "", phone: "", notes: "", orderChannel: "", staffId: "", adjustments: [], completionEpoch: 0,
+            products: [_line("SKU-1", 1)] }])
+        var result = null
+        dm._tryCompleteOrder("ORD-NEW", function(ok) { result = ok })
+        compare(result, false)
+        compare(dm.stockErrorMsg, "Widget SKU-1: " + InventoryStore.adjustPendingSaleMessage)
+        compare(OrdersStore.getById("ORD-NEW").status, "pending")
+        compare(OutboxStore.items.length, 1, "only the edit is queued")
+    }
+
     function test_staff_may_not_adjust() {
         AuthStore.role = "staff"
         testLogic.adjustOrder(oid, [_line("SKU-1", 1)], "return", "restock", "")

@@ -637,6 +637,51 @@ test("W-33 an order never adjusted still takes its totals from the lines, whatev
     assert.deepEqual([n.tax, n.total], [w.first.tax, w.first.total]);
 });
 
+// ---------------------------------------------------------------- owner calls of the PR #239 review
+
+test("W-34 a sale of a product whose order edit is still queued is refused with its own words; other products sell", () => {
+    const w = world();
+    ui(w, returnOne(w));                        // queued: moves PRD-001 only
+    Object.assign(w.inventory, storeContext("model/InventoryStore.qml", ["hasQueuedAdjust"], { OutboxStore: w.outbox }));
+    const run = (productId) => {
+        const ctx = {
+            OrdersStore: { getById: () => ({ orderId: "ORD-009", status: "pending", products: [{ productId, name: "N" }] }) },
+            InventoryStore: { hasQueuedAdjust: w.inventory.hasQueuedAdjust, hasParkedWrite: () => false, hasUnsyncedEdit: () => false,
+                hasQueuedRestock: () => false, adjustPendingSaleMessage: "WAIT" },
+            _resolveInventory: (l) => ({ productId: l.productId }), _completeAttempt: () => { ctx.attempted = true; },
+            _completingOrderIds: {}, stockErrorMsg: ""
+        };
+        ctx.dataModel = ctx;
+        vm.createContext(ctx);
+        vm.runInContext(extractFunction("model/DataModel.qml", "_tryCompleteOrder"), ctx);
+        let ok = null;
+        ctx._tryCompleteOrder("ORD-009", (r) => { ok = r; });
+        return [ok, ctx.stockErrorMsg, ctx.attempted === true];
+    };
+    assert.deepEqual(run("PRD-001"), [false, "N: WAIT", false]);
+    assert.deepEqual(run("PRD-002"), [null, "", true]);
+});
+
+test("W-35 the sheet refuses an item edit that also changed a detail, before the confirm step", () => {
+    const ctx = { customerField: { text: "A" }, emailField: { text: "" }, phoneField: { text: "1" }, statusCombo: { currentIndex: 2 },
+        channelCombo: { currentIndex: 0 }, staffCombo: { currentIndex: 1 }, _staffIds: ["", "S-1", "S-2"], JSON };
+    vm.createContext(ctx);
+    vm.runInContext(extractFunction("pages/OrderDetailDialog.qml", "_detailsKey"), ctx);
+    const open = ctx._detailsKey();
+    assert.equal(ctx._detailsKey(), open, "nothing typed, nothing different");
+    for (const [field, prop, value] of [["customerField", "text", "B"], ["emailField", "text", "x@y"], ["phoneField", "text", "2"],
+        ["statusCombo", "currentIndex", 0], ["channelCombo", "currentIndex", 1], ["staffCombo", "currentIndex", 2]]) {
+        const was = ctx[field][prop];
+        ctx[field][prop] = value;
+        assert.notEqual(ctx._detailsKey(), open, field);
+        ctx[field][prop] = was;
+    }
+    const sheet = src("pages/OrderDetailDialog.qml");
+    const check = sheet.indexOf("_detailsKey() !== _openDetails");
+    assert.ok(check > 0 && check < sheet.indexOf("dlg.adjustRequested("), "asked before the confirm sheet opens");
+    assert.ok(sheet.indexOf("_openDetails = _detailsKey()") > sheet.indexOf("dlg._refreshStaff(o.staffId"), "snapshot after every field is filled");
+});
+
 // ---------------------------------------------------------------- pins on the parts a vm cannot run
 
 test("P-1 DataModel routes late adjust answers, clears them on sign-out, and checks the hold before onUpdateOrder does anything", () => {
