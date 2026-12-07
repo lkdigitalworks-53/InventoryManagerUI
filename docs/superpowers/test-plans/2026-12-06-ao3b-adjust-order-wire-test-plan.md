@@ -59,4 +59,4 @@ Complete a pending order; reopen a completed order that has no queued edit (stoc
 Two minutes of rapid return / exchange / price / discount edits on three orders, toggling airplane mode now and then, force-closing once. Expect: no crash; every Stock register row matches a toast; after everything syncs, stock and totals match what the register adds up to; no order is edited twice.
 
 ## 5. CI result
-The first head never ran: merge conflicts with `main` stop `pull_request` workflows. After the merge QML was red (29 cases, one cause: the tests set the user and then went "online", which reloads the empty session and wipes it; test order fixed). `666e610`: 6693/6693. `6055ec8` (owner decisions): QML, E2E, Functions and Rules green.
+The first head never ran: merge conflicts with `main` stop `pull_request` workflows. After the merge QML was red (29 cases, one cause: the tests set the user and then went "online", which reloads the empty session and wipes it; test order fixed). `666e610`: all green. `6055ec8` (owner decisions) and `3bb4664`: all green, 6693/6693 in the CI summary.
