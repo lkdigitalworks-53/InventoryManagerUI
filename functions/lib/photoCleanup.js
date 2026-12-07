@@ -5,6 +5,7 @@
 // with plain Node. Design: docs/superpowers/specs/2026-09-30-photos-s3-s4-design.md
 
 const { isSafePathSegment } = require("./photoValidation");
+const RolePolicy = require("./rolePolicy");
 
 const MAX_LAST_ERROR_CHARS = 200;
 
@@ -16,11 +17,11 @@ const SWEEP_CHUNK = 100;
 // Reserved audit_log id namespace of the per-batch cascade entries (see isReservedAuditId).
 const CASCADE_AUDIT_PREFIX = "cascade~";
 
-// Photos are managed by owner/admin only, mirroring the client's AuthStore.canManageInventory.
+// Photos are managed by whoever may manage products (RA2a review: asks the one server role table, no role literal of its own).
 // Exact, case-sensitive match: "OWNER", "Owner ", "", null, undefined and "viewer" (no such role
 // exists) are all denied.
 function canManagePhotos(role) {
-    return role === "owner" || role === "admin";
+    return RolePolicy.can(role, "manageInventory");
 }
 
 // The one mutation shape that must leave a cleanup marker: an inventory (product) delete.

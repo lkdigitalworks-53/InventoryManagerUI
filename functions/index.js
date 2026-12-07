@@ -31,6 +31,7 @@ const LockLogic = require("./lib/lockLogic");
 const MemberProvisionLogic = require("./lib/memberProvisionLogic");
 const PhotoValidation = require("./lib/photoValidation");
 const PhotoCleanup = require("./lib/photoCleanup");
+const RolePolicy = require("./lib/rolePolicy");
 const { send } = require("./lib/httpResponse");
 const { classifyWriteError, UNAVAILABLE } = require("./lib/writeError");
 
@@ -184,20 +185,20 @@ async function deriveContextSafe(db, uid) {
     }
 }
 
-// The writes only an owner or admin may make: a staff delete, the removed_staff tombstone, a product delete. ONE rule for
-// every endpoint that can carry an entity write (recordMutation, recordMutationsBatch, recordOperation). recordMutation
-// alone checked it until KNOWN-ISSUES 42, so a lowest-role token could delete a staff record through the other two.
-// stock_batch deletes stay ungated: the restock and FIFO paths use them for non-owner roles.
-function isOwnerAdminOnlyWrite(entity, action) {
-    return (entity === "staff" && action === "delete")
-        || entity === "removed_staff"
-        || PhotoCleanup.isCascadeEntityDelete(entity, action);
+// RA2a: ONE role table for every write. lib/rolePolicy.js holds it (a copy of the phone's qml/helper/RolePolicy.js, pinned equal by
+// test) and the rules that map a request to the capability it needs: staff docs and the removed_staff tombstone (manageStaff),
+// product writes and the product delete cascade (manageInventory), order delete (deleteOrders), anything that RAISES stock
+// (restock, adjust, delete-order roles only), an operation type's own capability (addProduct, restock, adjustOrder), and the import
+// batch endpoint (importExport). This replaced isOwnerAdminOnlyWrite (KNOWN-ISSUES 42), isOwnerOrAdmin and canAdjustOrders, which
+// only covered a staff delete, the tombstone, a product delete and one op type. stock_batch deletes stay ungated: the restock and
+// FIFO paths use them for non-owner roles. What is still open (staff sellers, completed orders, suppliers, transactions) is RA2b.
+//
+// One 403 for every refusal, sent after validation (a malformed request is still a 400 for every role) and before any read or write
+// of the target: zero writes. The reason is only in the log (uid, role, endpoint, the missing capability); the client sees nothing more.
+function refuseRole(res, ctx, actorUid, endpoint, missing, what) {
+    logger.warn("role refused", { uid: actorUid, role: ctx.role, endpoint: endpoint, needs: missing, what: what });
+    send(res, 403, { ok: false, error: "role-not-allowed" });
 }
-const isOwnerOrAdmin = (role) => role === "owner" || role === "admin";
-// AO1 (design D-AO-9): an order adjustment (return, exchange, price or discount change on a completed order) is for owner, admin and
-// manager, the same rule DataModel.onAdjustOrder applies on the phone. It gates THIS op type only: a lower-role token can still change a
-// completed order through recordMutation, recordDelta or a completeOrder operation (KNOWN-ISSUES 183), so it is not yet a security boundary.
-const canAdjustOrders = (role) => role === "owner" || role === "admin" || role === "manager";
 
 exports.recordMutation = functions.onRequest(
     { region: "asia-south1", cors: true },
@@ -244,24 +245,15 @@ exports.recordMutation = functions.onRequest(
             return;
         }
 
-        // Staff delete has real security weight (it can cascade-revoke a
-        // teammate's login, see AuthService.cleanupStaffAuthDocs) and the
-        // client-side DataModel.onDeleteStaff check is not a trust boundary —
-        // anyone with a valid ID token can call this endpoint directly. This
-        // is scoped to staff/delete only; recordMutation has no general
-        // per-entity/action authorization matrix yet (tracked separately,
-        // KNOWN-ISSUES.md).
-        // The removed_staff tombstone is only ever written as part of a staff
-        // delete (StaffStore.deleteStaff), so it carries the same restriction:
-        // otherwise a low-privilege token could burn staff ids or plant names.
-        // BC1 (Q-BC-8): a product delete now also destroys the product's stock batches (server
-        // sweep), so it carries the same owner/admin restriction as the client's
-        // DataModel.onDeleteProduct gate. Checked before the prefix build and any transaction:
-        // 403, zero writes, no marker, no sweep. stock_batch deletes stay ungated (restock / FIFO
-        // paths use them for non-owner roles).
+        // RA2a: the role table (lib/rolePolicy.js) decides here, before the prefix build and any transaction: 403, zero writes, no
+        // marker, no sweep. It covers staff docs (a staff delete can cascade-revoke a teammate's login, see
+        // AuthService.cleanupStaffAuthDocs) and the removed_staff tombstone (else a low token could burn staff ids or plant names),
+        // product writes and the product delete that also destroys the product's stock batches (BC1, Q-BC-8), order delete, and
+        // anything that raises stock. stock_batch deletes stay ungated (restock / FIFO paths use them for non-owner roles).
         const isProductDelete = PhotoCleanup.isCascadeEntityDelete(validated.entity, validated.action);
-        if (isOwnerAdminOnlyWrite(validated.entity, validated.action) && !isOwnerOrAdmin(ctx.role)) {
-            send(res, 403, { ok: false, error: "role-not-allowed" });
+        const mutationDenied = RolePolicy.writeDenied(ctx.role, validated);
+        if (mutationDenied) {
+            refuseRole(res, ctx, actorUid, "recordMutation", mutationDenied, validated.entity + "/" + validated.action);
             return;
         }
 
@@ -398,6 +390,12 @@ exports.recordDelta = functions.onRequest(
             return;
         }
 
+        const deltaDenied = RolePolicy.writeDenied(ctx.role, Object.assign({ kind: "delta" }, validated));
+        if (deltaDenied) {
+            refuseRole(res, ctx, actorUid, "recordDelta", deltaDenied, validated.entity);
+            return;
+        }
+
         let result;
         try {
             result = await GatewayLogic.applyDelta(db, {
@@ -476,15 +474,11 @@ exports.recordOperation = functions.onRequest(
             send(res, 403, { ok: false, error: "no-tenant-context" });
             return;
         }
-        // KNOWN-ISSUES 42: the same owner/admin rule as recordMutation, on EVERY op of the operation (403, zero writes, whole
-        // operation refused). A mint op and a delta op carry no action, so only mutation ops can match.
-        if (!isOwnerOrAdmin(ctx.role) && validated.ops.some((op) => op.kind === "mutation" && isOwnerAdminOnlyWrite(op.entity, op.action))) {
-            send(res, 403, { ok: false, error: "role-not-allowed" });
-            return;
-        }
-
-        if (validated.opType === "adjustOrder" && !canAdjustOrders(ctx.role)) {
-            send(res, 403, { ok: false, error: "role-not-allowed" });
+        // RA2a: the operation type's own capability, then the same per-write rules as recordMutation / recordDelta on EVERY op (403,
+        // zero writes, whole operation refused). A mint op carries no write. KNOWN-ISSUES 42 and AO1's adjustOrder gate are inside it.
+        const opDenied = RolePolicy.operationDenied(ctx.role, validated.opType, validated.ops);
+        if (opDenied) {
+            refuseRole(res, ctx, actorUid, "recordOperation", opDenied, validated.opType);
             return;
         }
 
@@ -695,9 +689,11 @@ exports.recordMutationsBatch = functions.onRequest(
             send(res, 403, { ok: false, error: "no-tenant-context" });
             return;
         }
-        // KNOWN-ISSUES 42: the same owner/admin rule as recordMutation, on EVERY item (403, zero writes).
-        if (!isOwnerOrAdmin(ctx.role) && validated.items.some((it) => isOwnerAdminOnlyWrite(validated.entity, it.action))) {
-            send(res, 403, { ok: false, error: "role-not-allowed" });
+        // RA2a: the batch endpoint is the spreadsheet import, so it needs importExport, then the per-item rules (KNOWN-ISSUES 42: a staff
+        // delete, a tombstone, a product delete) on EVERY item (403, zero writes).
+        const batchDenied = RolePolicy.batchDenied(ctx.role, validated.entity, validated.items);
+        if (batchDenied) {
+            refuseRole(res, ctx, actorUid, "recordMutationsBatch", batchDenied, validated.entity);
             return;
         }
 
@@ -804,7 +800,7 @@ exports.provisionMember = functions.onRequest(
         const ctx = await deriveContextSafe(db, decoded.uid);
         if (ctx === CONTEXT_FAILED) { send(res, 500, { ok: false, error: "auth-failed" }); return; }
         if (!ctx) { send(res, 403, { ok: false, error: "no-tenant-context" }); return; }
-        if (ctx.role !== "owner" && ctx.role !== "admin") {
+        if (!RolePolicy.can(ctx.role, "inviteMembers")) {
             send(res, 403, { ok: false, error: "not-authorized" });
             return;
         }

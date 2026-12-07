@@ -39,6 +39,7 @@ const PROJECT_ID = "inventorymanager-48392"; // MUST match FirebaseService.qml's
 const TENANT_ID = "e2e-tenant";
 const TEST_UID = "e2e-owner";
 const SECOND_UID = "e2e-staff";
+const ADMIN_UID = "e2e-admin";
 const SUPPLIER_ID = "SUP-001";
 const SUPPLIER_NAME = "E2E Supplier";
 const AUTH_EMULATOR_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST || "";
@@ -134,7 +135,18 @@ async function main() {
         name: "E2E Staff"
     });
 
+    // Third identity (RA2a): an ADMIN, for the conflict tests whose "other user" must write something the server now reserves to owner/admin
+    // (a product update, a staff-doc update, a stock_batch create above zero). The staff identity above stays staff on purpose: it is what the
+    // role-gate E2E cases use to prove the refusals.
+    await auth.createUser({ uid: ADMIN_UID, email: "e2e-admin@example.com" })
+        .catch((e) => {
+            if (e.code !== "auth/uid-already-exists") throw e;
+        });
+    await db.doc("users/" + ADMIN_UID).set({ tenantId: TENANT_ID, tenantName: "E2E Test Co", role: "admin", name: "E2E Admin" });
+    await db.doc("tenants/" + TENANT_ID + "/members/" + ADMIN_UID).set({ uid: ADMIN_UID, role: "admin", status: "active", name: "E2E Admin" });
+
     const idToken = await mintIdToken(TEST_UID);
+    const adminIdToken = await mintIdToken(ADMIN_UID);
     const secondIdToken = await mintIdToken(SECOND_UID);
 
     const fixture = {
@@ -142,6 +154,8 @@ async function main() {
         uid: TEST_UID,
         secondIdToken: secondIdToken,
         secondUid: SECOND_UID,
+        adminIdToken: adminIdToken,
+        adminUid: ADMIN_UID,
         tenantId: TENANT_ID,
         supplierId: SUPPLIER_ID,
         supplierName: SUPPLIER_NAME

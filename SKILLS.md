@@ -5734,3 +5734,22 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 
 **The check:** `cd functions && node --test test/editReasonLedger.test.js test/stockMovementsParity.test.js` and `node --test .github/scripts/__tests__/editReasonWiring.test.js` (EW-01..03); QML `tests/tst_InventoryStore_editReason.qml` in CI; device: `test-plans/2026-12-05-p1-f1-edit-reason-to-ledger-test-plan.md`.
 
+## Skill 208: When the server starts enforcing a role table, list every legitimate caller first, gate by what the write DOES, and treat your own test fixtures as callers
+
+**Why:** RA2a moved the gateway from four named exceptions (staff delete, tombstone, product delete, one op type) to one table asked by every write endpoint. Reading the planners first showed which writes staff really make (a sale lowers stock, creates a consumed repair batch, updates its order, creates sale rows), so the rule could be "raising stock needs a stock role" and not "restock endpoint only". The same read found that three E2E tests used the seeded STAFF identity as their "other user" for product, staff-doc and batch writes: the new gate would have failed all three in CI with nothing wrong in the app.
+
+**Rules:**
+1. Before gating, grep every client call site of every write endpoint and read the planner op shapes. Write down what each role legitimately sends; gate only what no legitimate caller sends.
+2. Gate by effect, not by door. Stock can be raised through four doors (delta endpoint, a restock op, a batch create, a rider inside a completion); a rule on one door leaves three. One predicate (`raisesStock`) applied to every op closes them together.
+3. Express a combined rule as "any of" the capabilities that legitimately do it (restock, adjust, delete order), so moving one capability later neither locks a flow out nor lets the lowest role in through the other two.
+4. Order on every endpoint: validate (400 for every role), derive the caller (403 no-tenant-context), ask the role table (403 role-not-allowed), then write. A guard test pins that order in the source of each handler, and that no other endpoint asks.
+5. One table per side, copied, with a parity test over every capability and every role in the same order; the server file must not keep a role literal of its own (a guard fails on the old helper names).
+6. Fail closed: own-property lookups only (`constructor`, `__proto__` are not op types), junk entries in a list are refused not skipped, a batch item cannot rename its endpoint's entity (spread the item first, then the fixed fields).
+7. Tests that pinned "staff may still do X" are rewritten against a HAND-WRITTEN grid (endpoint x entity x action x role), not patched to green; run the old source against the new tests (mutants) and the new source against the old ones.
+8. Test fixtures are callers. Search every test and E2E seed for the lowest-role token and ask what it writes; give the conflict-generator tests an identity with the right role.
+9. In the sandbox the handler suites need `npm ci` in `functions/`; run the whole suite once BEFORE changing anything, so a red test later is yours.
+10. (PR #238 review) A comment that says "no role literal is left" is a claim: grep for it (`ctx.role ===`, `role === "owner"`) in every file that decides, then pin it with a guard that fails when one comes back, and prove the guard by putting a literal back. Here two were left (`canManagePhotos`, the provisioning gate) behind a guard that only knew three old helper names.
+11. (PR #238 review) A design property that today's data cannot show ("any of three capabilities" when all three are the same set) still gets a test: reload the module with its table edited and assert the property on the edited copy. Otherwise the mutant that breaks it survives forever.
+12. (PR #238 review) A rule that asks "does this write raise stock" says nothing about "is there a sale behind this lowering". When you gate by effect, write down the effect you did NOT gate (here a lowering `recordDelta` with no order, KNOWN-ISSUES 261).
+
+**The check:** `cd functions && node --test test/*.test.js` is 2789/2789; `node --test test/serverRolePolicy.test.js test/index.handlers.roleGates.test.js` is 46/46.

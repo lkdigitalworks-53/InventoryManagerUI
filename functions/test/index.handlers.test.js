@@ -157,14 +157,23 @@ test("recordMutation: staff delete succeeds for the owner role", async () => {
     assert.equal(jsonBody(res).ok, true);
 });
 
-test("recordMutation: the staff role check is scoped to staff/delete -- a staff UPDATE by a non-owner/admin is unaffected", async () => {
-    // Guards against a fix that accidentally blocks all staff mutations
-    // instead of only delete.
+test("recordMutation (RA2a): a staff-doc UPDATE and CREATE need manageStaff (owner/admin), not just the delete; another entity's update by a manager is unaffected", async () => {
+    // Before RA2a only staff/delete was owner/admin-only, so a manager or staff token could rewrite a salary or an appUid link.
+    for (const [role, status] of [["owner", 200], ["admin", 200], ["manager", 403], ["staff", 403]]) {
+        for (const action of ["update", "create"]) {
+            seedHappyPathAuth(mockState, { role: role });
+            mockState.applyMutationResult = { ok: true };
+            const res = mockRes();
+            await handlers.recordMutation(mockReq({ body: validMutationBody({ entity: "staff", entityId: "S-1", action: action }) }), res);
+            assert.equal(res.statusCode, status, role + " staff/" + action);
+            if (status === 403) assert.equal(jsonBody(res).error, "role-not-allowed");
+        }
+    }
     seedHappyPathAuth(mockState, { role: "manager" });
     mockState.applyMutationResult = { ok: true };
     const res = mockRes();
-    await handlers.recordMutation(mockReq({ body: validMutationBody({ entity: "staff", entityId: "S-1", action: "update" }) }), res);
-    assert.equal(res.statusCode, 200);
+    await handlers.recordMutation(mockReq({ body: validMutationBody({ entity: "supplier", entityId: "SUP-1", action: "update" }) }), res);
+    assert.equal(res.statusCode, 200, "a supplier update is not decided by RA2a");
 });
 
 test("recordMutation: the staff role check is scoped to staff/delete -- an ORDER delete by a non-owner/admin is unaffected", async () => {
@@ -758,19 +767,20 @@ test("BC-H03 gate runs BEFORE the prefix build: staff delete with an unsafe id i
     assert.equal(res.statusCode, 403);
 });
 
-test("BC-H04 gate is scoped: staff may still delete stock_batch / order / supplier and update or create inventory", async () => {
+test("BC-H04 gate is scoped (RA2a): staff may still delete stock_batch and supplier; an order delete, an inventory update and an inventory create are now role-gated", async () => {
     const cases = [
-        { entity: "stock_batch", action: "delete", after: null },
-        { entity: "order", action: "delete", after: null },
-        { entity: "supplier", action: "delete", after: null },
-        { entity: "inventory", action: "update", after: { name: "x" } },
-        { entity: "inventory", action: "create", after: { name: "x" } }
+        { entity: "stock_batch", action: "delete", after: null, status: 200 },
+        { entity: "supplier", action: "delete", after: null, status: 200 },
+        { entity: "order", action: "delete", after: null, status: 403 },            // deleteOrders: owner, admin, manager
+        { entity: "inventory", action: "update", after: { name: "x" }, status: 403 }, // manageInventory: owner, admin
+        { entity: "inventory", action: "create", after: { name: "x" }, status: 403 }
     ];
     for (const c of cases) {
         cascadeReset({ role: "staff" });
         const res = mockRes();
         await handlers.recordMutation(mockReq({ body: deleteBody(c) }), res);
-        assert.equal(res.statusCode, 200, c.entity + "/" + c.action);
+        assert.equal(res.statusCode, c.status, c.entity + "/" + c.action);
+        if (c.status === 403) assert.equal(jsonBody(res).error, "role-not-allowed", c.entity + "/" + c.action);
         assert.equal(mockState.batchCommits.length, 0, "no sweep: " + c.entity + "/" + c.action);
     }
 });
