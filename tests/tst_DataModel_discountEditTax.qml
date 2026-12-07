@@ -27,8 +27,8 @@ TestCase {
         Gateway.clear()
         AuthStore.idToken = ""
         AuthStore._settings.sessionJson = "" // see tst_Gateway.qml header / CHECKPOINT.md 2026-08-18
+        AuthService.isOnline = true    // first: going online with no session reloads it and would wipe uid and role
         AuthStore.uid = "u-1"
-        AuthService.isOnline = true
         var stores = [InventoryStore, StockBatchStore, TransactionStore, OrdersStore]
         for (var i = 0; i < stores.length; ++i) {
             stores[i].loadingMore = false

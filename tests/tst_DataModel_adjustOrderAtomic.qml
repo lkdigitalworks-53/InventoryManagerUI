@@ -30,9 +30,9 @@ TestCase {
         Gateway.clear()
         AuthStore.idToken = ""    // keeps Gateway._send's guard closed: no real network
         AuthStore._settings.sessionJson = ""
+        AuthService.isOnline = true    // first: going online with no session reloads it and would wipe uid and role
         AuthStore.uid = "u-1"
         AuthStore.role = "manager"
-        AuthService.isOnline = true
         Gateway.awaitTimeoutMs = SendPolicy.TIMEOUT_AWAIT_MS
         OrdersStore._serverBase = ({})
         OrdersStore.orders = [_order()]

@@ -589,6 +589,9 @@ QtObject {
         }
 
         var totals = computeOrderTotals(prods);
+        // An adjusted, completed order: tax and total are the ledger's (tax as booked per unit), which its lines cannot
+        // always reproduce, so the stored numbers win. This runs on every local write (_clone), KNOWN-ISSUES 262.
+        var booked = r.status === "completed" && Array.isArray(r.adjustments) && r.adjustments.length > 0;
 
         return {
             orderId: r.orderId,
@@ -598,9 +601,9 @@ QtObject {
             items: prods.length > 0 ? totals.itemCount : (parseInt(r.items) || 0),
             subtotal: totals.subtotal,
             discount: totals.discount,
-            tax: totals.tax,
+            tax: booked && typeof r.tax === "number" ? r.tax : totals.tax,
             taxBreakdown: totals.taxBreakdown,
-            total: prods.length > 0 ? totals.total : parseCurrency(r.total),
+            total: booked && typeof r.total === "number" ? r.total : (prods.length > 0 ? totals.total : parseCurrency(r.total)),
             status: r.status || "pending",
             date: r.date || Qt.formatDate(new Date(), "yyyy-MM-dd"),
             updatedAt: r.updatedAt || new Date().toISOString(),
@@ -804,6 +807,7 @@ QtObject {
         var arr = _clone();
         var o = arr[idx];
         var before = _beforeFor(o);
+        var wasBooked = o.status === "completed" && o.adjustments && o.adjustments.length > 0;
         if (fields.status          !== undefined) o.status          = fields.status;
         if (fields.customer        !== undefined) o.customer        = fields.customer;
         if (fields.email           !== undefined) o.email           = fields.email;
@@ -820,10 +824,13 @@ QtObject {
             var t = computeOrderTotals(o.products || []);
             o.subtotal = t.subtotal;
             o.discount = t.discount;
-            o.tax = t.tax;
             o.taxBreakdown = t.taxBreakdown;
-            o.total = t.total;
             o.items = t.itemCount;
+            // A save of an adjusted order that stays completed never changes its lines (those go through adjustOrder).
+            if (!(wasBooked && o.status === "completed")) {
+                o.tax = t.tax;
+                o.total = t.total;
+            }
         }
         if (fields.total !== undefined) o.total = parseCurrency(fields.total);
         o.updatedAt = new Date().toISOString();
@@ -841,19 +848,13 @@ QtObject {
     // doc), WITHOUT sending anything. Used to reflect a server-confirmed
     // outcome (or reconcile a CAS conflict's `current`) into local state.
     // Returns the previous local order, or null if it isn't known locally.
-    // keepStoredTotals: an adjusted order's tax and total come from the ledger (tax as booked per unit), which the lines
-    // cannot always reproduce, so the server's two numbers win over _normalizeOrder's (AO3b G-E).
-    function applyRemoteOrder(doc, keepStoredTotals) {
+    function applyRemoteOrder(doc) {
         var idx = findIndexById(doc.orderId);
         if (idx < 0) return null;
         var arr = _clone();
         var previous = arr[idx];
         _rememberBase(doc.orderId, doc)
         arr[idx] = _normalizeOrder(Object.assign({}, doc));
-        if (keepStoredTotals === true) {
-            if (typeof doc.tax === "number") arr[idx].tax = doc.tax;
-            if (typeof doc.total === "number") arr[idx].total = doc.total;
-        }
         _setOrders(arr);
         revision++;
         _refreshCounts();

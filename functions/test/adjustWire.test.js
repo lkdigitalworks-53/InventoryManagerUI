@@ -581,6 +581,59 @@ test("W-25 MONKEY: 200 random rounds of edits and answers: local state mirrors t
     for (const k of Object.keys(seen)) assert.ok(seen[k] > 0, "the monkey reached " + k + ": " + JSON.stringify(seen));
 });
 
+// ---------------------------------------------------------------- the ledger's tax and total outlive later writes (KNOWN-ISSUES 262)
+
+// Tax raised after completion, then two units added: the ledger (5% on the old units, 18% on the new) and the lines disagree.
+async function adjustedWithOwnTotals() {
+    const w = world();
+    w.inventory.products[0].taxPercent = 18;
+    w.db.store[T + "inventory/PRD-001"].taxPercent = 18;
+    ui(w, lines(w, (l) => { l[0].quantity = 7; }));
+    answer(w, w.log.requests[0], await serverApply(w, w.log.requests[0]));
+    const o = w.orders.getById(OID);
+    assert.notEqual(o.tax, w.orders.computeOrderTotals(o.products).tax, "precondition: the two differ here");
+    return { w, booked: [o.tax, o.total] };
+}
+
+test("W-30 a later save of the adjusted order (the sheet sends the unchanged lines too) keeps tax and total, locally and in the write", async () => {
+    const { w, booked } = await adjustedWithOwnTotals();
+    const same = plain(w.orders.getById(OID).products);
+    w.dm.onUpdateOrder(OID, { customer: "New name", status: "completed", products: same });
+    const o = w.orders.getById(OID);
+    assert.deepEqual([o.customer, o.tax, o.total], ["New name", ...booked]);
+    const m = w.log.mutations.at(-1);
+    assert.deepEqual([m.after.tax, m.after.total], booked, "the server is not sent the recomputed numbers");
+    assert.deepEqual([m.before.tax, m.before.total], booked);
+});
+
+test("W-31 a write of ANOTHER order (it clones the whole list) does not move the adjusted order's tax and total", async () => {
+    const { w, booked } = await adjustedWithOwnTotals();
+    w.orders.orders = w.orders.orders.concat([plain(w.orders._normalizeOrder({ orderId: "ORD-002", customer: "B", status: "pending", products: [] }))]);
+    w.orders.updateOrder("ORD-002", { customer: "C" });
+    w.orders.updateOrder(OID, { notes: "no products in this write" });
+    const o = w.orders.getById(OID);
+    assert.deepEqual([o.tax, o.total], booked);
+});
+
+test("W-32 reopening the adjusted order goes back to line totals (nothing is booked any more), and so does its next completion", async () => {
+    const { w } = await adjustedWithOwnTotals();
+    const open = w.orders.buildOrderUpdate(OID, { status: "pending", products: plain(w.orders.getById(OID).products) });
+    const fromLines = w.orders.computeOrderTotals(open.after.products);
+    assert.deepEqual([open.after.tax, open.after.total], [fromLines.tax, fromLines.total]);
+    w.orders.updateOrder(OID, { status: "pending", products: plain(w.orders.getById(OID).products) });
+    const lines2 = plain(w.orders.getById(OID).products);
+    lines2[0].quantity = 1;
+    const done = w.orders.buildOrderUpdate(OID, { status: "completed", products: lines2 });
+    const t2 = w.orders.computeOrderTotals(done.after.products);
+    assert.deepEqual([done.after.tax, done.after.total], [t2.tax, t2.total], "a fresh completion is not stuck on old numbers");
+});
+
+test("W-33 an order never adjusted still takes its totals from the lines, whatever the document says", () => {
+    const w = world();
+    const n = w.orders._normalizeOrder(Object.assign(plain(w.first), { tax: 999, total: 999 }));
+    assert.deepEqual([n.tax, n.total], [w.first.tax, w.first.total]);
+});
+
 // ---------------------------------------------------------------- pins on the parts a vm cannot run
 
 test("P-1 DataModel routes late adjust answers, clears them on sign-out, and checks the hold before onUpdateOrder does anything", () => {

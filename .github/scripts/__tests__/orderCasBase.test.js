@@ -304,17 +304,17 @@ test('CB-18 the adjust planner base (serverImageOf, AO3b) is the stored doc, as 
   assert.equal(s.ctx.serverImageOf('O1').customer, 'Seeded by a test', 'no base = the local copy');
 });
 
-test('CB-18b applyRemoteOrder(doc, true) keeps the server tax and total; without the flag they come from the lines (AO3b G-E)', () => {
+test('CB-18b applyRemoteOrder keeps the server tax and total of an ADJUSTED order; any other order takes them from its lines', () => {
   const s = makeStore(); const srv = makeServer(s);
   srv.put(canonicalDoc(s)); load(s, [srv.docs.O1]);
-  const adjusted = Object.assign(canonicalDoc(s), { tax: 7.77, total: 123.45 });
-  s.ctx.applyRemoteOrder(adjusted, true);
+  const adjusted = Object.assign(canonicalDoc(s), { status: 'completed', adjustments: [{ reason: 'r' }], tax: 7.77, total: 123.45 });
+  s.ctx.applyRemoteOrder(adjusted);
   assert.deepEqual([s.ctx.getById('O1').tax, s.ctx.getById('O1').total], [7.77, 123.45]);
   assert(_deepEqual(adjusted, s.ctx.serverImageOf('O1')), 'and the doc is the next base');
-  s.ctx.applyRemoteOrder(adjusted);
   const lines = s.ctx.computeOrderTotals(adjusted.products);
+  s.ctx.applyRemoteOrder(Object.assign({}, adjusted, { adjustments: [] }));
   assert.deepEqual([s.ctx.getById('O1').tax, s.ctx.getById('O1').total], [lines.tax, lines.total]);
-  s.ctx.applyRemoteOrder(Object.assign({}, adjusted, { tax: 'x', total: undefined }), true);
+  s.ctx.applyRemoteOrder(Object.assign({}, adjusted, { tax: 'x', total: undefined }));
   assert.deepEqual([s.ctx.getById('O1').tax, s.ctx.getById('O1').total], [lines.tax, lines.total], 'a non-number is not kept');
 });
 

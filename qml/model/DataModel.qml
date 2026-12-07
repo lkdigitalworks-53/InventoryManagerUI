@@ -1433,7 +1433,7 @@ Item {
         for (var batchId in out.batches) StockBatchStore.applyRemoteQty(batchId, out.batches[batchId])
         for (var productId in out.stock) InventoryStore.applyRemoteStock(productId, out.stock[productId])
         TransactionStore.addLocalEntries(out.txDocs)
-        OrdersStore.applyRemoteOrder(out.order, true)    // last: whoever watches the order sees the stock already updated
+        OrdersStore.applyRemoteOrder(out.order)    // last: whoever watches the order sees the stock already updated
         _updateOrderInModel(out.orderId)
         return "applied"
     }
