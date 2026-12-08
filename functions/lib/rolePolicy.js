@@ -120,6 +120,10 @@ function raisesStock(item) {
 // an order or transaction "delta" is a write with no caller (KNOWN-ISSUES 260), so it is refused for EVERY role.
 const DELTA_ENTITIES = Object.freeze(["inventory", "stock_batch"]);
 
+// The reasons (besides a capability name, "raiseStock" and "invalid-write") the RA2b-1 rules can answer with. They only reach the
+// log: the client always sees "role-not-allowed".
+const RB_REASONS = Object.freeze(["deltaEntity", "sellerLink", "sellerBinding", "completedOrder", "orderOp", "orderAfter", "orderBefore", "transactionShape"]);
+
 // Roles bound to their own orders (no `reassignSeller`) and roles kept off completed orders (no `adjustOrders`). An unknown role
 // has neither capability, so both apply: fail closed.
 const needsSellerBinding = (role) => !can(role, "reassignSeller");
@@ -258,7 +262,7 @@ function batchDenied(role, entity, items) {
 
 module.exports = {
     ROLES, TABLE, OP_TYPE_CAPABILITY,
-    DELTA_ENTITIES,
+    DELTA_ENTITIES, RB_REASONS,
     can, capabilities, canRaiseStock, mutationCapability, raisesStock,
     needsSellerBinding, needsCompletedGuard, sellerLookupNeeded, ownSellerId, orderWriteDenied, transactionWriteDenied,
     writeDenied, operationDenied, batchDenied
