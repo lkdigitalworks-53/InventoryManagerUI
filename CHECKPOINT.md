@@ -13,7 +13,7 @@
 - [x] 4. Client mirror (`StockMovements.js`, `StockRegisterModel.js`, `FailureCause.js`). Pushed.
 - [x] 5. Tests: `openingKind.test.js` 31/31, 7 existing tests moved, QML twins, 2 e2e (CI only), 18/18 hand mutants. Functions 2856/2856, scripts 1257/1257 RUN.
 - [x] 6. Docs: design, test plan, KNOWN-ISSUES 262-266, Skill 209 (+index), README, AGENTS, CA-QUESTIONS F4 row.
-- [ ] 7. Open the PR, read CI, fix anything red (QML and e2e never ran in the sandbox).
+- [x] 7. PR #240 opened; CI head `a87278c` ALL GREEN 6678/6678 (QML 3558, Functions 2856, Rules 129, E2E 135).
 - [ ] 8. Owner answers A-E (design section 7). Then F4b (design section 6): AddProductPlan + dialog question + import decision.
 - Next after F4b: S2e-2 pickers (unblocks F2, F5), then F6 + S4c. F10 backup is owner ops and HIGH before the first production tenant.
 
