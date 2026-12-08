@@ -48,6 +48,9 @@ QtObject {
     readonly property bool canInviteMembers: RolePolicy.can(role, "inviteMembers")
     // Spreadsheet import and export of any data (owner decision 2026-11-30, KNOWN-ISSUES 188): never staff.
     readonly property bool canImportExport: RolePolicy.can(role, "importExport")
+    // Importing PRODUCTS adds and updates products, which is owner/admin work like every other product write (owner decision
+    // 2026-12-09, Q-RA2-1, KNOWN-ISSUES 188): a manager may export products but not import them. Orders import is unchanged.
+    readonly property bool canImportProducts: canImportExport && RolePolicy.can(role, "manageInventory")
 
     // ── Staff-role restriction flags ─────────────────────────────────────
     // Fail closed: an empty or unknown role (signed out, profile still loading) gets none of these, where they used to

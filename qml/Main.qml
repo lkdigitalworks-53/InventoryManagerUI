@@ -657,6 +657,7 @@ App {
                         canOpenProductDetail: AuthStore.canOpenProductDetail
                         canViewFinancials: AuthStore.canViewFinancials
                         canImportExport: AuthStore.canImportExport
+                        canImportProducts: AuthStore.canImportProducts
                         onAddProductClicked: addProductDlg.open()
                         onRestockClicked: function(pid) { restockDlg.openFor(pid) }
                         onViewProductClicked: function(pid) { editProductDlg.openFor(pid, false) }

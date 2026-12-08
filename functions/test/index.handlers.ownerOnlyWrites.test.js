@@ -153,7 +153,7 @@ test("RA2a grid: on every endpoint x entity x action the lowest role gets exactl
 test("RA2a grid: a manager gets what staff get PLUS order delete and the restock operation, and still no staff doc, tombstone or product write on the single endpoints", async () => {
     const MANAGER_MAY = (endpoint, entity, action) => {
         if (entity === "staff" || entity === "removed_staff") return false;
-        if (entity === "inventory" && !(endpoint === "recordMutationsBatch" && action !== "delete")) return false;   // import may still add/update products (KNOWN-ISSUES 188)
+        if (entity === "inventory") return false;   // RA2b-1 (Q-RA2-1): no product write for a manager anywhere, the import included
         return true;
     };
     for (const ep of ENDPOINTS) {

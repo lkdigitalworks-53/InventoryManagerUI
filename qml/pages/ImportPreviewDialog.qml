@@ -47,18 +47,19 @@ BottomSheet {
 
     // IE1 (KNOWN-ISSUES 188, 200): closes by itself when the session may no longer import. A sheet that is `busy`
     // (reserving ids) stays: those writes are already on their way.
-    readonly property bool allowed: AuthService.mayImportExport
+    // The products import is owner/admin work, the orders import is owner/admin/manager: one question for every guard below.
+    readonly property bool allowed: mode === "products" ? AuthService.mayImportProducts : AuthService.mayImportExport
     onAllowedChanged: if (!allowed && !busy) close()
 
     function pickAndStart() {
-        if (!AuthService.mayImportExport) return
+        if (!allowed) return
         _readyRows = []; _issueRows = []; _warnRows = []; _fileName = ""
         filePickRequested()
     }
 
     function importFromUserPath(rawPath) {
         if (!rawPath || rawPath.length === 0) return
-        if (!AuthService.mayImportExport) {   // the role can drop while the file picker is open: read and show nothing
+        if (!allowed) {   // the role can drop while the file picker is open: read and show nothing
             importCompleted(qsTr("Import is not available for your account"))
             return
         }
@@ -798,7 +799,7 @@ BottomSheet {
 
     function _apply() {
         if (_applying) return
-        if (!AuthService.mayImportExport) {   // the role can drop between preview and Import: write nothing
+        if (!allowed) {   // the role can drop between preview and Import: write nothing
             close()
             importCompleted(qsTr("Import is not available for your account"))
             return

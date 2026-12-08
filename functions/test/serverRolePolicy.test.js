@@ -79,9 +79,9 @@ test("SRP-08 mutationCapability: staff docs and the tombstone need manageStaff (
     for (const action of ["create", "update", "opening_balance", "", undefined]) assert.equal(SRV.mutationCapability("order", action, false), null, String(action));
 });
 
-test("SRP-09 the import batch (bulk) leaves a product create/update to importExport (KNOWN-ISSUES 188) but a product delete, staff docs and tombstones keep their capability", () => {
-    for (const action of ["create", "update", "opening_balance"]) assert.equal(SRV.mutationCapability("inventory", action, true), null, action);
-    assert.equal(SRV.mutationCapability("inventory", "delete", true), "manageInventory");
+test("SRP-09 the import batch (bulk) has no product exemption any more (Q-RA2-1, 2026-12-09): every product write, bulk or not, needs manageInventory, like staff docs and tombstones need manageStaff", () => {
+    for (const action of ["create", "update", "opening_balance", "delete"]) for (const bulk of [true, false, undefined])
+        assert.equal(SRV.mutationCapability("inventory", action, bulk), "manageInventory", action + " " + bulk);
     assert.equal(SRV.mutationCapability("staff", "update", true), "manageStaff");
     assert.equal(SRV.mutationCapability("removed_staff", "create", true), "manageStaff");
     assert.equal(SRV.mutationCapability("order", "delete", true), "deleteOrders");
@@ -242,7 +242,8 @@ test("SRP-20 the op type is judged before the ops: a staff restock is 'restock',
 test("SRP-21 batchDenied: the import endpoint is importExport (staff never), then each item as a bulk write", () => {
     const inv = [{ entityId: "p1", action: "create", before: null, after: { name: "x" } }, { entityId: "p2", action: "update", before: {}, after: { name: "y" } }];
     for (const role of ROLES) {
-        assert.equal(SRV.batchDenied(role, "inventory", inv), role === "staff" ? "importExport" : null, role);
+        // Q-RA2-1: a manager's product import is refused on the capability of the first product write
+        assert.equal(SRV.batchDenied(role, "inventory", inv), role === "staff" ? "importExport" : role === "manager" ? "manageInventory" : null, role);
         assert.equal(SRV.batchDenied(role, "order", [{ entityId: "o1", action: "create", before: null, after: {} }]), role === "staff" ? "importExport" : null, role);
     }
     assert.equal(SRV.batchDenied("staff", "inventory", []), "importExport", "even an empty batch is refused to staff");
@@ -363,7 +364,7 @@ function oracle(role, it, bulk) {
     if (kind === "delta" && it.entity !== "inventory" && it.entity !== "stock_batch") return "deltaEntity";   // RA2b-1, every role
     if (kind === "mutation") {
         if ((it.entity === "staff" || it.entity === "removed_staff") && !isOA) return "manageStaff";
-        if (it.entity === "inventory" && !(bulk && it.action !== "delete") && !isOA) return "manageInventory";
+        if (it.entity === "inventory" && !isOA) return "manageInventory";
         if (it.entity === "order" && it.action === "delete" && !isNS) return "deleteOrders";
         // RA2b-1: no profile ids are passed in this test, so a seller-bound role (everyone but owner, admin, manager) has no "own" order or sale row
         if (!isNS && it.entity === "order" && it.action !== "delete") return it.after && typeof it.after === "object" ? "sellerLink" : "orderAfter";

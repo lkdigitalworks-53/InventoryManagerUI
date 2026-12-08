@@ -86,14 +86,12 @@ function num(v) {
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
 // The capability one entity write needs, or null when RA2a puts no role rule on it.
-// `bulk` = the import batch endpoint: a manager's products import may still add and update products (owner call, KNOWN-ISSUES
-// 188), so inventory create/update is left to `importExport` there; deleting a product (the photo cascade) never is.
+// RA2b-1 (owner decision 2026-12-09, Q-RA2-1): the import batch endpoint gets NO exemption any more. Importing products is a
+// product write like any other, so inventory create/update/delete needs `manageInventory` (owner, admin) there too; a manager
+// exports products but does not import them. `bulk` is kept in the signature (callers pass it) and no longer changes the answer.
 function mutationCapability(entity, action, bulk) {
     if (entity === "staff" || entity === "removed_staff") return "manageStaff";
-    if (entity === "inventory") {
-        if (bulk && action !== "delete") return null;
-        return "manageInventory";
-    }
+    if (entity === "inventory") return "manageInventory";
     if (entity === "order" && action === "delete") return "deleteOrders";
     return null;
 }

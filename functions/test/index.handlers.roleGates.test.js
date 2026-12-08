@@ -163,14 +163,17 @@ test("HG-11 PRECEDENCE: no membership is 403 no-tenant-context, not role-not-all
     assert.equal(calls.mutation + calls.delta + calls.operation + calls.batch, 0);
 });
 
-test("HG-12 recordMutationsBatch (the import): staff always 403; manager may import orders and add/update products; a manager's import cannot carry staff docs or a product delete", async () => {
+test("HG-12 recordMutationsBatch (the import): staff always 403; manager may import orders but NO products (Q-RA2-1, 2026-12-09); a manager's import cannot carry staff docs or a product write", async () => {
     const one = (action) => [{ entityId: "X1", action: action, before: action === "create" ? null : { a: 1 }, after: action === "delete" ? null : { a: 2 } }];
     reset("staff"); expect(await batch("order", one("create")), 403, "batch", "staff orders");
     reset("staff"); expect(await batch("supplier", one("create")), 403, "batch", "staff suppliers");
-    for (const entity of ["order", "inventory", "supplier", "stock_batch", "transaction"]) {
+    for (const entity of ["order", "supplier", "stock_batch", "transaction"]) {
         reset("manager"); expect(await batch(entity, one("create")), 200, "batch", "manager " + entity);
     }
-    reset("manager"); expect(await batch("inventory", one("update")), 200, "batch", "manager updates products (open call KNOWN-ISSUES 188)");
+    for (const action of ["create", "update"]) {   // a batch product delete never reaches the role gate: the validator refuses it for everyone (cascade-delete-not-allowed)
+        reset("manager"); expect(await batch("inventory", one(action)), 403, "batch", "manager product import " + action);
+        for (const role of ["owner", "admin"]) { reset(role); expect(await batch("inventory", one(action)), 200, "batch", role + " product import " + action); }
+    }
     reset("manager"); expect(await batch("staff", one("update")), 403, "batch", "manager staff docs");
     reset("manager"); expect(await batch("removed_staff", one("create")), 403, "batch", "manager tombstone");
     reset("admin"); expect(await batch("staff", one("update")), 200, "batch", "admin staff docs");
