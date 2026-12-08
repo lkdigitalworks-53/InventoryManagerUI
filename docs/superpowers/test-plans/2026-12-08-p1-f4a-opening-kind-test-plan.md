@@ -40,4 +40,4 @@ Add product, restock, create/complete/edit/cancel order, delete product, photo u
 Two minutes of rapid add/restock/sell/edit-stock with airplane mode toggled: no crash; the register page opens and every product reconciles.
 
 ## 5. CI result
-Not yet known at the time of writing. Fill in from the PR checks.
+Head `a87278c` (PR #240): **ALL GREEN 6678/6678** (QML 3558, Functions 2856, Rules 129, E2E 135). So the QML twins and the two `F4a:` emulator cases, written blind here, passed on their first CI run.
