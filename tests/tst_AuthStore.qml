@@ -142,6 +142,53 @@ TestCase {
         verify(!AuthService.mayImportExport)
     }
 
+    // RA2b-1 (Q-RA2-1, owner decision 2026-12-09): importing PRODUCTS is owner/admin work like every other product write. A manager
+    // still exports products and imports orders (canImportExport stays true for them); staff and any unknown role get nothing.
+    function test_canImportProducts_role_grid_data() {
+        return [
+            { tag: "owner",   role: "owner",   want: true  },
+            { tag: "admin",   role: "admin",   want: true  },
+            { tag: "manager", role: "manager", want: false },
+            { tag: "staff",   role: "staff",   want: false },
+            { tag: "empty",   role: "",        want: false },
+            { tag: "unknown", role: "auditor", want: false },
+            { tag: "case",    role: "Owner",   want: false }
+        ]
+    }
+    function test_canImportProducts_role_grid(d) {
+        AuthStore.role = d.role
+        compare(AuthStore.canImportProducts, d.want)
+    }
+
+    function test_a_manager_exports_products_and_imports_orders_but_does_not_import_products() {
+        AuthStore.role = "manager"
+        verify(AuthStore.canImportExport)
+        verify(!AuthStore.canImportProducts)
+        AuthStore.role = "admin"   // a raised role mid-session: the button and the sheet read the live binding
+        verify(AuthStore.canImportProducts)
+        AuthStore.role = "manager"
+        verify(!AuthStore.canImportProducts)
+    }
+
+    function test_mayImportProducts_needs_owner_or_admin_and_no_access_block() {
+        AuthService.accessBlock = ""   // touch AuthService first: its construction calls AuthStore.loadSession()
+        AuthStore.role = "manager"
+        verify(AuthService.mayImportExport)
+        verify(!AuthService.mayImportProducts)
+        AuthStore.role = "owner"
+        verify(AuthService.mayImportProducts)
+        const blocks = ["removed", "suspended", "role", "unverified", "moved"]
+        for (let i = 0; i < blocks.length; ++i) {
+            AuthService.accessBlock = blocks[i]   // the device still holds the old role
+            verify(AuthStore.canImportProducts)
+            verify(!AuthService.mayImportProducts, blocks[i])
+        }
+        AuthService.accessBlock = ""
+        verify(AuthService.mayImportProducts)
+        AuthStore.role = "staff"
+        verify(!AuthService.mayImportProducts)
+    }
+
     function test_loadSession_with_no_persisted_data_starts_unauthenticated() {
         AuthStore.loadSession()
 
