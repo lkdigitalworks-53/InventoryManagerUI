@@ -9,8 +9,10 @@
 
 // Direction of the stock change each kind may carry: +1 increases stock,
 // -1 decreases it, 0 either way. `sales_return` is the one kind beyond the
-// spec's nine (see specs/2026-09-24-p1-server-side-stock-movements-design.md).
+// spec's nine (see specs/2026-09-24-p1-server-side-stock-movements-design.md);
+// `opening` (P1 F4a, CA-3) is the second: stock a vendor already held when the product was created.
 const KIND_DIRECTION = {
+    opening: 1,
     receipt: 1,
     sales_return: 1,
     sale: -1,
@@ -23,6 +25,15 @@ const KIND_DIRECTION = {
     adjustment: 0
 };
 const MOVEMENT_KINDS = Object.keys(KIND_DIRECTION);
+
+// P1 F4a (design docs/superpowers/specs/2026-12-08-p1-f4a-opening-kind-design.md). `opening` is written ONLY by the
+// server, from an inventory CREATE that names it (`stockKind`, see checkStockKind). A client may not name it in explicit
+// `movements` or as a kind hint: an "opening" row on a restock or a sale would put purchases (or sales) inside the Opening
+// stock and make the register disagree with the purchase register, which is the very thing the kind exists to prevent (CA-3).
+const SERVER_ONLY_KINDS = ["opening"];
+// The two kinds a product CREATE may name for its starting stock: "just bought" (receipt, the default) or "stock you
+// already had" (opening). Mirrored in qml/helper/StockMovements.js.
+const STOCK_KINDS = ["receipt", "opening"];
 
 // P1 S2e-1 reason policy (design docs/superpowers/specs/2026-11-13-p1-s2e1-reason-policy-and-cost-design.md).
 // A kind in REASON_REQUIRED cannot be recorded without a reason of at least MIN_REASON_LENGTH VISIBLE characters
@@ -61,7 +72,7 @@ const VALUE_KINDS = ["loss", "theft", "destroyed", "write_off", "free_sample", "
 // the server-derived row should have. A derived row carries no reason and no value, so only kinds that need neither
 // may be named: a hint of `loss` or `gift` would record a reasonless, unvalued loss and bypass the S2e-1 policy.
 // Today that leaves receipt, sales_return, sale, adjustment. Mirrored in qml/helper/StockMovements.js.
-const HINT_KINDS = MOVEMENT_KINDS.filter(function (k) { return REASON_REQUIRED.indexOf(k) < 0 && VALUE_KINDS.indexOf(k) < 0; });
+const HINT_KINDS = MOVEMENT_KINDS.filter(function (k) { return REASON_REQUIRED.indexOf(k) < 0 && VALUE_KINDS.indexOf(k) < 0 && SERVER_ONLY_KINDS.indexOf(k) < 0; });
 
 // Default kind for a stock change the client did not describe, by operation.
 // Anything else defaults to "adjustment".
@@ -91,7 +102,7 @@ function validateMovements(raw) {
     const movements = [];
     for (const m of raw) {
         if (!m || typeof m !== "object") return _fail("invalid-movements");
-        if (MOVEMENT_KINDS.indexOf(m.kind) < 0) return _fail("invalid-movement-kind");
+        if (MOVEMENT_KINDS.indexOf(m.kind) < 0 || SERVER_ONLY_KINDS.indexOf(m.kind) >= 0) return _fail("invalid-movement-kind");
 
         if (typeof m.qty !== "number" || !isFinite(m.qty) || m.qty === 0) return _fail("invalid-movement-qty");
         const direction = KIND_DIRECTION[m.kind];
@@ -149,10 +160,13 @@ function stockOf(doc) {
 // and after: create => receipt, update / delete / anything else => adjustment.
 // Delete counts as the stock going to 0 (whatever `after` carries). P1 spec D11.
 // P1 F1: `stockReason` (already cleaned by checkStockReason) is the reason the person typed for an inventory
-// UPDATE; it goes on the derived row. Create and delete never carry one (F4 and F2 decide those).
-function deriveForMutation(action, before, after, stockReason) {
+// UPDATE; it goes on the derived row. Create and delete never carry one (F2 decides delete).
+// P1 F4a: `stockKind` (already cleaned by checkStockKind) names the kind of a CREATE's starting stock: "opening" gives an
+// `opening` row, anything else (absent, "receipt") the `receipt` row it always gave. Ignored for every other action.
+function deriveForMutation(action, before, after, stockReason, stockKind) {
     const delta = (action === "delete" ? 0 : stockOf(after)) - stockOf(before);
-    const rows = deriveMovement(delta, action === "create" ? "receipt" : "adjustment");
+    const createKind = stockKind === "opening" ? "opening" : "receipt";
+    const rows = deriveMovement(delta, action === "create" ? createKind : "adjustment");
     if (action === "update" && typeof stockReason === "string" && stockReason !== "")
         for (const r of rows) r.reason = stockReason;
     return rows;
@@ -177,6 +191,20 @@ function checkStockReason(entity, action, before, after, raw) {
     if (stockOf(after) - stockOf(before) < -EPSILON && visibleLength(reason) < MIN_REASON_LENGTH)
         return _fail("movement-reason-required");
     return { ok: true, stockReason: reason };
+}
+
+// P1 F4a. Checks the optional `stockKind` of a whole-record mutation: what the starting stock of a new product IS.
+// TYPED wherever it appears (anything but one of STOCK_KINDS is 400 invalid-stock-kind, so a typo never silently becomes
+// a `receipt`); HONOURED only for an inventory `create` whose `after` is an object. Every other shape drops it
+// (undefined) and is never refused over it, the same rule as `stockReason`: a label must not lose a queued write.
+// Returns { ok: true, stockKind } (a STOCK_KINDS string, or undefined when absent or the shape cannot carry one) or
+// { ok: false, status, error }.
+function checkStockKind(entity, action, before, after, raw) {
+    if (raw === undefined || raw === null) return { ok: true, stockKind: undefined };
+    if (typeof raw !== "string" || STOCK_KINDS.indexOf(raw) < 0) return _fail("invalid-stock-kind");
+    const carries = entity === "inventory" && action === "create"
+        && after !== null && typeof after === "object" && !Array.isArray(after);
+    return { ok: true, stockKind: carries ? raw : undefined };
 }
 
 // The product name a ledger row carries, so a deleted product stays readable in the stock register
@@ -255,6 +283,6 @@ function buildRows(movements, ctx) {
 }
 
 module.exports = {
-    KIND_DIRECTION, MOVEMENT_KINDS, REASON_REQUIRED, MIN_REASON_LENGTH, visibleLength, VALUE_KINDS, HINT_KINDS, validateKindHint, unitCostOf, valueFor, DEFAULT_KIND_BY_OPTYPE, MAX_MOVEMENTS, MAX_REASON, MAX_TXN_WRITES, MAX_PRODUCT_NAME, EPSILON,
-    cleanProductName, nameFor, validateMovements, totalsMatch, deriveMovement, stockOf, deriveForMutation, checkStockReason, buildRows
+    KIND_DIRECTION, MOVEMENT_KINDS, SERVER_ONLY_KINDS, STOCK_KINDS, REASON_REQUIRED, MIN_REASON_LENGTH, visibleLength, VALUE_KINDS, HINT_KINDS, validateKindHint, unitCostOf, valueFor, DEFAULT_KIND_BY_OPTYPE, MAX_MOVEMENTS, MAX_REASON, MAX_TXN_WRITES, MAX_PRODUCT_NAME, EPSILON,
+    cleanProductName, nameFor, validateMovements, totalsMatch, deriveMovement, stockOf, deriveForMutation, checkStockReason, checkStockKind, buildRows
 };

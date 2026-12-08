@@ -17,7 +17,7 @@ const src = fs.readFileSync(file, 'utf8');
 assert.match(src, /^\.pragma library\s*$/m, 'helper must stay a pragma library file');
 const ctx = {};
 vm.runInNewContext(src.replace(/^\.pragma library\s*$/m, '') +
-  '\nthis.api = { KIND_DIRECTION, MAX_MOVEMENTS, MAX_REASON, EPSILON, hasMovements, make, validate, canCoalesce, mergeMovements, editReasonProblem, joinReasons };', ctx);
+  '\nthis.api = { KIND_DIRECTION, SERVER_ONLY_KINDS, STOCK_KINDS, HINT_KINDS, stockKindProblem, MAX_MOVEMENTS, MAX_REASON, EPSILON, hasMovements, make, validate, canCoalesce, mergeMovements, editReasonProblem, joinReasons };', ctx);
 // values come from another realm: JSON round trip gives plain objects strict deepEqual accepts
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const H = ctx.api;
@@ -34,6 +34,9 @@ function serverAccepts(entity, deltas, movements) {
 
 test('SM-1 constants mirror the server: kinds + directions, caps, epsilon', () => {
   assert.deepEqual(plain(H.KIND_DIRECTION), ML.KIND_DIRECTION);
+  assert.deepEqual(Object.keys(plain(H.KIND_DIRECTION)), ML.MOVEMENT_KINDS, 'same kinds in the same order (the register page lists them in this order)');
+  assert.deepEqual(plain(H.SERVER_ONLY_KINDS), ML.SERVER_ONLY_KINDS);
+  assert.deepEqual(plain(H.STOCK_KINDS), ML.STOCK_KINDS);
   assert.equal(H.MAX_MOVEMENTS, ML.MAX_MOVEMENTS);
   assert.equal(H.MAX_REASON, ML.MAX_REASON);
 });
@@ -93,6 +96,11 @@ test('SM-4 validate: one error code per fault, same codes as the server', () => 
 test('SM-5 validate: accepts every kind with its own direction, a split that sums, float noise, a null reason', () => {
   for (const kind of Object.keys(ML.KIND_DIRECTION)) {
     const dir = ML.KIND_DIRECTION[kind] || 1;
+    if (ML.SERVER_ONLY_KINDS.indexOf(kind) >= 0) {
+      // P1 F4a: only the server writes `opening`; both sides refuse it with the same code
+      assert.equal(H.validate('inventory', { stock: 3 }, {}, [{ kind, qty: 3 }]), 'invalid-movement-kind', kind);
+      continue;
+    }
     assert.equal(H.validate('inventory', { stock: 3 * dir }, {}, [{ kind, qty: 3 * dir, reason: 'water damage' }]), '', kind);
   }
   assert.equal(H.validate('inventory', { stock: 7 }, {}, [{ kind: 'receipt', qty: 10 }, { kind: 'sale', qty: -3 }]), '');
@@ -180,14 +188,15 @@ test('SM-9 parity matrix: client validate agrees with the server on every kind x
   assert.equal(compared, kinds.length * 12);
 });
 
-test('SM-10 seeded monkey: 4000 random delta calls, client and server never disagree on accept vs reject', () => {
+test('SM-10 seeded monkey: 6000 random delta calls, client and server never disagree on accept vs reject', () => {
   let seed = 20261028;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
   const pick = (a) => a[Math.floor(rnd() * a.length)];
   const kinds = Object.keys(ML.KIND_DIRECTION).concat(['bogus', undefined, 7]);
   const qtys = [1, -1, 2, -2, 0.5, -0.5, 0, NaN, '3', null, 10, -10];
   let accepted = 0;
-  for (let i = 0; i < 4000; ++i) {
+  // 6000, was 4000 (P1 F4a): `opening` is a kind both sides always refuse, which thinned the accept branch below its floor.
+  for (let i = 0; i < 6000; ++i) {
     const n = 1 + Math.floor(rnd() * 4);
     const movements = [];
     let sum = 0;

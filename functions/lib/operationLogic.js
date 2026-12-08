@@ -39,7 +39,8 @@ const MAX_OPS = 200;
 // Like completeOrder it carries no per-opType shape check (D5); a restock stock delta must name its
 // `receipt` movement explicitly, otherwise the server derives `adjustment`.
 // "addProduct" (AP1, design 2026-11-13-add-product-atomic-operation-design.md D-AP-2) likewise: no per-opType shape
-// check (D-AP-6); the opening-stock `receipt` row is derived from the inventory create like any other create.
+// check (D-AP-6); the starting-stock row is derived from the inventory create like any other create: a `receipt`, or
+// (P1 F4a) an `opening` row when the create names `stockKind: "opening"` ("stock you already had").
 // "createOrder" (NO1, design 2026-11-21-create-order-atomic-operation-design.md D-NO-2): no feed row (a new order writes none
 // today, D-NO-4): a `mint` of the order id and ONE create of the order doc. Unlike the two above it IS shape-checked (D-NO-5b, PR #208
 // review): checkCreateOrder pins the STRUCTURE (those two ops, the bare id token, orderId = id); the order's fields stay the planner's.
@@ -622,7 +623,7 @@ async function applyOperation(db, params) {
                 // Inventory stock changes leave a server-derived ledger row (P1 D11); `before` is proven
                 // equal to the running state by the check above.
                 const movements = op.entity === "inventory"
-                    ? MovementLogic.deriveForMutation(op.action, op.before, op.action === "delete" ? null : (afterDoc || {}), op.stockReason) : [];
+                    ? MovementLogic.deriveForMutation(op.action, op.before, op.action === "delete" ? null : (afterDoc || {}), op.stockReason, op.stockKind) : [];
                 audits.push({ i: i, op: op, action: op.action, before: op.before, after: afterDoc, movements: movements,
                               productName: MovementLogic.nameFor(op.before, op.action === "delete" ? null : afterDoc) });
                 results.push({ entity: op.entity, entityId: op.entityId, kind: "mutation",
