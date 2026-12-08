@@ -9,3 +9,11 @@
 ## Steps
 - [x] 1. Read memory, cloned, read CA-QUESTIONS (sections 1, 8), KNOWN-ISSUES 35 and 211, movementLogic, operationLogic addProduct, stockRegisterMath, StockRegisterModel.
 - [x] 2. Slice choice: F4 (CA-3, `opening` kind) is the next P1 slice that needs no picker; F2 and F5 wait for S2e-2; F10 is ops. F4 is cut in F4a (server + read model + client mirror, dormant) and F4b (AddProductPlan + dialog question). Reasons in the design.
+- [x] 3. Server: `opening` kind, `checkStockKind`, `deriveForMutation(stockKind)`, plumbing (gateway, batch, operation, index.js), `opening` refused as movement and hint. Pushed.
+- [x] 4. Client mirror (`StockMovements.js`, `StockRegisterModel.js`, `FailureCause.js`). Pushed.
+- [x] 5. Tests: `openingKind.test.js` 31/31, 7 existing tests moved, QML twins, 2 e2e (CI only), 18/18 hand mutants. Functions 2856/2856, scripts 1257/1257 RUN.
+- [x] 6. Docs: design, test plan, KNOWN-ISSUES 262-266, Skill 209 (+index), README, AGENTS, CA-QUESTIONS F4 row.
+- [ ] 7. Open the PR, read CI, fix anything red (QML and e2e never ran in the sandbox).
+- [ ] 8. Owner answers A-E (design section 7). Then F4b (design section 6): AddProductPlan + dialog question + import decision.
+- Next after F4b: S2e-2 pickers (unblocks F2, F5), then F6 + S4c. F10 backup is owner ops and HIGH before the first production tenant.
+
