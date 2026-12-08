@@ -91,12 +91,16 @@ function validateBatchMutationRequest(body) {
         // P1 F1: same reason rule as a single mutation (a batch item that lowers stock needs one).
         const sr = MovementLogic.checkStockReason(entity, action, itemBefore, itemAfter, item.stockReason);
         if (!sr.ok) return sr;
+        // P1 F4a: same starting-stock kind rule as a single mutation (a batch create may say its stock is opening or a receipt).
+        const sk = MovementLogic.checkStockKind(entity, action, itemBefore, itemAfter, item.stockKind);
+        if (!sk.ok) return sk;
         normalized.push({
             entityId: entityId,
             action: action,
             before: itemBefore,
             after: itemAfter,
             stockReason: sr.stockReason,
+            stockKind: sk.stockKind,
             clientTimestamp: item.clientTimestamp || null
         });
     }
@@ -164,7 +168,7 @@ async function applyMutationsBatch(db, params) {
             // check above proved the stored doc equals item.before, so before/after explain the change.
             if (params.entity === "inventory") {
                 const rows = MovementLogic.buildRows(
-                    MovementLogic.deriveForMutation(r.item.action, r.item.before, r.item.after, r.item.stockReason), {
+                    MovementLogic.deriveForMutation(r.item.action, r.item.before, r.item.after, r.item.stockReason, r.item.stockKind), {
                         baseId: params.requestId + ":" + r.item.entityId,
                         productId: r.item.entityId,
                         productName: MovementLogic.nameFor(r.item.before, r.item.action === "delete" ? null : r.item.after),

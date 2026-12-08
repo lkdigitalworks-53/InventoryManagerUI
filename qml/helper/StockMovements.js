@@ -13,6 +13,7 @@
 // change, not just a label. Refusing before the call is queued leaves nothing half-done.
 
 var KIND_DIRECTION = {
+    opening: 1,
     receipt: 1,
     sales_return: 1,
     sale: -1,
@@ -24,6 +25,11 @@ var KIND_DIRECTION = {
     gift: -1,
     adjustment: 0
 }
+// P1 F4a (mirror of movementLogic.js SERVER_ONLY_KINDS and STOCK_KINDS): `opening` is written only by the server, from a
+// product CREATE that names it. The client never puts it in `movements` or a kind hint (validate refuses it, as the
+// server does); it only says `stockKind: "opening"` on the create ("stock you already had") or `"receipt"` ("just bought").
+var SERVER_ONLY_KINDS = ["opening"]
+var STOCK_KINDS = ["receipt", "opening"]
 var MAX_MOVEMENTS = 50
 var MAX_REASON = 500
 // P1 S2d-2: kinds a DERIVED row may be hinted as (mirror of movementLogic.js HINT_KINDS): the kinds that need
@@ -65,6 +71,14 @@ function editReasonProblem(before, after, reason) {
     if (!(_stockNum(after) - _stockNum(before) < -EPSILON)) return ""
     var text = (typeof reason === "string") ? reason.replace(_INVISIBLE_RE, "") : ""
     return text.length >= MIN_REASON_LENGTH ? "" : "reason-required"
+}
+
+// P1 F4a (mirror of movementLogic.checkStockKind, the TYPE half): "" when `stockKind` (what the starting stock of a new
+// product is) is absent or one of STOCK_KINDS, else the server's code. A create that names something else would be refused
+// with a terminal 400, so the client refuses it before it is sent.
+function stockKindProblem(stockKind) {
+    if (stockKind === undefined || stockKind === null) return ""
+    return (typeof stockKind === "string" && STOCK_KINDS.indexOf(stockKind) >= 0) ? "" : "invalid-stock-kind"
 }
 
 // Two stock reasons of merged edits in ONE text: distinct, trimmed, joined by "; ", cut at MAX_REASON (a cut never
@@ -129,7 +143,8 @@ function validate(entity, deltas, clamps, movements) {
     for (var i = 0; i < movements.length; ++i) {
         var m = movements[i]
         if (!m || typeof m !== "object") return "invalid-movements"
-        if (!Object.prototype.hasOwnProperty.call(KIND_DIRECTION, m.kind)) return "invalid-movement-kind"
+        if (!Object.prototype.hasOwnProperty.call(KIND_DIRECTION, m.kind) || SERVER_ONLY_KINDS.indexOf(m.kind) >= 0)
+            return "invalid-movement-kind"
         if (typeof m.qty !== "number" || !isFinite(m.qty) || m.qty === 0) return "invalid-movement-qty"
         var direction = KIND_DIRECTION[m.kind]
         if (direction !== 0 && (m.qty > 0 ? 1 : -1) !== direction) return "invalid-movement-qty"

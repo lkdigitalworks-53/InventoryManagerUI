@@ -5753,3 +5753,20 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 12. (PR #238 review) A rule that asks "does this write raise stock" says nothing about "is there a sale behind this lowering". When you gate by effect, write down the effect you did NOT gate (here a lowering `recordDelta` with no order, KNOWN-ISSUES 261).
 
 **The check:** `cd functions && node --test test/*.test.js` is 2789/2789; `node --test test/serverRolePolicy.test.js test/index.handlers.roleGates.test.js` is 46/46.
+
+## Skill 209: When the ledger gets a new kind that only one write path may produce, make the server the only writer, close every other door, and keep every list that follows the kind order in step
+
+**Why:** P1 F4a added `opening` (stock a vendor already held when the product was created). The risk was not the new row; it was that the kind list is read in eleven places (derive, hint, explicit movements, register sums, register page, client mirror, failure codes, two parity tests, a monkey) and a client could post the kind itself.
+
+**Rules:**
+1. The client says WHAT the thing is (`stockKind` on the create), the server writes the row. Never let a client name a kind whose meaning depends on where it was written.
+2. Close every other door in the same PR: explicit `movements` and `kindHint` refuse it with the codes they already own. A kind list that feeds an allow-list (here `HINT_KINDS`) is derived by FILTER, so a new kind must be excluded by name, not by luck.
+3. Type the field on every shape, honour it on one, drop it elsewhere (a label never loses a queued write). Absent means the old behaviour, so old clients keep working.
+4. Adding a kind changes ordering: put it where the page should list it, and pin the order with a parity test between the server list and the client list, labels included.
+5. Every server code needs a client class (`FailureCause`); the existing guard fails the build when one is missing. Add it in the same commit.
+6. Shared monkey tests that draw from the kind list lose accept-branch coverage when you add an always-refused kind; keep the floor, raise the iterations, and say so.
+7. Ship the dormant half first and write the deploy order down: server before client, and no rollback of the server once a row of the new kind exists (an older reader skips unknown kinds silently).
+8. 18 hand mutants of the new rule (kind check, shape guard, each of the four plumbing sites, the client mirror, the register labels and order) were all killed; run the same list when the rule is touched.
+
+**The check:** `cd functions && node --test test/*.test.js` is 2856/2856; `node --test test/openingKind.test.js` is 31/31.
+
