@@ -166,4 +166,16 @@ TestCase {
         compare(lines[1].outText, "3")
         compare(M.detailLines(null).length, 0)
     }
+
+    // P1 F4a: stock a vendor already held is its own line, listed before the receipt line
+    function test_detail_lines_list_opening_stock_first_with_its_label() {
+        var lines = M.detailLines(product({ kinds: { receipt: { in: 4, out: 0 }, opening: { in: 9, out: 0 }, sale: { in: 0, out: 2 } } }))
+        compare(lines.length, 3)
+        compare(lines[0].kind, "opening")
+        compare(lines[0].label, "Opening stock entered")
+        compare(lines[0].inText, "9")
+        compare(lines[1].kind, "receipt")
+        compare(M.KINDS.length, 11)
+        compare(M.KINDS[0], "opening")
+    }
 }

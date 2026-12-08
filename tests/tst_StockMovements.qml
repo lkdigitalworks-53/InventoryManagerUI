@@ -24,7 +24,11 @@ TestCase {
     function test_constants_match_the_server_caps() {
         compare(SM.MAX_MOVEMENTS, 50)
         compare(SM.MAX_REASON, 500)
-        compare(Object.keys(SM.KIND_DIRECTION).length, 10)
+        compare(Object.keys(SM.KIND_DIRECTION).length, 11)
+        compare(Object.keys(SM.KIND_DIRECTION)[0], "opening")
+        compare(SM.KIND_DIRECTION.opening, 1)
+        compare(SM.SERVER_ONLY_KINDS.join(","), "opening")
+        compare(SM.STOCK_KINDS.join(","), "receipt,opening")
         compare(SM.KIND_DIRECTION.receipt, 1)
         compare(SM.KIND_DIRECTION.sales_return, 1)
         compare(SM.KIND_DIRECTION.sale, -1)
@@ -79,9 +83,24 @@ TestCase {
     function test_validate_accepts_every_kind_with_its_own_direction() {
         var kinds = Object.keys(SM.KIND_DIRECTION)
         for (var i = 0; i < kinds.length; ++i) {
+            if (SM.SERVER_ONLY_KINDS.indexOf(kinds[i]) >= 0) continue   // P1 F4a: the server alone writes `opening`
             var dir = SM.KIND_DIRECTION[kinds[i]] || 1
             compare(SM.validate("inventory", { stock: 3 * dir }, {}, [{ kind: kinds[i], qty: 3 * dir, reason: "water damage" }]), "", kinds[i])
         }
+    }
+    // P1 F4a: `opening` is refused as a movement and as a hint (same codes as the server); stockKindProblem is the type rule of a create
+    function test_opening_is_server_only() {
+        compare(SM.validate("inventory", { stock: 3 }, {}, [{ kind: "opening", qty: 3 }]), "invalid-movement-kind")
+        compare(SM.validateKindHint("inventory", { stock: 3 }, undefined, "opening"), "invalid-kind-hint")
+        compare(SM.HINT_KINDS.indexOf("opening"), -1)
+    }
+    function test_stockKindProblem() {
+        compare(SM.stockKindProblem(undefined), "")
+        compare(SM.stockKindProblem(null), "")
+        compare(SM.stockKindProblem("receipt"), "")
+        compare(SM.stockKindProblem("opening"), "")
+        var bad = ["", " ", "Opening", "loss", "adjustment", 5, true, {}, []]
+        for (var i = 0; i < bad.length; ++i) compare(SM.stockKindProblem(bad[i]), "invalid-stock-kind", String(bad[i]))
     }
 
     // ── P1 S2e-1: which kinds need a reason (mirror of functions/lib/movementLogic.js REASON_REQUIRED) ──────
