@@ -185,6 +185,22 @@ async function deriveContextSafe(db, uid) {
     }
 }
 
+// RA2b-1: the staff profile id(s) the caller's login sits on (staff docs carry `appUid`), read ONLY when the request needs them: a
+// seller-bound role (no `reassignSeller`) writing an order or a sale row. Returns null (not needed), an array of ids (0 = unlinked,
+// 2+ = one login on two profiles; rolePolicy refuses both), or CONTEXT_FAILED when the read threw (a retryable 500 at the caller,
+// never a terminal code: a failed read says nothing about the request). Not inside the write's transaction: a staff doc can only be
+// re-linked by owner/admin (RA2a manageStaff gate), and the one-login-one-profile rule makes a race with a sale a non-event.
+async function loadOwnStaffIds(db, ctx, actorUid, entities) {
+    if (!RolePolicy.sellerLookupNeeded(ctx.role, entities)) return null;
+    try {
+        const snap = await db.collection("tenants/" + ctx.tenantId + "/staff").where("appUid", "==", actorUid).limit(2).get();
+        return snap.docs.map((d) => d.id);
+    } catch (e) {
+        logger.error("loadOwnStaffIds failed", { uid: actorUid, message: e && e.message, code: e && e.code });
+        return CONTEXT_FAILED;
+    }
+}
+
 // RA2a: ONE role table for every write. lib/rolePolicy.js holds it (a copy of the phone's qml/helper/RolePolicy.js, pinned equal by
 // test) and the rules that map a request to the capability it needs: staff docs and the removed_staff tombstone (manageStaff),
 // product writes and the product delete cascade (manageInventory), order delete (deleteOrders), anything that RAISES stock
@@ -251,7 +267,9 @@ exports.recordMutation = functions.onRequest(
         // product writes and the product delete that also destroys the product's stock batches (BC1, Q-BC-8), order delete, and
         // anything that raises stock. stock_batch deletes stay ungated (restock / FIFO paths use them for non-owner roles).
         const isProductDelete = PhotoCleanup.isCascadeEntityDelete(validated.entity, validated.action);
-        const mutationDenied = RolePolicy.writeDenied(ctx.role, validated);
+        const ownStaffIds = await loadOwnStaffIds(db, ctx, actorUid, [validated.entity]);
+        if (ownStaffIds === CONTEXT_FAILED) { send(res, 500, { ok: false, error: UNAVAILABLE }); return; }
+        const mutationDenied = RolePolicy.writeDenied(ctx.role, validated, { ownStaffIds: ownStaffIds });
         if (mutationDenied) {
             refuseRole(res, ctx, actorUid, "recordMutation", mutationDenied, validated.entity + "/" + validated.action);
             return;
@@ -476,7 +494,10 @@ exports.recordOperation = functions.onRequest(
         }
         // RA2a: the operation type's own capability, then the same per-write rules as recordMutation / recordDelta on EVERY op (403,
         // zero writes, whole operation refused). A mint op carries no write. KNOWN-ISSUES 42 and AO1's adjustOrder gate are inside it.
-        const opDenied = RolePolicy.operationDenied(ctx.role, validated.opType, validated.ops);
+        const ownStaffIds = await loadOwnStaffIds(db, ctx, actorUid,
+            validated.ops.map((op) => (op && typeof op === "object" ? op.entity : undefined)));
+        if (ownStaffIds === CONTEXT_FAILED) { send(res, 500, { ok: false, error: UNAVAILABLE }); return; }
+        const opDenied = RolePolicy.operationDenied(ctx.role, validated.opType, validated.ops, ownStaffIds);
         if (opDenied) {
             refuseRole(res, ctx, actorUid, "recordOperation", opDenied, validated.opType);
             return;

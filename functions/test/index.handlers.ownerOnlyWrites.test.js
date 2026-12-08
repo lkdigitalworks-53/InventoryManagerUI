@@ -35,6 +35,8 @@ function reset(role) {
     counted("applyOperationResult", "operation", { ok: true, results: [] });
     mockState.applyDeltaResult = { ok: true };
     seedHappyPathAuth(mockState, { uid: UID, tenantId: HOME, role: role });
+    // RA2b-1: the caller's login sits on staff profile S-1 (what the seller binding reads for a staff token).
+    mockState.collections = { ["tenants/" + HOME + "/staff"]: [{ id: "S-1", data: { appUid: UID } }] };
 }
 
 let seq = 0;
@@ -111,8 +113,13 @@ test("owner-only writes: the product delete inside an operation or a batch is re
 const STAFF_MAY = (endpoint, entity, action) => {
     if (endpoint === "recordMutationsBatch") return false;                          // the import endpoint is importExport
     if (endpoint === "recordOperation (restock)") return false;                     // the restock operation type is restock
+    // RA2b-1: a staff completion must carry exactly ONE order op (its own order, completed); these one-op bodies carry none, or a generic one.
+    if (endpoint === "recordOperation (completeOrder)") return false;
     if (entity === "staff" || entity === "removed_staff" || entity === "inventory") return false;
     if (entity === "order" && action === "delete") return false;
+    // RA2b-1: these generic bodies are not the caller's own order or a sale row sold by the caller, so the seller binding refuses them.
+    // What staff MAY write there is pinned with real shapes in index.handlers.sellerBinding.test.js.
+    if (entity === "order" || entity === "transaction") return false;
     return true;
 };
 
@@ -140,7 +147,7 @@ test("RA2a grid: on every endpoint x entity x action the lowest role gets exactl
             }
         }
     }
-    assert.ok(allowed >= 12 && refused >= 30, "the loop really ran both ways: " + allowed + " allowed, " + refused + " refused");
+    assert.ok(allowed >= 6 && refused >= 40, "the loop really ran both ways: " + allowed + " allowed, " + refused + " refused");
 });
 
 test("RA2a grid: a manager gets what staff get PLUS order delete and the restock operation, and still no staff doc, tombstone or product write on the single endpoints", async () => {
@@ -167,7 +174,9 @@ test("RA2a grid: a manager gets what staff get PLUS order delete and the restock
 test("REGRESSION: the real operations a staff-role phone sends today (an order completion delta) still pass the role gate; a restock is the restock capability", async () => {
     reset("staff");
     let res = await call({ handler: "recordOperation", counter: "operation", body: { env: "test", requestId: "completeOrder:real1", opType: "completeOrder", clientTimestamp: 1,
-        ops: [{ kind: "delta", entity: "inventory", entityId: "p1", deltas: { stock: -1 }, floors: { stock: 0 } }] } });
+        ops: [{ kind: "delta", entity: "inventory", entityId: "p1", deltas: { stock: -1 }, floors: { stock: 0 } },
+              { kind: "mutation", entity: "order", entityId: "ORD-1", action: "update", before: { staffId: "S-1", status: "pending" }, after: { staffId: "S-1", status: "completed" } },
+              { kind: "mutation", entity: "transaction", entityId: "TX-1", action: "create", before: null, after: { txId: "TX-1", kind: "sale", staffId: "S-1", orderId: "ORD-1" } }] } });
     assert.equal(res.statusCode, 200, JSON.stringify(jsonBody(res)));
     assert.equal(calls.operation, 1);
     for (const [role, status] of [["staff", 403], ["manager", 200], ["admin", 200], ["owner", 200]]) {
@@ -184,7 +193,7 @@ test("REGRESSION (NO1): a staff-role phone can create an order through createOrd
         reset(role);
         const res = await call({ handler: "recordOperation", counter: "operation", body: { env: "test", requestId: "createOrder:real1", opType: "createOrder", clientTimestamp: 1,
             ops: [{ kind: "mint", counter: "order", bind: "o" },
-                  { kind: "mutation", entity: "order", entityId: "{{o}}", action: "create", before: null, after: { orderId: "{{o}}" } }] } });
+                  { kind: "mutation", entity: "order", entityId: "{{o}}", action: "create", before: null, after: { orderId: "{{o}}", staffId: "S-1", status: "pending" } }] } });
         assert.equal(res.statusCode, 200, role + " " + JSON.stringify(jsonBody(res)));
         assert.equal(calls.operation, 1, role);
     }

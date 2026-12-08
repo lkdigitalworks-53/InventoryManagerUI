@@ -14,8 +14,14 @@
 // Fail closed: an unknown role, an unknown capability or a non-string is false (a role from a member doc is validated
 // by deriveContext, but this module must not depend on that).
 //
-// What RA2a does NOT decide (RA2b, see the design): whose order a staff token may touch (seller binding), who may change a
-// completed order (KNOWN-ISSUES 183), supplier and transaction write shapes, the `appUid` stamp on a staff doc.
+// RA2b-1 adds the two rules that need more than the role: SELLER BINDING (a role without `reassignSeller` may write only orders
+// sold by its own linked staff profile, and only sale rows with that profile) and the COMPLETED-ORDER GUARD (a role without
+// `adjustOrders` never changes a completed order, and completes one only inside a completeOrder operation). Both are keyed by
+// the table, not by the word \"staff\", so moving a capability later moves the rule with it. The caller supplies the profile ids
+// (`ownStaffIds`, read from the staff docs by `appUid`); this module stays pure.
+//
+// Still open (RA2b-2, see the design): supplier write shape, batch cost fields, a stock-LOWERING delta with no order behind it
+// (KNOWN-ISSUES 261), the import batch for a manager (Q-RA2-1), the `appUid` stamp on a staff doc beyond the manageStaff gate.
 
 const ROLES = Object.freeze(["owner", "admin", "manager", "staff"]);
 
@@ -110,31 +116,128 @@ function raisesStock(item) {
     return false;
 }
 
+// RA2b-1. The only entities a numeric delta may name. The phone sends a delta for stock and batch quantities and nothing else;
+// an order or transaction "delta" is a write with no caller (KNOWN-ISSUES 260), so it is refused for EVERY role.
+const DELTA_ENTITIES = Object.freeze(["inventory", "stock_batch"]);
+
+// Roles bound to their own orders (no `reassignSeller`) and roles kept off completed orders (no `adjustOrders`). An unknown role
+// has neither capability, so both apply: fail closed.
+const needsSellerBinding = (role) => !can(role, "reassignSeller");
+const needsCompletedGuard = (role) => !can(role, "adjustOrders");
+
+// Does this request need the caller's staff profile id(s)? Only a bound role, only when an order or a sale row is written.
+function sellerLookupNeeded(role, entities) {
+    if (!needsSellerBinding(role)) return false;
+    const list = Array.isArray(entities) ? entities : [];
+    return list.indexOf("order") >= 0 || list.indexOf("transaction") >= 0;
+}
+
+// The one profile a bound login sits on: exactly one id or null. Zero (no profile, the unlinked login the phone already refuses)
+// and two or more (one login on two profiles, which the phone's link rule forbids but a console edit can make) are both null:
+// "whose order is mine" has no answer, so every order write is refused rather than guessed.
+function ownSellerId(ownStaffIds) {
+    if (!Array.isArray(ownStaffIds) || ownStaffIds.length !== 1) return null;
+    const id = ownStaffIds[0];
+    return typeof id === "string" && id !== "" ? id : null;
+}
+
+const isOwn = (value, own) => typeof value === "string" && value !== "" && value === own;
+
+// One order write, for a role the rules above apply to. `via` is "mutation" (recordMutation, or a mutation op in an operation
+// other than completeOrder) or "completeOrder" (the order op inside a completeOrder operation, the only place a bound role may
+// move an order to completed). Delete is decided by `deleteOrders`, not here. Returns the reason or null.
+function orderWriteDenied(role, ownStaffIds, item, via) {
+    const bound = needsSellerBinding(role);
+    const guarded = needsCompletedGuard(role);
+    if (!bound && !guarded) return null;
+    if (!isObject(item) || item.entity !== "order") return null;
+    if (item.action === "delete") return null;
+    const before = isObject(item.before) ? item.before : null;
+    const after = isObject(item.after) ? item.after : null;
+    if (!after) return "orderAfter";
+    if (guarded && via === "completeOrder" && item.action !== "update") return "completedOrder";   // a completion only ever updates
+    let own = null;
+    if (bound) {
+        own = ownSellerId(ownStaffIds);
+        if (own === null) return "sellerLink";
+    }
+    if (item.action === "create") {
+        if (bound && !isOwn(after.staffId, own)) return "sellerBinding";
+        if (guarded && after.status === "completed") return "completedOrder";   // a create straight into completed books no stock
+        return null;
+    }
+    if (!before) return "orderBefore";
+    if (bound && (!isOwn(before.staffId, own) || after.staffId !== before.staffId)) return "sellerBinding";
+    if (guarded) {
+        if (before.status === "completed") return "completedOrder";
+        const completing = after.status === "completed";
+        if (completing !== (via === "completeOrder")) return "completedOrder";
+    }
+    return null;
+}
+
+// A sale row, for a bound role: create only, kind "sale", sold by the caller's own profile, and (inside a completion) for the
+// order that operation completes. Anything else on a transaction is a forged ledger row (KNOWN-ISSUES 255).
+function transactionWriteDenied(role, ownStaffIds, item, orderId) {
+    if (!needsSellerBinding(role)) return null;
+    if (!isObject(item) || item.entity !== "transaction") return null;
+    const own = ownSellerId(ownStaffIds);
+    if (own === null) return "sellerLink";
+    if (item.action !== "create" || (item.before !== null && item.before !== undefined)) return "transactionShape";
+    const after = isObject(item.after) ? item.after : null;
+    if (!after || after.kind !== "sale") return "transactionShape";
+    if (!isOwn(after.staffId, own)) return "sellerBinding";
+    if (orderId !== undefined && after.orderId !== orderId) return "transactionShape";
+    return null;
+}
+
 // null when `role` may make this write, else the name of the missing capability (for the log; the client only sees 403).
 // opts.bulk: the item arrived through recordMutationsBatch. Items without a `kind` are mutations (the batch and the single
 // endpoint do not carry one).
 function writeDenied(role, item, opts) {
     if (!isObject(item)) return "invalid-write";
     const kind = item.kind === "delta" ? "delta" : "mutation";
+    if (kind === "delta" && DELTA_ENTITIES.indexOf(item.entity) < 0) return "deltaEntity";
     if (kind === "mutation") {
         const cap = mutationCapability(item.entity, item.action, !!(opts && opts.bulk));
         if (cap && !can(role, cap)) return cap;
+        // opts.noSeller: the caller (operationDenied) judges order and sale ops itself, knowing the operation type.
+        if (!(opts && opts.noSeller)) {
+            const ownIds = opts && opts.ownStaffIds;
+            const orderDenied = orderWriteDenied(role, ownIds, item, "mutation");
+            if (orderDenied) return orderDenied;
+            const txDenied = transactionWriteDenied(role, ownIds, item);
+            if (txDenied) return txDenied;
+        }
     }
     if (raisesStock(Object.assign({}, item, { kind: kind })) && !canRaiseStock(role)) return "raiseStock";
     return null;
 }
 
 // recordOperation: the operation type's own capability first, then every op in it. `mint` ops carry no entity write.
-function operationDenied(role, opType, ops) {
+// RA2b-1: for a bound role the order and sale ops are judged by what the operation is. createOrder: its order create must be sold
+// by the caller. completeOrder: exactly ONE order op, an update of the caller's own not-yet-completed order to completed, and only
+// sale rows of that order sold by the caller. No other operation type may carry an order or a sale row for such a role.
+function operationDenied(role, opType, ops, ownStaffIds) {
     if (has(OP_TYPE_CAPABILITY, opType)) {
         const cap = OP_TYPE_CAPABILITY[opType];
         if (!can(role, cap)) return cap;
     }
     const list = Array.isArray(ops) ? ops : [];
+    const gated = needsSellerBinding(role) || needsCompletedGuard(role);
+    const orderOps = gated ? list.filter((op) => isObject(op) && op.entity === "order") : [];
+    if (orderOps.length > 0 && opType !== "createOrder" && opType !== "completeOrder") return "orderOp";
+    if (gated && opType === "completeOrder" && orderOps.length !== 1) return "orderOp";
+    const via = opType === "completeOrder" ? "completeOrder" : "mutation";
     for (const op of list) {
         if (isObject(op) && op.kind === "mint") continue;
-        const denied = writeDenied(role, op);   // a non-object entry is "invalid-write": validated ops are objects, so junk is refused, not skipped
+        const denied = writeDenied(role, op, { noSeller: true });   // a non-object entry is "invalid-write": validated ops are objects, so junk is refused, not skipped
         if (denied) return denied;
+        if (!isObject(op) || op.kind === "delta") continue;
+        const orderDenied = orderWriteDenied(role, ownStaffIds, op, via);
+        if (orderDenied) return orderDenied;
+        const txDenied = transactionWriteDenied(role, ownStaffIds, op, orderOps.length === 1 ? orderOps[0].entityId : undefined);
+        if (txDenied) return txDenied;
     }
     return null;
 }
@@ -155,6 +258,8 @@ function batchDenied(role, entity, items) {
 
 module.exports = {
     ROLES, TABLE, OP_TYPE_CAPABILITY,
+    DELTA_ENTITIES,
     can, capabilities, canRaiseStock, mutationCapability, raisesStock,
+    needsSellerBinding, needsCompletedGuard, sellerLookupNeeded, ownSellerId, orderWriteDenied, transactionWriteDenied,
     writeDenied, operationDenied, batchDenied
 };
