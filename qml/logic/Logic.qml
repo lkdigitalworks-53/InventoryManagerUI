@@ -50,6 +50,10 @@ Item {
     signal orderCompletionFailed(string orderId, string errorMessage)
     // A completion the caller was already told was done (queued) failed for good and was undone; message carries the cause.
     signal orderCompletionReverted(string orderId, string message)
+    // AO3b: an order write was refused (an edit of it is still waiting for the server); message says why.
+    signal orderUpdateRefused(string orderId, string message)
+    // AO3b: progress and outcome of a completed-order edit, shown as a toast (the confirm sheet is already closed).
+    signal orderAdjustNotice(string message)
 
     // ── Inventory ─────────────────────────────────────────────────────────────
     signal addProduct(string name, string sku, string category, string description,

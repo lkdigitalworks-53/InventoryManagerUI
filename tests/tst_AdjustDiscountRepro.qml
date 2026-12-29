@@ -12,13 +12,13 @@ import "../qml/helper/OrderAdjust.js" as OA
 //
 // Correct Rida net for the FINAL line = 3*18 - 5 = 49 (this order's contribution).
 // The adjust flow records DELTA events. This test sums what the CURRENT
-// _tryAdjustOrder discount-scanner + added-unit stamping actually book, and
+// discount-scanner + added-unit stamping (DataModel._tryAdjustOrder until AO3b, now AdjustPlan.js) actually book, and
 // checks whether the event-sourced net equals the correct net.
 TestCase {
     name: "AdjustDiscountRepro"
     function _round2(x){ return Math.round(x*100)/100 }
 
-    // Mirror DataModel._tryAdjustOrder's _lineDiscAmt.
+    // Mirror of AdjustPlan.js's _lineDiscAmt (was DataModel._tryAdjustOrder's before AO3b).
     function _lineDiscAmt(ln) {
         var gross = (ln.quantity||0)*(ln.price||0)
         if (ln.discountType==="percent"){var p=parseFloat(ln.discountValue)||0; if(p<0)p=0; if(p>100)p=100; return gross*(p/100)}

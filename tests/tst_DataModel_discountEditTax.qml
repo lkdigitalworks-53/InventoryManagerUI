@@ -3,23 +3,18 @@ import QtTest
 import "../qml/model"
 
 // End-to-end reproduction of the 2026-09-02 bug, driven through the REAL
-// DataModel._tryAdjustOrder orchestration (not the hand-derived-formula
-// style of tst_AdjustDiscountRepro.qml / the isolated function-level tests
-// in tst_TransactionStore_priceAdjustTax.qml). This is the closest possible
-// test to how Taher actually reproduced it in the app:
+// DataModel._tryAdjustOrder (not the hand-derived-formula style of
+// tst_AdjustDiscountRepro.qml / the isolated function-level tests in
+// tst_TransactionStore_priceAdjustTax.qml):
 //   1. Product cp 50 / sp 60 / tax 5%. Complete a 1-unit order.
 //      -> tax 3, total 63.
 //   2. Edit the order to add a 5% discount, no quantity change.
 //      -> expected tax 2.85, total 59.85 (app showed tax still 3).
 //   3. Return the item.
 //      -> expected the order nets to exactly 0 (app left a 0.15 residual).
-// See TransactionStore.recordPriceAdjust / totalsForOrder for the fix.
-//
-// NOT RUN IN THIS SANDBOX — no Qt/qmltestrunner toolchain available. Written
-// to convention (mirrors tst_DataModel_adjustOrderSyncGuard.qml's
-// direct-child-item DataModel instantiation and fixture shape); needs a
-// local qmltestrunner pass before merge, same status as every other
-// client-side test in this repo.
+// Since atomic-ops AO3b the edit is one adjustOrder operation planned by
+// AdjustPlan.js; _adjust() delivers the server's answer the way
+// tst_DataModel_adjustOrderAtomic.qml does. NOT RUN IN THIS SANDBOX: CI runs it.
 TestCase {
     name: "DataModel_discountEditTax"
 
@@ -28,10 +23,24 @@ TestCase {
     function _round2(x) { return Math.round(x * 100) / 100 }
 
     function init() {
+        OutboxStore.clear()
+        Gateway.clear()
+        AuthStore.idToken = ""
+        AuthStore._settings.sessionJson = "" // see tst_Gateway.qml header / CHECKPOINT.md 2026-08-18
+        AuthService.isOnline = true    // first: going online with no session reloads it and would wipe uid and role
+        AuthStore.uid = "u-1"
+        var stores = [InventoryStore, StockBatchStore, TransactionStore, OrdersStore]
+        for (var i = 0; i < stores.length; ++i) {
+            stores[i].loadingMore = false
+            stores[i]._resetPending = false
+            stores[i].hasMore = false
+        }
+        OrdersStore._serverBase = ({})
         OrdersStore.orders = []
         TransactionStore.entries = []
         TransactionStore.revision = 0
-        TransactionStore.hasMore = false // fully synced -- see tst_DataModel_adjustOrderSyncGuard.qml
+        dm._adjusts = ({})
+        dm.stockErrorMsg = ""
         InventoryStore.products = [{
             productId: "SKU-TAX-E2E", name: "Taxed Widget", sku: "TW1", category: "",
             description: "", unit: "pc", price: 50, sellingPrice: 60,
@@ -43,10 +52,31 @@ TestCase {
             receivedDate: "2026-09-01T00:00:00.000Z", poId: "", note: "",
             createdAt: "2026-09-01T00:00:00.000Z", updatedAt: "2026-09-01T00:00:00.000Z"
         }]
+    }
+
+    function cleanup() {
+        AuthService.isOnline = false
+        AuthStore.uid = ""
         OutboxStore.clear()
-        AuthStore.idToken = ""
-        AuthStore._settings.sessionJson = "" // see tst_Gateway.qml header / CHECKPOINT.md 2026-08-18
-        dm.stockErrorMsg = ""
+    }
+
+    // One edit, answered by the "server": a delta lands on the local value, a mutation echoes its `after`.
+    function _adjust(lines, reason, condition) {
+        var out = { status: "" }
+        dm._tryAdjustOrder("ORD-TAX-E2E", lines, reason, condition, "", function(ok, status) { out.status = status })
+        if (OutboxStore.items.length === 0) return out.status
+        var item = OutboxStore.items[0]
+        var results = item.ops.map(function(op) {
+            if (op.kind !== "delta") return { kind: "mutation", entity: op.entity, entityId: op.entityId, after: op.after }
+            var after = op.entity === "inventory"
+                ? { stock: InventoryStore.getById(op.entityId).stock + op.deltas.stock }
+                : { qtyRemaining: StockBatchStore.getById(op.entityId).qtyRemaining + op.deltas.qtyRemaining }
+            return { kind: "delta", entity: op.entity, entityId: op.entityId, after: after }
+        })
+        OutboxStore.markSent(item.requestId)
+        Gateway._finishOperation({ requestId: item.requestId, opType: "adjustOrder" },
+                                 { ok: true, results: results, idempotentReplay: false })
+        return out.status
     }
 
     // The completed order exactly as it would exist right after checkout:
@@ -86,11 +116,8 @@ TestCase {
         OrdersStore.orders = [_completedOrderNoDiscount()]
         TransactionStore.entries = [_originalSaleEvent()]
 
-        var result = null
-        dm._tryAdjustOrder("ORD-TAX-E2E", _withFivePercentDiscount(), "discount", "", "",
-                            function(ok) { result = ok })
-
-        compare(result, true, "a pure discount-rate edit (no qty change) must succeed synchronously")
+        compare(_adjust(_withFivePercentDiscount(), "discount", ""), "applied",
+                "a pure discount-rate edit (no qty change) must succeed")
         compare(dm.stockErrorMsg, "")
 
         var o = OrdersStore.orders[0]
@@ -110,8 +137,7 @@ TestCase {
         OrdersStore.orders = [_completedOrderNoDiscount()]
         TransactionStore.entries = [_originalSaleEvent()]
 
-        dm._tryAdjustOrder("ORD-TAX-E2E", _withFivePercentDiscount(), "discount", "", "",
-                            function(ok) {})
+        _adjust(_withFivePercentDiscount(), "discount", "")
 
         var priceAdjustEvents = TransactionStore.entries.filter(function(e) {
             return e.kind === "price_adjust" && e.orderId === "ORD-TAX-E2E"
@@ -128,17 +154,11 @@ TestCase {
         TransactionStore.entries = [_originalSaleEvent()]
 
         // Step 2: apply the 5% discount (as in the test above).
-        var discountResult = null
-        dm._tryAdjustOrder("ORD-TAX-E2E", _withFivePercentDiscount(), "discount", "", "",
-                            function(ok) { discountResult = ok })
-        compare(discountResult, true, "precondition: the discount edit must itself succeed")
+        compare(_adjust(_withFivePercentDiscount(), "discount", ""), "applied",
+                "precondition: the discount edit must itself succeed")
 
         // Step 3: return the single unit entirely (empty product line -> full return).
-        var returnResult = null
-        dm._tryAdjustOrder("ORD-TAX-E2E", [], "return", "resellable", "",
-                            function(ok) { returnResult = ok })
-
-        compare(returnResult, true, "the return itself must succeed")
+        compare(_adjust([], "return", "restock"), "applied", "the return itself must succeed")
         compare(dm.stockErrorMsg, "")
 
         var o = OrdersStore.orders[0]

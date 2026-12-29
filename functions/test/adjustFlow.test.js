@@ -338,7 +338,12 @@ test("F-10 refusalText: one text per planner reason; a person-fixable one never 
     assert.match(AF.refusalText({ reason: "bad-text" }), /reason, the note or who is making this edit.*sign in again.*Please report this$/);
     assert.match(AF.refusalText({ reason: "reserved-text" }), /\{\{ or \}\}/);
     assert.match(AF.refusalText({ reason: "too-large" }), /Nothing was saved/);
-    for (const r of ["text-too-long", "product-gone", "out-of-stock", "too-many-ops"]) {
+    // KNOWN-ISSUES 242 (owner: drop the numbers): the too-big text never carries the planner's counts.
+    const big = AF.refusalText({ reason: "too-many-ops", errors: ["... Edit fewer lines at a time (501 writes, limit 500)"] });
+    assert.match(big, /too many lines to save in one step\. Nothing was saved\. Edit fewer lines at a time$/);
+    assert.doesNotMatch(big, /\d|limit|writes|changes, /);
+    assert.equal(AF.refusalText({ reason: "too-many-ops" }), big, "same words with or without errors");
+    for (const r of ["text-too-long", "product-gone", "out-of-stock"]) {
         assert.equal(AF.refusalText({ reason: r, errors: ["A", "", 5, "B"] }), "A\nB", r);
         assert.match(AF.refusalText({ reason: r }), /Please report this$/, r + " with no errors falls back to the report text");
     }

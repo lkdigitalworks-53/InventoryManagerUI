@@ -863,6 +863,8 @@ BottomSheet {
                     logic.updateOrder(updateOrderFields[f].orderId, updateOrderFields[f].fields)
                 }
                 var failedAdjustments = 0
+                var syncingAdjustments = 0
+                var firstAdjustProblem = ""    // AO3b G-C: the real cause, not a guess
                 // Sequential, not parallel — same reasoning as OrdersPage's
                 // _approveAllPending: these orders can share products, and
                 // adjustOrderForImport is no longer synchronous (round 4 of
@@ -876,7 +878,7 @@ BottomSheet {
                 var uoIdx = 0
                 function _nextAdjust() {
                     if (uoIdx >= updateOrders.length) {
-                        _finishApply(counts, understocked, failedAdjustments)
+                        _finishApply(counts, understocked, failedAdjustments, syncingAdjustments, firstAdjustProblem)
                         return
                     }
                     var row = updateOrders[uoIdx]
@@ -887,6 +889,9 @@ BottomSheet {
                             "import orders", "", "Import: overwrite",
                             function(adjRes) {
                                 if (!adjRes || !adjRes.ok) failedAdjustments++
+                                else if (adjRes.queued) syncingAdjustments++
+                                if (adjRes && adjRes.message && firstAdjustProblem === "")
+                                    firstAdjustProblem = row.orderId + ": " + adjRes.message
                                 _nextAdjust()
                             })
                     } else {
@@ -901,13 +906,15 @@ BottomSheet {
         }
     }
 
-    function _finishApply(counts, understocked, failedAdjustments) {
+    function _finishApply(counts, understocked, failedAdjustments, syncingAdjustments, firstAdjustProblem) {
         var n = counts.added + counts.updated
         var msg = "Imported " + n + " row" + (n === 1 ? "" : "s")
         if (counts.skipped > 0) msg += " · " + counts.skipped + " skipped"
         if (counts.notAllowed > 0) msg += " · " + counts.notAllowed + " existing product" + (counts.notAllowed === 1 ? "" : "s") + " not changed (only owner or admin can change a product)"
         if (understocked > 0) msg += " · " + understocked + " completed with insufficient stock"
-        if (failedAdjustments > 0) msg += " · " + failedAdjustments + " overwrite" + (failedAdjustments === 1 ? "" : "s") + " could not be applied (insufficient stock)"
+        if (failedAdjustments > 0) msg += " · " + failedAdjustments + " overwrite" + (failedAdjustments === 1 ? "" : "s") + " could not be applied"
+        if (syncingAdjustments > 0) msg += " · " + syncingAdjustments + " overwrite" + (syncingAdjustments === 1 ? "" : "s") + " still syncing"
+        if (firstAdjustProblem) msg += " · " + firstAdjustProblem
         if (_warnRows.length > 0) msg += " · " + _warnRows.length + " warning(s)"
         // Bulk-import chunking fix: a large import is sent as several
         // background batches, not one synchronous write — say so instead of
