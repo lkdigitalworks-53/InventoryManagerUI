@@ -278,3 +278,9 @@ grep -rn "ActivityLog.record(" qml --include=*.qml | grep -v ActivityLog.qml | w
 - **Gap lines:** G1 (adjustOrder is now the second production opType, after completeOrder) and G8 (an edit that hits a CAS conflict is refused and re-read, no re-plan, by owner decision) closed for the order edit. G7 stays: the edit applies nothing locally before the server answers (no optimistic state, by design: offline edits are refused).
 - **Left open (KNOWN-ISSUES 263-268):** a backing-off write does not hold its record (268, MEDIUM, existing); old-shape orders refused (263); reserved-text message names the wrong field (264); stale-plan windows (265); dead-looking TransactionStore helpers kept for drift tests (266); 241 unchanged (267).
 - **Next (arc order):** AO4 (your device pass of the edit), the outbox ordering slice (268), then `_reverseCompletedOrder`, `completeImportedOrder`, step 4 (import chunking). AP4 (device pass of add product) is still yours. Later: the refund-rate slice (KNOWN-ISSUES 204).
+
+## 31. Update 2026-12-29 (outbox ordering: OB1 and KNOWN-ISSUES 268)
+- #239 (AO3b) is merged.
+- **Built (branch `fix/2026-12-29-ob1-outbox-ordering`):** writes of one record leave the outbox in queue order; merges only into the record's last item (plain and delta); a delete is never merged; the server refuses a non-object inventory `after` (`invalid-after`). Design `specs/2026-12-29-ob1-outbox-ordering-design.md`. **Deploy the client first, functions second.**
+- **Open for the owner:** Q5 (refuse `invalid-after` for every entity); KNOWN-ISSUES 270 (lost second edit, HIGH).
+- **Next (arc order):** 270, then `_reverseCompletedOrder`, `completeImportedOrder`, step 4 (import chunking). AO4 and AP4 device passes are the owner's. P1 arc: IM1.

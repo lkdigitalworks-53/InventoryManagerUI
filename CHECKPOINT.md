@@ -6,10 +6,13 @@
 **Scope:** OB1 (KNOWN-ISSUES 243/250/252, plan `specs/2026-12-06-ob1-im1-owner-answers-and-plan.md`) + 268. No app build, no Qt install.
 
 - [x] 1. Read STATUS, KNOWN-ISSUES, OB1 plan, OutboxStore, Gateway drain, server validator.
-- [ ] 2. Design doc.
-- [ ] 3. Client: merge rules + drain order + QML tests (commit).
-- [ ] 4. Server: `invalid-after` + Node tests (commit; deploy client first).
-- [ ] 5. Docs, test plan, wiring guard.
+- [x] 2. Design doc.
+- [x] 3. Client: merge rules + drain order + QML tests (commit).
+- [x] 4. Server: `invalid-after` + Node tests (commit; deploy client first).
+- [x] 5. Docs, test plan, wiring guard.
 - [ ] 6. PR, CI result.
 
 Open for owner: Q5 (server `invalid-after` for every entity, not only inventory).
+
+Node at this point: functions 2872/2872, CI scripts 1258/1258. QML and E2E only in CI. Not built or run.
+Found, not fixed (owner): KNOWN-ISSUES 270 (HIGH), 271, 272.

@@ -5798,3 +5798,15 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 2. Time plus a small random number is not unique in a loop. Add a per-run sequence number; keep the random part for other devices and restarts.
 3. Test uniqueness with the random draw pinned to one value (`_rand` seam), so the test fails every time without the sequence number.
 4. Pin every tool a CI job fetches to an exact version (`ciToolPin.test.js`).
+
+
+## Skill 212: A queue that promises per-record order must hold a record for EVERY item still in it, and may merge only into that record's last item
+
+**Why:** `OutboxStore` kept order only behind parked and in-flight items. A backing-off write was skipped before it claimed its keys (268), and a new call merged into an OLDER item, jumping a delta or operation queued in between (250). A merged delete kept the action `update` and sent `after: null`, which emptied the record (243).
+
+**Rules:**
+1. Claim keys first, decide sendability second. Any reason not to send (parked, backoff, held, waiting) still holds the record.
+2. The drain timer uses the same walk, or it spins at 0 ms on an item that is due but held.
+3. Merge only into the last item touching the key. Never merge a delete, or into one.
+4. Check every enqueue path: the plain fix alone left the same hole in `enqueueDelta`.
+5. The server still refuses the broken shape; the client fix is not the only guard.
