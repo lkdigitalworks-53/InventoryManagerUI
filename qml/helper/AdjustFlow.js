@@ -31,6 +31,12 @@ var STOCK_INCOMPLETE_TEXT = "Still loading products and stock batches. Please wa
 // The same words DataModel._tryAdjustOrder showed before (TransactionStore.hasMore).
 var LEDGER_INCOMPLETE_TEXT = "Still syncing transaction history from a recent restart — please wait a few seconds and try again."
 var NOT_COMPLETED_TEXT = "Only completed orders can be adjusted"
+// AO3b, owner "close and toast": the confirm sheet closes at once, so the send itself is announced.
+var SENDING_TEXT = "Saving the order edit..."
+var APPLIED_TEXT = "Order updated"
+var NOOP_TEXT = "Nothing to change on this order"
+// The server's own answers for "too big", without the planner's counts (KNOWN-ISSUES 242, owner: drop the numbers).
+var _TOO_LARGE = { error: "operation-too-large" }
 
 function _isObj(v) { return v !== null && typeof v === "object" && !Array.isArray(v) }
 function _isDate(d) { return Object.prototype.toString.call(d) === "[object Date]" && !isNaN(d.getTime()) }
@@ -158,10 +164,10 @@ function refusalText(plan, names) {
     case "bad-text": return "Could not read the reason, the note or who is making this edit. Sign out and sign in again, then retry. Still failing? Please report this"
     case "reserved-text": return "Remove any {{ or }} from the reason and the note, then try again"
     case "too-large": return "This order has grown too large to save one more edit. Nothing was saved. Please report this"
+    case "too-many-ops": return FC.forAdjustOrder(_TOO_LARGE, "").text     // the caller logs plan.errors (the counts)
     case "text-too-long":
     case "product-gone":
     case "out-of-stock":
-    case "too-many-ops":
         if (listed.length > 0) return listed
         break
     case "bad-lines":

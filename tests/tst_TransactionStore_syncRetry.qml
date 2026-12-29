@@ -3,7 +3,7 @@ import QtTest
 import "../qml/model"
 
 // Regression coverage for the retry-with-backoff added 2026-08-11 alongside
-// the ledger-sync guard (see tst_DataModel_adjustOrderSyncGuard.qml and
+// the ledger-sync guard (see tst_DataModel_adjustOrderSyncGuard.qml (removed in AO3b) and
 // docs/superpowers/specs/2026-08-11-ledger-sync-race-CHECKPOINT.md).
 //
 // Without this retry, a single failed sync page left TransactionStore.

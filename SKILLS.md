@@ -2360,7 +2360,7 @@ out to be different findings — worth stating that difference honestly rather t
 overriding the doc's framing or silently deferring to it without re-checking.
 
 **Fixed**: `StockBatchStore.nextBatchId(callback)` mints off a real, **year-scoped**
-(`counters/stockBatches-<year>`) Firestore counter — year-scoped specifically because `BAT-<year>-NNN`
+(`counters/stockBatches-<year>`) Firestore counter — year-scoped specifically because `BAT-<year>-35`
 resets every year by existing design, and a single global counter (like `counters/suppliers`) would
 silently break that contract. `addBatch()` is now async; `addBatchWithId()` (sync, pre-reserved id)
 handles the bulk-import path. `upsertMany`'s pre-scan gained `neededBatchIds`, computed by a newly
@@ -5753,3 +5753,23 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 12. (PR #238 review) A rule that asks "does this write raise stock" says nothing about "is there a sale behind this lowering". When you gate by effect, write down the effect you did NOT gate (here a lowering `recordDelta` with no order, KNOWN-ISSUES 261).
 
 **The check:** `cd functions && node --test test/*.test.js` is 2789/2789; `node --test test/serverRolePolicy.test.js test/index.handlers.roleGates.test.js` is 46/46.
+
+## Skill 209: When one server-answered operation replaces a local write, list every window the old write closed, give each a guard and a test, and run the real function bodies against the real server
+
+**Why:** AO3b swapped a dozen local writes for one awaited operation. The old path changed local data at once; the new one waits for the server, so for a few seconds the screen shows the old order. Four bugs lived only in that window: reopening the order would reverse the OLD lines, a product edit would change the `before` the server compares, the import summary blamed stock for every failure, and `applyRemoteOrder` rebuilt tax and total from the lines instead of the ledger. None showed in a happy-path test.
+
+**Rules:**
+1. Before deleting the old path, list what it did for free by being immediate (reopen, product edit or delete, a second edit, the import summary) and write one guard and one test per item. Design doc section 4 is the list; each row has an id (G-A..G-E) the tests cite.
+2. Derive "an edit is waiting" from the durable outbox (`hasQueuedOperationFor`), plus the live wait this launch, so the hold survives a relaunch and needs no second copy of state. Say a parked edit is stuck, not just busy.
+3. `Gateway._finishOperation` calls the waiting callback FIRST and emits `operationApplied` / `operationRejected` after. A caller that also listens to the signal needs a settled latch, or the same answer is applied twice. Test the order with the real call sequence.
+4. Plan on the server's image of a record (`serverImageOf`, a copy), not the local copy the screen edits; the local copy is re-normalised and the server's `before` comparison then fails on a field the app does not model. Keep the server's own numbers when they come from another source (the ledger decides tax and total), and put that rule in the function EVERY write goes through (`_normalizeOrder`), not as a flag on one caller: the flag lasted until the next write.
+5. Run the real `DataModel` and store function bodies (`extractFunction` into a vm) against the real server logic on the fake database. The QML twin is then a second check in CI, not the only one. A refusal in the answer path is fed the handler's real body (the role gate is in the handler, not in `applyOperation`).
+6. Move the intent of an old-path test, do not just delete it: movement kinds, the sync guard, discount tax and consumption after a rename each became a case that answers the operation. A dormancy guard becomes a wiring guard (only `DataModel.qml` sends the operation).
+7. Mutate each decision once. A survivor means a missing test: `serverImageOf` replaced by `getById` survived until a field the app does not model was added to the fixture.
+8. When the owner overrules a recommendation (here: close the sheet and toast, instead of keeping it busy), write the cost they accepted next to the decision, and make the replacement complete: every outcome has a toast or a dialog, because nothing else will tell the person.
+
+9. A PR with merge conflicts gets NO `pull_request` checks. "No failures" then means "never ran": read the check list of the head commit before trusting it.
+10. In QML tests set `AuthService.isOnline = true` BEFORE `AuthStore.uid` / `role`: going online with no session reloads the empty session and wipes both.
+
+**The check:** `cd functions && node --test test/adjustWire.test.js` is 35/35; `node --test` is 2847/2847; `node --test .github/scripts/__tests__/*.test.js` is 1258/1258. QML: `tests/tst_DataModel_adjustOrderAtomic.qml` in CI. Device: `docs/superpowers/test-plans/2026-12-06-ao3b-adjust-order-wire-test-plan.md`.
+

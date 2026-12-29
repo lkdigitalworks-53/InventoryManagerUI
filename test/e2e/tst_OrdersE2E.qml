@@ -16,7 +16,7 @@ import "E2EHelpers.js" as E2EHelpers
 //   consumeFifo + deductStock -> Gateway.recordDelta / deltaFunctionUrl) that
 //   must be pointed at the emulator too. DataModel.qml is not a pragma Singleton, so it's instantiated
 //   directly below as a child item — same pattern
-//   tests/tst_DataModel_adjustOrderSyncGuard.qml already established for
+//   the (since replaced) adjust-order sync-guard test already established for
 //   reaching this orchestration layer.
 //
 // Both this file's initTestCase() and tst_InventoryE2E.qml's independently

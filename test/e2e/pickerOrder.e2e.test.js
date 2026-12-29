@@ -10,7 +10,9 @@
 // device between "pick" and "complete" is refused as a whole and recovers after the sheet re-reads.
 //
 // NOT covered (no Node-reachable path): Edit Order on a COMPLETED order. Its save goes
-// adjustRequested -> ConfirmReturnSheet -> DataModel._tryAdjustOrder, a QML-only sequential chain (KNOWN-ISSUES 29, 34).
+// adjustRequested -> ConfirmReturnSheet -> logic.adjustOrder -> DataModel._tryAdjustOrder (one adjustOrder operation since AO3b: the
+// server side is the AO1 cases in recordOperation.e2e.test.js, the client side tst_DataModel_adjustOrderAtomic.qml and
+// functions/test/adjustWire.test.js; the screen chain itself is QML-only, KNOWN-ISSUES 29, 34).
 // The Felgo layer (sheet, row, dialogs) is device-only.
 //
 // Run inside the same `firebase emulators:exec` as the other E2E files, AFTER test/e2e/seed.js has written

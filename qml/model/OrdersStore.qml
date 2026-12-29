@@ -112,6 +112,12 @@ QtObject {
         return b ? _snap(b) : Object.assign({}, order)
     }
 
+    // The same base as a copy the caller may keep (the adjust planner's input, AO3b D-AW-4), or null.
+    function serverImageOf(orderId) {
+        var o = getById(orderId)
+        return o ? _snap(_beforeFor(o)) : null
+    }
+
     function _dropPendingDelete(orderId) {
         if (!Object.prototype.hasOwnProperty.call(_pendingDeletes, orderId)) return
         delete _pendingDeletes[orderId]
@@ -583,6 +589,9 @@ QtObject {
         }
 
         var totals = computeOrderTotals(prods);
+        // An adjusted, completed order: tax and total are the ledger's (tax as booked per unit), which its lines cannot
+        // always reproduce, so the stored numbers win. This runs on every local write (_clone), KNOWN-ISSUES 262.
+        var booked = r.status === "completed" && Array.isArray(r.adjustments) && r.adjustments.length > 0;
 
         return {
             orderId: r.orderId,
@@ -592,9 +601,9 @@ QtObject {
             items: prods.length > 0 ? totals.itemCount : (parseInt(r.items) || 0),
             subtotal: totals.subtotal,
             discount: totals.discount,
-            tax: totals.tax,
+            tax: booked && typeof r.tax === "number" ? r.tax : totals.tax,
             taxBreakdown: totals.taxBreakdown,
-            total: prods.length > 0 ? totals.total : parseCurrency(r.total),
+            total: booked && typeof r.total === "number" ? r.total : (prods.length > 0 ? totals.total : parseCurrency(r.total)),
             status: r.status || "pending",
             date: r.date || Qt.formatDate(new Date(), "yyyy-MM-dd"),
             updatedAt: r.updatedAt || new Date().toISOString(),
@@ -798,6 +807,7 @@ QtObject {
         var arr = _clone();
         var o = arr[idx];
         var before = _beforeFor(o);
+        var wasBooked = o.status === "completed" && o.adjustments && o.adjustments.length > 0;
         if (fields.status          !== undefined) o.status          = fields.status;
         if (fields.customer        !== undefined) o.customer        = fields.customer;
         if (fields.email           !== undefined) o.email           = fields.email;
@@ -814,10 +824,13 @@ QtObject {
             var t = computeOrderTotals(o.products || []);
             o.subtotal = t.subtotal;
             o.discount = t.discount;
-            o.tax = t.tax;
             o.taxBreakdown = t.taxBreakdown;
-            o.total = t.total;
             o.items = t.itemCount;
+            // A save of an adjusted order that stays completed never changes its lines (those go through adjustOrder).
+            if (!(wasBooked && o.status === "completed")) {
+                o.tax = t.tax;
+                o.total = t.total;
+            }
         }
         if (fields.total !== undefined) o.total = parseCurrency(fields.total);
         o.updatedAt = new Date().toISOString();
@@ -846,65 +859,6 @@ QtObject {
         revision++;
         _refreshCounts();
         return previous;
-    }
-
-    // Apply a return/exchange/modify adjustment: set the order's lines to the
-    // post-adjustment state, recompute totals, and append one immutable entry to
-    // the order's adjustments[] audit log. Used by DataModel._tryAdjustOrder
-    // AFTER it has already written the stock + ledger reversals. Distinct from
-    // updateOrder so the normal edit path is untouched.
-    //   adjustmentRecord: { date, reason, condition, lineDeltas, refundAmount, note, actorUid }
-    function applyAdjustment(orderId, newLines, adjustmentRecord) {
-        var idx = findIndexById(orderId);
-        if (idx < 0) return;
-        var arr = _clone();
-        var o = arr[idx];
-        var before = _beforeFor(o);
-        o.products = newLines || [];
-        var t = computeOrderTotals(o.products);
-        o.subtotal = t.subtotal;
-        o.discount = t.discount;
-        o.taxBreakdown = t.taxBreakdown;
-        o.items = t.itemCount;
-        // A COMPLETED order's lines (one tax rate each) can't represent
-        // mixed-vintage tax (originals at the booked rate + units added after a
-        // tax change at the current rate). _tryAdjustOrder has already booked the
-        // added units' sale events, so take the authoritative tax/net/total from
-        // the immutable ledger — reconciles with the Analysis reports by
-        // construction. Pending orders have no ledger yet → keep the line totals.
-        if (o.status === "completed") {
-            var led = (typeof TransactionStore !== "undefined" && TransactionStore)
-                    ? TransactionStore.totalsForOrder(orderId) : null;
-            if (led) {
-                o.tax = led.tax;
-                o.total = led.total;
-            } else {
-                o.tax = t.tax; o.total = t.total;
-            }
-        } else {
-            o.tax = t.tax;
-            o.total = t.total;
-        }
-        // Reassign, don't mutate in place: `before` is a SHALLOW copy of `o`
-        // (Object.assign a few lines up), so before.adjustments and
-        // o.adjustments start out as the exact same array reference. An
-        // in-place `.push()` here would mutate that shared array, silently
-        // leaking the new adjustment into `before` too — which then fails
-        // the server's CAS check (applyMutation's _deepEqual(current,
-        // before) in functions/lib/gatewayLogic.js) because the claimed
-        // "before" no longer matches what the server actually had before
-        // this write. `.concat()` builds a NEW array for o.adjustments
-        // instead, leaving before.adjustments pointing at the untouched
-        // original — same pattern already used everywhere else in this
-        // codebase (StockBatchStore, OutboxStore, Gateway, NewOrderDialog)
-        // to avoid mutating a value some other reference still holds.
-        // Found via Taher's manual testing 2026-08-10: add order -> complete
-        // -> edit price -> spurious "updated elsewhere" conflict toast.
-        // See docs/superpowers/specs/2026-08-10-before-snapshot-aliasing-CHECKPOINT.md.
-        var existingAdjustments = Array.isArray(o.adjustments) ? o.adjustments : [];
-        o.adjustments = existingAdjustments.concat([adjustmentRecord]);
-        o.updatedAt = new Date().toISOString();
-        _commit(arr, o, "update", before);
     }
 
     // NOTE: there used to be an approveAllPending() here, wired to

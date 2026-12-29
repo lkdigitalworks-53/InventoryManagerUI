@@ -594,21 +594,28 @@ test("G-1 the order-only rules live in operationLogic.js, not in the shared vali
     assert.ok(gateway.indexOf("adjustOrder") < 0, "the single-record validators know nothing of it");
 });
 
-test("G-2 DORMANT (AO2 keeps it): no QML file outside qml/helper names the adjustOrder op type or reaches the AdjustPlan planner yet (the signal and the store function named adjustOrder are the OLD path); AO3 replaces this with a wiring guard", () => {
+test("G-2 WIRED (AO3b): exactly DataModel.qml sends the adjustOrder op and reaches the planner and the flow helper; the old local path is gone", () => {
     const root = path.join(__dirname, "..", "..", "qml");
     const hits = [];
     const reach = [];
+    const old = [];
     (function walk(dir) {
         for (const name of fs.readdirSync(dir)) {
             const p = path.join(dir, name);
             if (fs.statSync(p).isDirectory()) walk(p);
             else if (/\.(qml|js)$/.test(name) && path.relative(root, dir).split(path.sep)[0] !== "helper") {
-                const text = fs.readFileSync(p, "utf8");
-                if (/recordOperation\(\s*["']adjustOrder["']|["']adjustOrder:/.test(text)) hits.push(path.relative(root, p));
-                if (/AdjustPlan|adjustOrderKey|adjustOrderNonce|forAdjustOrder/.test(text)) reach.push(path.relative(root, p));
+                // comments may name things; only code counts
+                const text = fs.readFileSync(p, "utf8").replace(/^\s*\/\/.*$/gm, "");
+                const rel = path.relative(root, p).split(path.sep).join("/");
+                if (/recordOperation\(\s*["']adjustOrder["']/.test(text)) hits.push(rel);
+                if (/AdjustPlan|AdjustFlow/.test(text)) reach.push(rel);
+                if (/applyAdjustment|recordPriceAdjust\(\s*o,|OrderMath\.refundPerUnit/.test(text.replace(/function \w+\(/g, "("))) old.push(rel);
             }
         }
     })(root);
-    assert.deepEqual(hits, [], "the op type is not sent until AO3");
-    assert.deepEqual(reach, [], "the planner is not reached until AO3");
+    assert.deepEqual(hits, ["model/DataModel.qml"], "one sender");
+    assert.deepEqual(reach, ["model/DataModel.qml"], "one caller of the planner and the flow helper");
+    assert.deepEqual(old, [], "no second write path for a completed-order edit");
+    const dm = fs.readFileSync(path.join(root, "model", "DataModel.qml"), "utf8");
+    assert.equal((dm.match(/recordOperation\(\s*["']adjustOrder["']/g) || []).length, 1, "sent from one place: the sheet and the import share it");
 });
