@@ -16,10 +16,10 @@ var MAX_YEAR = 2100
 // Mirrors functions/lib/stockRegisterMath.js REGISTER_ROLES; a guard test parses both so they cannot drift.
 var REGISTER_ROLES = ["owner", "admin", "manager"]
 
-// Same order as functions/lib/movementLogic.js KIND_DIRECTION; a guard test pins it.
-var KINDS = ["receipt", "sales_return", "sale", "loss", "theft", "destroyed", "write_off", "free_sample", "gift", "adjustment"]
+// Same order as functions/lib/movementLogic.js KIND_DIRECTION; functions/test/openingKind.test.js (OK-13) pins it, labels included.
+var KINDS = ["opening", "receipt", "sales_return", "sale", "loss", "theft", "destroyed", "write_off", "free_sample", "gift", "adjustment"]
 var KIND_LABELS = {
-    receipt: "Received", sales_return: "Sales return", sale: "Sold", loss: "Loss", theft: "Theft",
+    opening: "Opening stock entered", receipt: "Received", sales_return: "Sales return", sale: "Sold", loss: "Loss", theft: "Theft",
     destroyed: "Destroyed", write_off: "Written off", free_sample: "Free sample", gift: "Gift",
     adjustment: "Adjustment"
 }
