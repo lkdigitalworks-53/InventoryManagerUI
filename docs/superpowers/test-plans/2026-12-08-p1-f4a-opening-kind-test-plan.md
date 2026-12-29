@@ -57,3 +57,4 @@ Head `a87278c` (PR #240): **ALL GREEN 6678/6678** (QML 3558, Functions 2856, Rul
 - Monkey: tap Complete repeatedly and switch network on and off; no missing or doubled row.
 
 Result of CI for these fixes: see the PR summary comment.
+2026-12-30, head `8fdfc7d`: ✅ **All CI checks passed** — 6736/6736 tests passed
