@@ -14,6 +14,8 @@
 - [x] 5. Tests: `openingKind.test.js` 31/31, 7 existing tests moved, QML twins, 2 e2e (CI only), 18/18 hand mutants. Functions 2856/2856, scripts 1257/1257 RUN.
 - [x] 6. Docs: design, test plan, KNOWN-ISSUES 270-274, Skill 210 (+index), README, AGENTS, CA-QUESTIONS F4 row.
 - [x] 7. PR #240 opened; CI head `a87278c` ALL GREEN 6678/6678 (QML 3558, Functions 2856, Rules 129, E2E 135).
-- [ ] 8. Owner answers A-E (design section 7). Then F4b (design section 6): AddProductPlan + dialog question + import decision.
+- [x] 8. Owner answers A-E received 2026-12-09 and recorded (design section 7, CA-3 re-check, KI 271/272, TAX-RULES row): A import = opening; B own column between Opening balance and Receipts; C keep dropping; D no production so rollback moot; E reversal stands.
+- [ ] 9. CI: Rules and E2E jobs fail on `main` itself since #239 merged (KI 276), not F4a; QML 3573 and Functions 2893 pass. Someone must read the E2E job log (blob host is blocked in the sandbox).
+- [ ] 10. F4b (design section 6 + D-F4-10..13): AddProductPlan takes `stockKind`, dialog question with nothing pre-selected and the "right now" wording, import books `opening`.
 - Next after F4b: S2e-2 pickers (unblocks F2, F5), then F6 + S4c. F10 backup is owner ops and HIGH before the first production tenant.
 

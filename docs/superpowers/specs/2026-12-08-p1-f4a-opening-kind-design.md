@@ -43,5 +43,10 @@ Why split F4 in two: F4a is server and read model, fully testable here, deployab
 4. Import: decide KNOWN-ISSUES 272 first.
 5. Device test plan, QML tests, e2e through `recordOperation` with `stockKind`.
 
-## 7. Open for the owner (also in the PR)
-A. Import creates: `opening` or `receipt`? Recommended `opening`. B. S4c: opening-in-period as its own line (CA-3) or inside the Receipts column (the P1 layout answer "Receipt = one column holding several types")? C. Keep D-F4-3 (drop on wrong shape) or refuse? D. F10 backup before the first production tenant. E. CA-3 asked for a real CA's confirmation of the reversal of D-AP-4 ("opening stock stays a receipt"); the build is dormant and revertible, but confirm before F4b ships to a tenant.
+## 7. Owner answers (2026-12-09), all closed
+- **A (D-F4-10): import books its starting stock as `opening`**, one choice for the whole import, as recommended. Built in F4b or its own slice.
+- **B (D-F4-11): S4c prints an `Opening stock entered` column between Opening balance and Receipts**, not inside Receipts and not folded into Opening balance (the owner left this to research; reasoning in CA-QUESTIONS CA-3 "Re-checked 2026-12-09"). The phone page already shows it as its own line.
+- **C (D-F4-3 confirmed):** a stray `stockKind` on a shape that cannot carry it is dropped, not refused.
+- **D (D-F4-9 relaxed):** there is no production environment and every test run creates a fresh tenant, so no stock row of an older kind exists and the rollback hazard is moot today. It becomes real at the first production tenant: until then keep the line in the release note.
+- **E (D-F4-12): the reversal of D-AP-4 stands.** Re-researched: Rule 56(2) separates opening balance from receipt, accounting software books go-live stock as an opening balance, and the only cost of the old way was a Receipts column that no longer ties to purchases. Not a signed CA opinion; a short CA look at the printed layout before the first production tenant is the remaining control and does not block F4b.
+- **D-F4-13:** the dialog wording must say the count is as of now ("Stock you have right now that you already owned"), because the row is dated when it is entered.
