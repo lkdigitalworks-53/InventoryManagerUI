@@ -10,9 +10,14 @@
 - [x] 3. Client: merge rules + drain order + QML tests (commit).
 - [x] 4. Server: `invalid-after` + Node tests (commit; deploy client first).
 - [x] 5. Docs, test plan, wiring guard.
-- [ ] 6. PR, CI result.
+- [x] 6. PR #243. First run: Rules and E2E red, same as `main` (unpinned firebase-tools, KNOWN-ISSUES 273). Pinned; QML, Functions, Rules, E2E green on the pin commit.
 
 Open for owner: Q5 (server `invalid-after` for every entity, not only inventory).
 
 Node at this point: functions 2872/2872, CI scripts 1258/1258. QML and E2E only in CI. Not built or run.
 Found, not fixed (owner): KNOWN-ISSUES 270 (HIGH), 271, 272.
+
+## Next
+1. Owner: review PR #243; answer Q5 and KNOWN-ISSUES 270.
+2. Merging deploys functions automatically: have the new client build ready first.
+3. Then `_reverseCompletedOrder`, `completeImportedOrder`, step 4 import chunking. AO4/AP4 device passes are the owner's.
