@@ -1094,8 +1094,9 @@ TestCase {
             for (var k = 0; k < OutboxStore.items.length; ++k) {
                 var it = OutboxStore.items[k]
                 var key = it.entity + "/" + it.entityId
-                if (it.stuck === true && it.terminal === true) { held[key] = true; continue }
                 if (held[key]) continue
+                held[key] = true // 268: only the oldest item of a record can go out, sendable or not
+                if (it.stuck === true && it.terminal === true) continue
                 if (it.nextAttemptAt <= Date.now()) expected.push(it.requestId)
             }
             compare(due.map(function(d) { return d.requestId }).join(","), expected.join(","), "step " + step)
@@ -1104,7 +1105,7 @@ TestCase {
                 if (x.stuck === true && x.terminal === true) return false
                 for (var j = 0; j < idx; ++j) {
                     var y = OutboxStore.items[j]
-                    if (y.stuck === true && y.terminal === true && y.entity + "/" + y.entityId === kk) return false
+                    if (y.entity + "/" + y.entityId === kk) return false
                 }
                 return true
             }), "timer state, step " + step)

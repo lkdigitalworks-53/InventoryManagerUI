@@ -1,0 +1,59 @@
+import QtQuick
+import QtTest
+import "../qml/model"
+
+// OB1 + KNOWN-ISSUES 268: merge and drain order on the real OutboxStore singleton. The wider table and the
+// monkey are in functions/test/outboxOrdering.test.js (same function bodies, run in Node).
+TestCase {
+    name: "OutboxStoreOrdering"
+
+    function init() {
+        OutboxStore.clear()
+        OutboxStore._rand = function() { return 0.5 }
+    }
+    function cleanupTestCase() { OutboxStore.clear() }
+
+    function _edit(id, action) {
+        return OutboxStore.enqueue({ requestId: id, entity: "inventory", entityId: "p1",
+                                     action: action || "update", before: {}, after: action === "delete" ? null : { v: id } })
+    }
+    function _delta(id) {
+        return OutboxStore.enqueueDelta({ requestId: id, entity: "inventory", entityId: "p1", deltas: { stock: -1 } })
+    }
+    function _ids(list) { return list.map(function(i) { return i.requestId }).join(",") }
+
+    function test_an_edit_does_not_merge_across_a_queued_delta() {
+        _edit("a"); _delta("m"); _edit("b")
+        compare(_ids(OutboxStore.items), "a,m,b")
+    }
+
+    function test_a_delta_does_not_merge_across_a_queued_edit() {
+        _delta("a"); _edit("m"); _delta("b")
+        compare(_ids(OutboxStore.items), "a,m,b")
+    }
+
+    function test_a_delete_is_never_merged() {
+        _edit("a"); _edit("d", "delete"); _edit("c", "create")
+        compare(_ids(OutboxStore.items), "a,d,c")
+        compare(OutboxStore.items[0].after.v, "a")
+    }
+
+    function test_a_backing_off_write_holds_its_record() {
+        _edit("a"); _delta("b")
+        OutboxStore.markFailed("a")
+        compare(_ids(OutboxStore.dueItems()), "")
+        verify(OutboxStore.nextDueInMs() > 1000, "the timer waits for the head, not for what is behind it")
+        verify(OutboxStore.retryNow("a"))
+        compare(_ids(OutboxStore.dueItems()), "a")
+        OutboxStore.markSent("a")
+        compare(_ids(OutboxStore.dueItems()), "b")
+    }
+
+    function test_the_hold_survives_a_relaunch() {
+        _edit("a"); _delta("b")
+        OutboxStore.markFailed("a")
+        OutboxStore.items = []
+        OutboxStore._load()
+        compare(_ids(OutboxStore.dueItems()), "")
+    }
+}
