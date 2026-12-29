@@ -107,7 +107,7 @@ jobs:
         run: npm ci
 
       - name: Install firebase-tools
-        run: npm install -g firebase-tools
+        run: npm install -g firebase-tools@15.38.1   # pinned: an unpinned install picked up a new major and broke the emulator jobs
 
       - name: Run Firestore + Storage rules tests
         run: firebase emulators:exec --only firestore,storage "node --test --test-reporter=junit --test-reporter-destination=results.xml test/firestore.rules.test.js test/storage.rules.test.js"
@@ -160,7 +160,7 @@ jobs:
         run: npm ci
 
       - name: Install firebase-tools
-        run: npm install -g firebase-tools
+        run: npm install -g firebase-tools@15.38.1   # pinned: an unpinned install picked up a new major and broke the emulator jobs
 
       - name: Run E2E tests
         env:

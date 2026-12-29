@@ -5788,3 +5788,13 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 
 **The check:** `cd functions && node --test test/*.test.js` is 2856/2856; `node --test test/openingKind.test.js` is 31/31.
 
+
+## Skill 211: An id that another layer merges on must be unique by construction, and a CI tool install must be pinned
+
+**Why:** the PR #240 review found a "flaky" QML test that was real data loss: ids were `Date.now()` + `random(1000)`, and the outbox merges by entity id. The same review found the Rules and E2E jobs red because `npm install -g firebase-tools` took a new major.
+
+**Rules:**
+1. Read a flaky failure as a bug report first. Ask what the assertion would mean in production.
+2. Time plus a small random number is not unique in a loop. Add a per-run sequence number; keep the random part for other devices and restarts.
+3. Test uniqueness with the random draw pinned to one value (`_rand` seam), so the test fails every time without the sequence number.
+4. Pin every tool a CI job fetches to an exact version (`ciToolPin.test.js`).

@@ -41,3 +41,19 @@ Two minutes of rapid add/restock/sell/edit-stock with airplane mode toggled: no 
 
 ## 5. CI result
 Head `a87278c` (PR #240): **ALL GREEN 6678/6678** (QML 3558, Functions 2856, Rules 129, E2E 135). So the QML twins and the two `F4a:` emulator cases, written blind here, passed on their first CI run.
+
+## 6. Review fixes (2026-12-30): unique row ids, pinned CI tool
+**Unit (QML, CI only):** `tests/tst_UniqueLedgerIds.qml`, random draw pinned: 3000 transaction ids in a loop are unique; the kind prefix is kept; 25 two-line sales put 50 entries and 50 outbox items; 200 feed ids are unique.
+**Unit (Node):** `.github/scripts/__tests__/ciToolPin.test.js`: both installs pinned and equal; bare, `latest`, range and major-only forms are caught; comments ignored.
+**E2E / Rules:** no new cases. The existing jobs must produce a report again.
+**Not covered:** two devices drawing the same millisecond, sequence and random number (about one in a million).
+
+### On device (only when a build is asked for)
+- Happy: complete an order with 5 lines; the transaction list and the server both hold 5 sale rows.
+- Negative: complete it offline, then reconnect; still 5, none doubled.
+- Edge: import 200+ products with stock; the count of server rows equals the count of products; the feed shows no missing row among the newest 50.
+- Multiple: complete three orders quickly; restart the app and complete another; all rows present.
+- Regression: restock, price change and payment rows still appear.
+- Monkey: tap Complete repeatedly and switch network on and off; no missing or doubled row.
+
+Result of CI for these fixes: see the PR summary comment.

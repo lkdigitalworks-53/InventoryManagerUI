@@ -19,3 +19,9 @@
 - [ ] 10. F4b (design section 6 + D-F4-10..13): AddProductPlan takes `stockKind`, dialog question with nothing pre-selected and the "right now" wording, import books `opening`.
 - Next after F4b: S2e-2 pickers (unblocks F2, F5), then F6 + S4c. F10 backup is owner ops and HIGH before the first production tenant.
 
+## PR #240 review session (2026-12-30)
+- [x] R1. Deep review of the F4a diff: three create writers, movement and hint doors, register math, client mirror, tests. No defect found in F4a's own code.
+- [x] R2. Fixed: duplicate transaction / feed ids (KI 277), `tests/tst_UniqueLedgerIds.qml`.
+- [x] R3. Fixed (to be confirmed by CI): unpinned `firebase-tools` (KI 276, 279), `ciToolPin.test.js`. Node script tests 1261/1261.
+- [x] R4. Docs: KI 277-279, Skill 211, test plan section 6.
+- [ ] R5. Read CI for the pushed head. If Rules/E2E still fail, KI 276 has another cause: read the job log in the browser.
