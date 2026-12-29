@@ -51,7 +51,7 @@ test("F1-04 type and length are checked wherever the field appears", () => {
 
 test("F1-05 shapes that cannot carry a reason are never refused over it and return undefined", () => {
     const shapes = [["inventory", "create", null, { stock: 3 }], ["inventory", "delete", { stock: 3 }, null], ["inventory", "opening_balance", { stock: 3 }, { stock: 1 }],
-        ["inventory", "update", { stock: 3 }, null], ["inventory", "update", { stock: 3 }, [1]], ["order", "update", { stock: 3 }, { stock: 1 }], ["supplier", "update", { stock: 3 }, { stock: 1 }]];
+        ["order", "update", { stock: 3 }, { stock: 1 }], ["supplier", "update", { stock: 3 }, { stock: 1 }]];
     for (const [e, a, b, af] of shapes) assert.deepEqual(CHECK(e, a, b, af, undefined), { ok: true, stockReason: undefined }, e + a);
     assert.deepEqual(CHECK("inventory", "create", null, { stock: 3 }, "kept?"), { ok: true, stockReason: undefined });
 });
@@ -164,6 +164,8 @@ test("F1-13 recordMutation handler: 400 for a reasonless decrease (nothing appli
     assert.equal(okRes.statusCode, 200);
     assert.equal(mockState.applyMutationCalls.length, 1);
     assert.equal(mockState.applyMutationCalls[0].stockReason, "recount");
+    const emptied = await send({ requestId: "req-h3", after: null, stockReason: "recount" });
+    assert.deepEqual([emptied.statusCode, mockState.applyMutationCalls.length], [400, 1], "OB1: refused, nothing applied");
 });
 
 // ── monkey: the rule against an oracle written independently ────────────────
@@ -183,7 +185,8 @@ test("F1-14 monkey: 4000 random (before, after, reason) agree with a plain oracl
         const badType = raw !== undefined && raw !== null && (typeof raw !== "string" || raw.length > 500);
         const down = entity === "inventory" && action === "update" && after !== null && num(after.stock) - num(before && before.stock) < -1e-9;
         const visible = typeof raw === "string" ? raw.replace(/[\s\u200b\u0000]/g, "").length : 0;
-        const expected = badType ? "invalid-movement-reason" : (down && visible < 3 ? "movement-reason-required" : "");
+        const badAfter = entity === "inventory" && action !== "delete" && after === null;
+        const expected = badAfter ? "invalid-after" : badType ? "invalid-movement-reason" : (down && visible < 3 ? "movement-reason-required" : "");
         const single = G.validateMutationRequest({ entity, entityId: "p", action, requestId: "req-1", before, after, stockReason: raw });
         assert.equal(single.ok ? "" : single.error, expected, JSON.stringify({ entity, action, before, after, raw }));
         if (entity === "inventory") {
@@ -199,15 +202,21 @@ test("F1-14 monkey: 4000 random (before, after, reason) agree with a plain oracl
 // server ACCEPTS that shape: F1 deliberately does not enforce on `after: null` (design D-F1-2), applyMutation does
 // `txn.set(ref, params.after || {})`, so the product becomes an EMPTY doc (not deleted, no cleanup marker) and one
 // adjustment row logs the WHOLE stock with NO reason. This test pins today's behaviour so the real fix (the client
-// merge takes the delete, or the server refuses this shape) flips it on purpose. Do not "fix" this test: fix 243.
-test("F1-15 KNOWN-ISSUES 243 (characterization): update with after null empties the product and logs the whole stock with no reason", async () => {
-    const v = G.validateMutationRequest(mut({ requestId: "req-243", before: { stock: 5, name: "A" }, after: null }));
-    assert.equal(v.ok, true, "today this shape is accepted, with no reason");
-    const params = Object.assign({}, v, { tenantId: "t1", actorUid: "u1", actorRole: "owner", serverTimestamp: TS });
-    const db = strictDb({ [T + "inventory/p1"]: { stock: 5, name: "A" } });
-    assert.equal((await G.applyMutation(db, params)).ok, true);
-    assert.deepEqual(db.store[T + "inventory/p1"], {}, "the product is an empty doc, not deleted");
-    const row = db.store[T + "stock_movements/req-243~m0"];
-    assert.equal(row.qty, -5);
-    assert.equal(row.reason, "", "the F1 rule did not apply: this is the hole 243 describes");
+// OB1 (KNOWN-ISSUES 243/250/252): `after` of an inventory create/update must be a plain object, on all three paths.
+test("F1-15 / OB1: a non-object `after` is refused on single, batch and operation mutations; delete is untouched", () => {
+    for (const after of [null, undefined, [], [1], 7, 0, "x", "", true, false]) {
+        for (const action of ["create", "update", "opening_balance"]) {
+            const what = action + " " + JSON.stringify(after);
+            const single = G.validateMutationRequest(mut({ requestId: "req-243", action, before: { stock: 5 }, after }));
+            assert.deepEqual([single.ok, single.status, single.error], [false, 400, "invalid-after"], what);
+            const batch = B.validateBatchMutationRequest({ entity: "inventory", requestId: "req-1",
+                items: [{ entityId: "ok", action: "create", after: { stock: 1 } }, { entityId: "p", action, before: null, after }] });
+            assert.equal(batch.error, "invalid-after", "batch " + what);
+        }
+    }
+    assert.equal(G.validateMutationRequest(mut({ action: "delete", after: null })).ok, true);
+    assert.equal(G.validateMutationRequest(mut({ action: "create", before: null, after: {} })).ok, true, "an empty object is still an object");
+    const op = O.validateOperationRequest({ requestId: "completeOrder:o1:1", opType: "completeOrder",
+        ops: [{ kind: "mutation", entity: "inventory", entityId: "p", action: "update", before: {}, after: null }] });
+    assert.deepEqual([op.ok, op.error, op.opIndex], [false, "invalid-after", 0]);
 });
