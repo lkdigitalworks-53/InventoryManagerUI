@@ -52,7 +52,8 @@ const FUNCTIONS = [
   { name: 'body-parser', from: '2.0.0', min: '2.4.0' },
   { name: '@fastify/busboy', min: '3.2.2' },
   { name: '@grpc/grpc-js', from: '1.14.0', min: '1.14.5' },
-  { name: 'node-forge', min: '1.4.3' },
+  // 1.6.0 (PR #245): 1.5.0 and 1.6.0 each fix advisories that 1.4.x has. Taken from the upstream changelog.
+  { name: 'node-forge', min: '1.6.0' },
   { name: 'qs', from: '6.7.0', min: '6.16.1' },
   { name: 'fast-xml-parser', min: '5.12.0' },
 ];
@@ -121,7 +122,7 @@ test('DEP1-08 negative: an OLD-major copy inside the advisory range is caught (p
   assert.deepEqual(belowFloor(lock, FUNCTIONS), [
     'node_modules/a/node_modules/proxy-addr 1.1.5 < 2.0.8',
     'node_modules/b/node_modules/@fastify/busboy 2.0.0 < 3.2.2',
-    'node_modules/c/node_modules/node-forge 0.10.0 < 1.4.3',
+    'node_modules/c/node_modules/node-forge 0.10.0 < 1.6.0',
   ]);
 });
 test('DEP1-09 edge: a copy BEFORE the first affected version is another advisory line and passes; the version at `from` is checked', () => {
@@ -132,6 +133,13 @@ test('DEP1-09 edge: a copy BEFORE the first affected version is another advisory
 test('DEP1-09b negative: an unfixed prerelease of the floor version is below the floor', () => {
   assert.deepEqual(belowFloor(lockOf({ 'node_modules/proxy-addr': '2.0.8-rc.1' }), FUNCTIONS), ['node_modules/proxy-addr 2.0.8-rc.1 < 2.0.8']);
   assert.deepEqual(belowFloor(lockOf({ 'node_modules/proxy-addr': '2.0.9-rc.1' }), FUNCTIONS), []);
+});
+
+test('DEP1-09c negative: node-forge releases between the old floor and 1.6.0 are flagged, 1.6.0 and newer pass', () => {
+  for (const v of ['1.4.3', '1.4.4', '1.4.6', '1.5.0', '1.6.0-rc.1']) {
+    assert.deepEqual(belowFloor(lockOf({ 'node_modules/node-forge': v }), FUNCTIONS), ['node_modules/node-forge ' + v + ' < 1.6.0'], v);
+  }
+  for (const v of ['1.6.0', '1.6.1', '2.0.0']) assert.deepEqual(belowFloor(lockOf({ 'node_modules/node-forge': v }), FUNCTIONS), [], v);
 });
 
 // ---- the repo: real lockfiles ----

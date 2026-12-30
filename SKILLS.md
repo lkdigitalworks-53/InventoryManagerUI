@@ -5826,3 +5826,16 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 6. Before changing how an answer is classified, grep the tests for that code: `no-tenant-context` retries by design.
 
 **The check:** `cd functions && node --test test/outboxReviewPr243.test.js`.
+
+---
+
+## Skill 214: A green CI does not test a dependency bump that no test ever loads
+
+**Context (PR #245, node-forge 1.4.4 to 1.6.0).** 6736 tests passed, yet none ran node-forge: `index.js` uses default credentials, and only `firebase-admin`'s `cert()` calls forge. The old floor (1.4.3) also still accepted the vulnerable 1.4.4.
+
+**Do this for a bump of a security library:**
+1. Find the real caller (`npm ls <pkg>`, then grep that caller's source).
+2. Test through the caller, and see the test FAIL on the old version and pass on the new one.
+3. Raise the floor in `dependencyPatchFloor.test.js`.
+4. For a release a few days old: compare the npm tarball with the upstream tag, check integrity, install scripts and publisher, and read the changelog for new refusals.
+5. Differential test old against new on the caller's input (valid variants and seeded mutations). "Newly refused" must be explainable; "newly accepted" must be zero.
