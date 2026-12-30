@@ -81,5 +81,5 @@ Prerequisites: build of this branch; new tenant; owner on device 1, an admin on 
 **Not testable on a device:** an expired token answering 401 (no reliable recipe).
 
 ### Verification status
-Node run in the sandbox. QML and E2E only in CI. App not built or run.
+Node run in the sandbox. QML, E2E and rules green in CI on `89ec749`. App not built or run.
 

@@ -27,6 +27,6 @@ Found, not fixed: KNOWN-ISSUES 281, 282.
 - [x] 2. Review (inline, no parallel agents): QML linter, ponytail audit of the PR's paths, server guard and Gateway traced.
 - [x] 3. Fixed KI 283, 284, 285 with Node tests (red first), QML + e2e tests (CI only). Docs, Skill 213. Open: KI 286-288.
 - [x] 4. First CI on `597df7f`: QML 8 of 3594 red (functions, rules, E2E green). (a) `no-tenant-context` must keep retrying: R1 had parked it. (b) 7 merge tests: `drainNow` marked unsent writes as dispatched (R4, from the 280 commit, which GitHub had not run CI on).
-- [ ] 5. Fix R4 and (a), push, CI green.
+- [x] 5. Fixed both; CI green on `89ec749` (QML, Functions, Rules, E2E).
 
 **Next:** owner reviews PR #243; device steps in test plan sections 4 and 5; build the client before merging (merge deploys functions).
