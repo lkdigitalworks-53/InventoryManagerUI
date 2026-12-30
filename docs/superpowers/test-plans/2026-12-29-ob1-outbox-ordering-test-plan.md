@@ -10,6 +10,7 @@ Design: `specs/2026-12-29-ob1-outbox-ordering-design.md`.
 | `functions/test/editReasonLedger.test.js` F1-05/13/14/15 | RUN | `invalid-after` table on single, batch, operation, handler |
 
 No coverage tool measures QML, so no percentage is claimed.
+270: `outboxOrdering.test.js` (app kill mid request, lost reply, Retry now, parked correction, monkey with lost replies) and two QML tests. Q5: F1-15 runs 7 entities.
 ## 2. Regression
 Functions suite and CI scripts run in the sandbox; QML, E2E, rules in CI. `tst_OutboxStore` parked monkey oracle updated to the new hold rule.
 ## 3. E2E and rules
@@ -25,4 +26,6 @@ Prerequisite: build of this branch, new tenant, owner account, products A and B 
 6. Edge: offline for more than 10 minutes with several edits of A and B, go online. Expect: A's and B's writes arrive in order. They may wait up to 10 minutes (known, 272); Stuck writes "Retry now" sends at once.
 7. Affected: restock A while an earlier edit of A is queued. Expect: the existing refusal or queued message, stock correct after sync.
 8. Regression: online, edit price, complete an order, restock, adjust an order. Expect: as before, no new delay.
-9. Monkey: toggle airplane mode while editing, selling and deleting A and B for 5 minutes, then go online and wait 10 minutes. Expect: no stuck writes, stock equals the register.
+9. Lost edit (270): edit A's price to 100, switch to airplane mode at once, edit it to 120, force close, reopen, go online. Expect: final price 120 on a second device.
+10. Parked correction: make a write get refused (Stuck writes), edit the same record again, Retry. Expect: one stuck entry, the corrected value saved.
+11. Monkey: toggle airplane mode while editing, selling and deleting A and B for 5 minutes, then go online and wait 10 minutes. Expect: no stuck writes, stock equals the register.

@@ -179,11 +179,11 @@ function deriveForMutation(action, before, after, stockReason, stockKind) {
 // other shape (create, delete, opening_balance, another entity, a stock that did not go down) keeps
 // the reason or drops it and is never refused over it: a label must not lose a queued write. Returns
 // { ok: true, stockReason } (a trimmed string, or undefined when the shape cannot carry one) or { ok: false, ... }.
-// OB1: it also refuses an inventory `create`/`update` whose `after` is not a plain object (400 invalid-after):
-// both validators write `after || {}`, so such a call empties (or creates an empty) product doc. Every single,
+// OB1 (Q5): it also refuses, for EVERY entity, a non-delete whose `after` is not a plain object (400 invalid-after):
+// both validators write `after || {}`, so such a call empties (or creates an empty) record. Every single,
 // batch and operation mutation passes through here.
 function checkStockReason(entity, action, before, after, raw) {
-    if (entity === "inventory" && action !== "delete"
+    if (action !== "delete"
             && (after === null || typeof after !== "object" || Array.isArray(after)))
         return _fail("invalid-after");
     let reason = "";

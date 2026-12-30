@@ -12,12 +12,12 @@
 - [x] 5. Docs, test plan, wiring guard.
 - [x] 6. PR #243. First run: Rules and E2E red, same as `main` (unpinned firebase-tools, KNOWN-ISSUES 273). Pinned; QML, Functions, Rules, E2E green on the pin commit.
 
-Open for owner: Q5 (server `invalid-after` for every entity, not only inventory).
+Owner answers: Q5 every entity; 270 fix, keep parked merge.
 
 Node at this point: functions 2872/2872, CI scripts 1258/1258. QML and E2E only in CI. Not built or run.
-Found, not fixed (owner): KNOWN-ISSUES 270 (HIGH), 271, 272.
+Found, not fixed: KNOWN-ISSUES 271, 272.
+- [x] 7. KNOWN-ISSUES 270 and Q5 built. Node: functions 2874/2874, CI scripts 1258/1258. CI result: see PR #243.
 
 ## Next
-1. Owner: review PR #243; answer Q5 and KNOWN-ISSUES 270.
-2. Merging deploys functions automatically: have the new client build ready first.
-3. Then `_reverseCompletedOrder`, `completeImportedOrder`, step 4 import chunking. AO4/AP4 device passes are the owner's.
+1. Owner: review PR #243, device steps in the test plan. Merging deploys functions: have the new client build ready first.
+2. Then `_reverseCompletedOrder`, `completeImportedOrder`, step 4 import chunking. AO4/AP4 device passes are the owner's.

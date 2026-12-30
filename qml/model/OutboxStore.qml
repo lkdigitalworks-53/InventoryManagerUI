@@ -157,6 +157,26 @@ QtObject {
         var map = Object.assign({}, _inFlightKeys)
         for (var i = 0; i < keys.length; ++i) map[keys[i]] = item.requestId
         _inFlightKeys = map
+        _markDispatched(item.requestId)
+    }
+
+    // KNOWN-ISSUES 270: saved with the item, because _inFlightKeys dies with the app. A write that
+    // left the device may be applied even though no answer (or failure) was ever recorded.
+    function _markDispatched(requestId) {
+        var arr = items.slice()
+        for (var i = 0; i < arr.length; ++i) {
+            if (arr[i].requestId !== requestId || arr[i].dispatched === true) continue
+            arr[i] = Object.assign({}, arr[i], { dispatched: true })
+            items = arr
+            _save()
+            return
+        }
+    }
+
+    // True when the server may already hold this write: a retry reuses the requestId, is answered as a
+    // replay, and anything merged in since would be dropped. A parked item was refused, so it may absorb.
+    function _mayHaveLanded(item) {
+        return !StuckWrites.isParkedItem(item) && (item.dispatched === true || (item.attempts || 0) > 0)
     }
 
     // Called by Gateway once `item`'s request has resolved, success or
@@ -198,7 +218,8 @@ QtObject {
         var at = (call.dependsOn || call.action === "delete") ? -1 : _lastIndexForKey(arr, key)
         var candidate = at < 0 ? null : arr[at]
         if (candidate && !candidate.items && !candidate.deltas && !candidate.ops && !candidate.dependsOn
-                && candidate.action !== "delete" && _inFlightKeys[key] !== candidate.requestId) {
+                && candidate.action !== "delete" && _inFlightKeys[key] !== candidate.requestId
+                && !_mayHaveLanded(candidate)) {
             var mergedItem = Object.assign({}, candidate, {
                 after: call.after === undefined ? null : call.after
             })
@@ -272,12 +293,9 @@ QtObject {
         var candidate = at < 0 ? null : arr[at]
         if (candidate && candidate.deltas && _inFlightKeys[key] !== candidate.requestId
                 // Never merge into an item that was already sent or was rejected. A parked item
-                // (rejected, waits for the user) would drag the new change down with it. An item
-                // with attempts > 0 left the device at least once and the reply may have been lost
-                // AFTER the server applied it: a retry carries the same requestId, the server
-                // answers with the old result (idempotent replay), and a quantity merged in since
-                // would be silently dropped. The new call queues as its own item instead.
-                && !StuckWrites.isParkedItem(candidate) && !((candidate.attempts || 0) > 0)
+                // (rejected, waits for the user) would drag the new change down with it, and one that
+                // may already be applied would lose it (_mayHaveLanded). Either way: its own item.
+                && !StuckWrites.isParkedItem(candidate) && !_mayHaveLanded(candidate)
                 // P1 S2d: the server needs sum(movements.qty) == the delta it applies, so a call
                 // with explicit stock movements only joins another explicit one (movements
                 // concatenate); mixed or clamped or over-cap calls queue as their own item.

@@ -10,7 +10,7 @@ const { load, extractFunction } = require("./testSupport/qmlHelpers");
 
 const SM = load("StockMovements.js");
 const SW = load("StuckWrites.js");
-const FNS = ["_keyFor", "_keysForItem", "_lastIndexForKey", "_isItemBlocked", "markInFlight", "clearInFlight",
+const FNS = ["_keyFor", "_keysForItem", "_lastIndexForKey", "_isItemBlocked", "markInFlight", "_markDispatched", "_mayHaveLanded", "clearInFlight",
     "enqueue", "enqueueBatch", "enqueueDelta", "enqueueOperation", "dueItems", "_claim", "nextDueInMs", "markSent"];
 const SRC = FNS.map((n) => extractFunction("model/OutboxStore.qml", n)).join("\n");
 
@@ -81,6 +81,26 @@ test("OB1: a delta never merges across a queued edit, operation or delete; adjac
     assert.equal(o.items[0].deltas.stock, -3);
 });
 
+test("270: nothing merges into a write that may already be applied, and the newer edit survives", () => {
+    const sentThenKilled = (o, it) => { o.markInFlight(it); o._inFlightKeys = {}; };
+    const lostReply = (o, it) => { o.markInFlight(it); o.clearInFlight(it); backOff(o, it.requestId); };
+    const retried = (o, it) => { lostReply(o, it); o.items = o.items.map((i) => Object.assign({}, i, { attempts: 0 })); };
+    for (const happened of [sentThenKilled, lostReply, retried]) {
+        for (const make of [edit, delta]) {
+            const o = store(); happened(o, make(o, "a")); make(o, "b");
+            assert.equal(ids(o.items), "a,b");
+            make(o, "c");
+            assert.equal(ids(o.items), "a,b", "the unsent follower still absorbs, so the queue grows by one");
+        }
+    }
+});
+
+test("270: a parked (refused) write still absorbs a correction", () => {
+    const o = store(); o.markInFlight(edit(o, "a")); o._inFlightKeys = {}; park(o, "a"); edit(o, "b");
+    assert.equal(ids(o.items), "a");
+    assert.equal(o.items[0].after.v, "b");
+});
+
 test("268: a backing-off write holds its record; other records still go out", () => {
     const o = store(); edit(o, "a"); delta(o, "b"); edit(o, "c", "p2");
     backOff(o, "a");
@@ -114,9 +134,12 @@ test("monkey: per record, only the oldest item is ever sent, no delta is lost an
     for (let round = 0; round < 200; round++) {
         const o = store(); let queuedSum = 0, sentSum = 0;
         const stockOf = (it) => it.ops ? 0 : (it.deltas ? it.deltas.stock : 0);
-        const send = (it) => { sentSum += stockOf(it); o.markSent(it.requestId); };
+        const applied = new Set(); // requestIds the server holds: a replay changes nothing
+        const apply = (it) => { if (!applied.has(it.requestId)) { applied.add(it.requestId); sentSum += stockOf(it); } };
+        const send = (it) => { o.markInFlight(it); apply(it); o.markSent(it.requestId); o.clearInFlight(it); };
+        const loseReply = () => { for (const it of Array.from(o.dueItems())) { o.markInFlight(it); apply(it); o.clearInFlight(it); } };
         for (let step = 0; step < 60; step++) {
-            const rec = recs[rnd(3)], id = "r" + round + "-" + step, roll = rnd(8);
+            const rec = recs[rnd(3)], id = "r" + round + "-" + step, roll = rnd(9);
             if (roll === 0) edit(o, id, rec);
             else if (roll === 1) del(o, id, rec);
             else if (roll === 2) { delta(o, id, rec); queuedSum -= 1; }
@@ -124,7 +147,8 @@ test("monkey: per record, only the oldest item is ever sent, no delta is lost an
             else if (o.items.length) {
                 const it = o.items[rnd(o.items.length)];
                 if (roll === 4) backOff(o, it.requestId, rnd(2) ? 60000 : -1);
-                else if (roll === 5) park(o, it.requestId);
+                else if (roll === 5) { if (!it.dispatched) park(o, it.requestId); } // refused means never applied
+                else if (roll === 6) loseReply();
                 else for (const d of o.dueItems()) send(d);
             }
             const due = o.dueItems();

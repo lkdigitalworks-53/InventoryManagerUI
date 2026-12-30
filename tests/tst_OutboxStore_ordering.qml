@@ -49,6 +49,24 @@ TestCase {
         compare(_ids(OutboxStore.dueItems()), "b")
     }
 
+    function test_an_edit_does_not_merge_into_a_write_that_was_sent_and_failed() {
+        OutboxStore.markInFlight(_edit("a"))
+        OutboxStore.clearInFlight(OutboxStore.items[0])
+        OutboxStore.markFailed("a")
+        _edit("b"); _edit("c")
+        compare(_ids(OutboxStore.items), "a,b")
+        compare(OutboxStore.items[1].after.v, "c")
+    }
+
+    function test_the_sent_mark_survives_an_app_kill_mid_request() {
+        OutboxStore.markInFlight(_edit("a"))
+        OutboxStore.items = []
+        OutboxStore._inFlightKeys = ({})
+        OutboxStore._load()
+        _edit("b")
+        compare(_ids(OutboxStore.items), "a,b")
+    }
+
     function test_the_hold_survives_a_relaunch() {
         _edit("a"); _delta("b")
         OutboxStore.markFailed("a")

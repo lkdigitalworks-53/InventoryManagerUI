@@ -185,7 +185,7 @@ test("F1-14 monkey: 4000 random (before, after, reason) agree with a plain oracl
         const badType = raw !== undefined && raw !== null && (typeof raw !== "string" || raw.length > 500);
         const down = entity === "inventory" && action === "update" && after !== null && num(after.stock) - num(before && before.stock) < -1e-9;
         const visible = typeof raw === "string" ? raw.replace(/[\s\u200b\u0000]/g, "").length : 0;
-        const badAfter = entity === "inventory" && action !== "delete" && after === null;
+        const badAfter = action !== "delete" && after === null;
         const expected = badAfter ? "invalid-after" : badType ? "invalid-movement-reason" : (down && visible < 3 ? "movement-reason-required" : "");
         const single = G.validateMutationRequest({ entity, entityId: "p", action, requestId: "req-1", before, after, stockReason: raw });
         assert.equal(single.ok ? "" : single.error, expected, JSON.stringify({ entity, action, before, after, raw }));
@@ -202,17 +202,20 @@ test("F1-14 monkey: 4000 random (before, after, reason) agree with a plain oracl
 // server ACCEPTS that shape: F1 deliberately does not enforce on `after: null` (design D-F1-2), applyMutation does
 // `txn.set(ref, params.after || {})`, so the product becomes an EMPTY doc (not deleted, no cleanup marker) and one
 // adjustment row logs the WHOLE stock with NO reason. This test pins today's behaviour so the real fix (the client
-// OB1 (KNOWN-ISSUES 243/250/252): `after` of an inventory create/update must be a plain object, on all three paths.
+// OB1 (KNOWN-ISSUES 243/250/252): `after` of every non-delete, for every entity, must be a plain object, on all three paths.
 test("F1-15 / OB1: a non-object `after` is refused on single, batch and operation mutations; delete is untouched", () => {
-    for (const after of [null, undefined, [], [1], 7, 0, "x", "", true, false]) {
-        for (const action of ["create", "update", "opening_balance"]) {
-            const what = action + " " + JSON.stringify(after);
-            const single = G.validateMutationRequest(mut({ requestId: "req-243", action, before: { stock: 5 }, after }));
-            assert.deepEqual([single.ok, single.status, single.error], [false, 400, "invalid-after"], what);
-            const batch = B.validateBatchMutationRequest({ entity: "inventory", requestId: "req-1",
-                items: [{ entityId: "ok", action: "create", after: { stock: 1 } }, { entityId: "p", action, before: null, after }] });
-            assert.equal(batch.error, "invalid-after", "batch " + what);
+    for (const entity of ["inventory", "order", "supplier", "staff", "transaction", "stock_batch", "removed_staff"]) {
+        for (const after of [null, undefined, [], [1], 7, 0, "x", "", true, false]) {
+            for (const action of ["create", "update", "opening_balance"]) {
+                const what = entity + " " + action + " " + JSON.stringify(after);
+                const single = G.validateMutationRequest(mut({ requestId: "req-243", entity, action, before: { stock: 5 }, after }));
+                assert.deepEqual([single.ok, single.status, single.error], [false, 400, "invalid-after"], what);
+                const batch = B.validateBatchMutationRequest({ entity, requestId: "req-1",
+                    items: [{ entityId: "ok", action: "create", after: { stock: 1 } }, { entityId: "p", action, before: null, after }] });
+                assert.equal(batch.error, "invalid-after", "batch " + what);
+            }
         }
+        assert.equal(G.validateMutationRequest(mut({ entity, action: "delete", after: null })).ok, true, entity);
     }
     assert.equal(G.validateMutationRequest(mut({ action: "delete", after: null })).ok, true);
     assert.equal(G.validateMutationRequest(mut({ action: "create", before: null, after: {} })).ok, true, "an empty object is still an object");

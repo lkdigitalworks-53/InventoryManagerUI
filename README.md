@@ -619,7 +619,7 @@ Full design: `docs/superpowers/specs/2026-07-29-async-write-sequencing-design.md
 addressing three separate bugs found while investigating one reported symptom (an order silently
 reverting from "completed" to "pending"):
 
-- **Queue order per record** (2026-12-29) — a later write never passes an earlier one of the same record (parked, backing off or in flight), merges happen only into the record's last queued item, and a delete is never merged.
+- **Queue order per record** (2026-12-29) — a later write never passes an earlier one of the same record (parked, backing off or in flight), merges happen only into the record's last queued item, and a delete is never merged. An edit is never merged into a write that may already have reached the server.
 - **Client single-flight-per-record** (`OutboxStore`/`Gateway.qml`) — a device's own outbox no
   longer fires overlapping writes at itself for the same record; a second write arriving while the
   first is still in flight coalesces into a held follow-up instead of racing it.

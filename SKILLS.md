@@ -5810,3 +5810,4 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 3. Merge only into the last item touching the key. Never merge a delete, or into one.
 4. Check every enqueue path: the plain fix alone left the same hole in `enqueueDelta`.
 5. The server still refuses the broken shape; the client fix is not the only guard.
+6. Never merge into a write that may already be applied: the retry is a replay and drops the merged part. "In flight" must be saved on the item, memory dies with the app.
