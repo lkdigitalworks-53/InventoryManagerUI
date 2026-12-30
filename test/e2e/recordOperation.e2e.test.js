@@ -1030,6 +1030,29 @@ function createOrderOp(requestId) {
                    updatedAt: "2026-11-21T10:00:00.000Z", adjustments: [], products: [] } }
     ] };
 }
+test("RA2b-1: a staff token creates its own order only through createOrder; the same create, or an own sale row, through recordMutation is 403 and writes nothing", async () => {
+    await rbSeedProfile();
+    const before = await read(ORDER_COUNTER);
+    let r = null;
+    try {
+        const mineOnly = { orderId: "opE2E-rb-own", staffId: RB_PROF, status: "pending" };
+        let m = await rbMutate("order", "opE2E-rb-own", "create", null, mineOnly, "opE2E-rb-m10");
+        assert.equal(m.status, 403, "own create outside createOrder: " + JSON.stringify(m.body));
+        assert.equal(await read("orders/opE2E-rb-own"), null);
+        m = await rbMutate("transaction", "opE2E-rb-tx3", "create", null, { txId: "opE2E-rb-tx3", kind: "sale", staffId: RB_PROF, orderId: "opE2E-rb-own" }, "opE2E-rb-m11");
+        assert.equal(m.status, 403, "own sale row with no completion: " + JSON.stringify(m.body));
+        assert.equal(await read("transactions/opE2E-rb-tx3"), null);
+
+        const body = createOrderOp("createOrder:opE2E-rb-co1");
+        body.ops[1].after.staffId = RB_PROF;
+        r = await post(body, fixture.secondIdToken);
+        assert.equal(r.status, 200, "own createOrder: " + JSON.stringify(r.body));
+    } finally {
+        await wipeCreateOrder(r, before);
+        await db.doc(T + "staff/" + RB_PROF).delete().catch(() => {});
+    }
+});
+
 async function wipeCreateOrder(res, counterBefore) {
     if (res && res.body && Array.isArray(res.body.results)) {
         for (const e of res.body.results) if (e && e.kind === "mint" && e.counter === "order") await db.doc(T + "orders/" + e.id).delete();
