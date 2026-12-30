@@ -44,6 +44,7 @@ BottomSheet {
         priceField.text = ""
         sellingPriceField.text = ""
         stockField.text = ""
+        stockKindChoice.value = ""
         minStockField.text = ""
         taxableCombo.currentIndex = 0
         taxPercentField.text = ""
@@ -366,6 +367,15 @@ BottomSheet {
                         }
                     }
 
+                    // P1 F4b: only when there is starting stock. Nothing preselected (design D-F4b-1).
+                    StockKindChoice {
+                        id: stockKindChoice
+                        Layout.fillWidth: true
+                        visible: AddProductFlow.needsStockKind(stockField.text)
+                        title: qsTr("Where is this stock from?")
+                        onPicked: function(kind) { value = kind }
+                    }
+
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: dp(Constants.space2)
@@ -515,8 +525,12 @@ BottomSheet {
                 stockText: stockField.text, minStockText: minStockField.text,
                 taxable: taxableCombo.currentIndex === 1, taxPercentText: taxPercentField.text,
                 pendingPartyText: addPartyField.text, newSupplierName: dlg._newSupplierName,
-                partyIndex: partyCombo.currentIndex, supplierIds: dlg._supplierIds })
-            if (!form.ok) { errorLabel.text = form.errors.join(" · "); return }
+                partyIndex: partyCombo.currentIndex, supplierIds: dlg._supplierIds, stockKind: stockKindChoice.value })
+            if (!form.ok) {
+                errorLabel.text = form.errors.join(" · ")
+                if (form.errors.indexOf(AddProductFlow.STOCK_KIND_TEXT) >= 0) advToggle.open = true   // the question sits in Advanced
+                return
+            }
             errorLabel.text = ""
             var a = form.args
             // Initial-batch unit cost is the product cost (same convention as RestockDialog's default).
@@ -559,7 +573,7 @@ BottomSheet {
                     }
 
                     try { Toast.show(InventoryStore.addDoneMessage(status, photoSkipped)) } finally { dlg.close() }
-                })
+                }, a.stockKind)
         } catch (e) {
             console.warn("[AddProductDialog] submit failed:", e)
             // Already answered: the callback has shown its own message. Not answered: the add may or may not have been

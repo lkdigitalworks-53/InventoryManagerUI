@@ -161,8 +161,9 @@ test("SRP-14 writeDenied (delta): staff may lower stock and batches (a sale), ne
     const d = (entity, deltas) => ({ kind: "delta", entity: entity, deltas: deltas });
     for (const entity of ["inventory", "stock_batch"]) {
         for (const role of ROLES) {
-            assert.equal(SRV.writeDenied(role, d(entity, { stock: -3, qtyRemaining: -3 })), null, role + " lowers " + entity);
-            assert.equal(SRV.writeDenied(role, d(entity, { stock: 3 })), role === "staff" ? "raiseStock" : null, role + " raises " + entity);
+            const field = entity === "inventory" ? "stock" : "qtyRemaining";
+            assert.equal(SRV.writeDenied(role, d(entity, { [field]: -3 })), null, role + " lowers " + entity);
+            assert.equal(SRV.writeDenied(role, d(entity, { [field]: 3 })), role === "staff" ? "raiseStock" : null, role + " raises " + entity);
         }
     }
     // RA2b-1 (KNOWN-ISSUES 260): a delta names stock or a batch and nothing else, for every role
@@ -362,6 +363,10 @@ function oracle(role, it, bulk) {
     const isOA = OA.includes(role), isNS = NS.includes(role);
     const kind = it.kind === "delta" ? "delta" : "mutation";
     if (kind === "delta" && it.entity !== "inventory" && it.entity !== "stock_batch") return "deltaEntity";   // RA2b-1, every role
+    if (kind === "delta") {
+        const only = it.entity === "inventory" ? "stock" : "qtyRemaining";
+        if (Object.keys(it.deltas || {}).some((f) => f !== only)) return "deltaField";
+    }
     if (kind === "mutation") {
         if ((it.entity === "staff" || it.entity === "removed_staff") && !isOA) return "manageStaff";
         if (it.entity === "inventory" && !isOA) return "manageInventory";
@@ -372,7 +377,7 @@ function oracle(role, it, bulk) {
     }
     let raise = false;
     if (it.entity === "inventory" || it.entity === "stock_batch") {
-        if (kind === "delta") raise = Object.values(it.deltas || {}).some((v) => v > 0);
+        if (kind === "delta") raise = Object.entries(it.deltas || {}).some(([f, v]) => v > 0 || Number((it.clamps || {})[f]) > 0);
         else if (it.entity === "stock_batch" && it.action !== "delete") {
             const asNum = (v) => (typeof v === "number" ? v : (typeof v === "string" && v.trim() !== "" ? Number(v) : NaN));
             const a = it.after && typeof it.after === "object" ? asNum(it.after.qtyRemaining) : NaN;
@@ -396,10 +401,12 @@ test("SRP-28 monkey: 30000 seeded random writes (role x entity x action x kind x
         const bulk = rnd() < 0.3;
         const delta = rnd() < 0.4;
         const item = delta
-            ? { kind: "delta", entity: pick(entities), deltas: { stock: pick(nums), qtyRemaining: pick(nums) } }
+            ? { kind: "delta", entity: pick(entities), deltas: rnd() < 0.2 ? { stock: pick(nums), qtyRemaining: pick(nums) } : { stock: pick(nums) },
+                clamps: rnd() < 0.3 ? { stock: pick([0, -1, 4]), qtyRemaining: pick([0, 4]) } : {} }
             : { kind: "mutation", entity: pick(entities), action: pick(actions),
                 before: rnd() < 0.3 ? null : { qtyRemaining: pick(nums) }, after: rnd() < 0.2 ? null : { qtyRemaining: pick(nums) } };
         if (delta) for (const k of Object.keys(item.deltas)) if (typeof item.deltas[k] !== "number") delete item.deltas[k];
+        if (delta && item.entity === "stock_batch" && "stock" in item.deltas) { item.deltas = { qtyRemaining: item.deltas.stock }; }
         const role = pick(roles);
         const got = SRV.writeDenied(role, item, { bulk: bulk });
         const want = oracle(role, item, bulk);

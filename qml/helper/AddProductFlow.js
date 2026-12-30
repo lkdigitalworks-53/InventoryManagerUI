@@ -1,6 +1,7 @@
 .pragma library
 .import "OperationKeys.js" as Keys
 .import "RestockFlow.js" as RF
+.import "StockMovements.js" as SM
 
 // Pure decisions around the add-product wiring (atomic-ops AP3a). Design:
 // docs/superpowers/specs/2026-11-16-ap3a-add-product-wire-design.md. InventoryStore.addProduct stays thin and asks this
@@ -38,7 +39,7 @@ function newKey(nowMs, random) {
 // decides; a new supplier is created INSIDE the operation, never before it). `now` is ONE Date: the ISO timestamp and the local
 // date both come from it (R4 O4), so a tap at 23:59:59.9 cannot get two different days.
 // a = { key, name, sku, category, unit, size, description, price, sellingPrice, taxable, taxPercent, stock, minStock,
-//       unitCost, party, suppliers, now }
+//       unitCost, party, suppliers, now, stockKind }
 // -> { ok: true, input } | { ok: false, reason }   (reason: bad-time, bad-supplier, supplier-too-long)
 function makeInput(a) {
     var x = (a && typeof a === "object") ? a : {}
@@ -56,7 +57,8 @@ function makeInput(a) {
         minStock: (x.minStock === undefined || x.minStock === null) ? 0 : x.minStock,
         unitCost: (typeof x.unitCost === "number" && !isNaN(x.unitCost)) ? x.unitCost : (typeof price === "number" ? price : 0),
         supplier: sup.supplier,
-        now: x.now.toISOString(), date: RF.localDate(x.now)
+        now: x.now.toISOString(), date: RF.localDate(x.now),
+        stockKind: x.stockKind
     } }
 }
 
@@ -189,11 +191,15 @@ function _tooBig(label, n) { return label + " is too large. Use at most " + n }
 
 // f = { name, sku, size, description, category, categoryIndex, unit, costText, priceText, markup, stockText, minStockText, taxable,
 //       taxPercentText, pendingPartyText (the new-supplier field's text still sitting there), newSupplierName (what "Use" held),
-//       partyIndex, supplierIds }
+//       partyIndex, supplierIds, stockKind ("" until the person picks one) }
 // -> { ok: true, args: { name, sku, category, description, price, unit, stock, minStock, sellingPrice, taxable, taxPercent, party,
-//                        unitCost, size } }   (InventoryStore.addProduct's arguments, party as RestockFlow.partyFor says)
+//                        unitCost, size, stockKind } }   (InventoryStore.addProduct's arguments, party as RestockFlow.partyFor
+//       says; stockKind is undefined when the opening stock is 0)
 //  | { ok: false, errors: [text, ...] }       every problem at once, in field order; nothing is sent
 // Whatever this accepts, AddProductPlan.build accepts (a test sends every accepted input through the real planner and server).
+function needsStockKind(stockText) { return wholeFromText(stockText) > 0 }   // NaN > 0 is false
+var STOCK_KIND_TEXT = "Say whether this stock is new or you already had it"
+
 function fromForm(f) {
     var x = (f && typeof f === "object") ? f : {}
     var errs = []
@@ -215,6 +221,10 @@ function fromForm(f) {
     var stock = st.n
     if (st.state === "large") errs.push(_tooBig("Opening stock", MAX_STOCK))
     else if (st.state === "invalid") errs.push("Enter the opening stock as a whole number (0 if none)")
+    // P1 F4b (D-F4b-1): no default. Stock already owned and stock just bought go to different register columns.
+    var asksKind = stock > 0
+    var stockKind = asksKind && SM.STOCK_KINDS.indexOf(x.stockKind) >= 0 ? x.stockKind : undefined
+    if (asksKind && stockKind === undefined) errs.push(STOCK_KIND_TEXT)
     // Blank reorder level = 0 (the old behaviour); anything else must be a whole number, not silently turned into 0.
     var ms = _trim(x.minStockText) === "" ? { n: 0, state: "ok" } : _wholeState(x.minStockText)
     var minStock = ms.n
@@ -238,6 +248,6 @@ function fromForm(f) {
     return { ok: true, args: {
         name: name, sku: sku, category: _trim(x.category), description: description, price: cost, unit: typeof x.unit === "string" ? x.unit : "",
         stock: stock, minStock: minStock, sellingPrice: price, taxable: taxable, taxPercent: taxPercent,
-        party: RF.partyFor(x.newSupplierName, x.partyIndex, x.supplierIds), unitCost: cost, size: size
+        party: RF.partyFor(x.newSupplierName, x.partyIndex, x.supplierIds), unitCost: cost, size: size, stockKind: stockKind
     } }
 }

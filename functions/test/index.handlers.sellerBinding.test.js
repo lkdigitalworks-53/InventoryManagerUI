@@ -241,3 +241,46 @@ test("SB-16 guard (RA2b-1): the profile read exists at exactly the two write sit
     assert.equal(delta.indexOf("loadOwnStaffIds"), -1, "no read for a delta");
     assert.ok(/appUid", "==", actorUid\)\.limit\(2\)/.test(src), "looks the caller up by login, two rows are enough to see an ambiguity");
 });
+
+// ---- PR #247 review: the delta doors around "staff may not raise stock" and "products are owner/admin work" ----
+const rawDelta = (entity, deltas, clamps) => call("recordDelta", { env: "test", entity: entity, entityId: "X1", requestId: "sb-" + (++seq), deltas: deltas, floors: {}, clamps: clamps || {}, clientTimestamp: 1 });
+
+test("SB-17 recordDelta: a positive clamp is a raise (403 for staff, allowed for owner); the phone's clamp of 0 still passes", async () => {
+    reset("staff"); expect(await rawDelta("inventory", { stock: -1 }, { stock: 1000 }), 403, "delta", "clamp lifts the stock to 1000");
+    reset("staff"); expect(await rawDelta("stock_batch", { qtyRemaining: -1 }, { qtyRemaining: 1000 }), 403, "delta", "same on a batch");
+    reset("staff"); expect(await rawDelta("inventory", { stock: -1 }, { stock: 0 }), 200, "delta", "a clamped sale");
+    reset("owner"); expect(await rawDelta("inventory", { stock: -1 }, { stock: 1000 }), 200, "delta", "the owner may raise");
+});
+
+test("SB-18 recordDelta: a bound that is not a finite number is 400 before any write, for every role", async () => {
+    for (const bad of ["1000", null, [1000], true, {}]) {
+        reset("owner");
+        const res = await rawDelta("inventory", { stock: -1 }, { stock: bad });
+        assert.equal(res.statusCode, 400, JSON.stringify(bad));
+        assert.equal(jsonBody(res).error, "invalid-delta-bound");
+        assert.equal(calls.delta, 0);
+    }
+});
+
+test("SB-19 recordDelta: only stock on a product and qtyRemaining on a batch, for every role (price, name, unitCost are refused)", async () => {
+    for (const role of ROLES) {
+        for (const deltas of [{ price: -100 }, { name: -1 }, { stock: -1, price: -1 }]) {
+            reset(role); expect(await rawDelta("inventory", deltas), 403, "delta", role + " " + JSON.stringify(deltas));
+        }
+        reset(role); expect(await rawDelta("stock_batch", { unitCost: -5 }), 403, "delta", role + " unitCost");
+        reset(role); expect(await rawDelta("stock_batch", { qtyRemaining: -1 }), 200, "delta", role + " batch quantity");
+    }
+});
+
+test("SB-20 recordOperation: a staff completion with a raising clamp or a price delta is refused whole", async () => {
+    reset("staff"); expect(await operation("completeOrder", completion({ 0: Object.assign({}, stockOp, { floors: {}, clamps: { stock: 1000 } }) })), 403, "operation", "clamp inside a completion");
+    reset("staff"); expect(await operation("completeOrder", completion({ 0: Object.assign({}, stockOp, { deltas: { price: -1 }, floors: {} }) })), 403, "operation", "price inside a completion");
+    reset("staff"); expect(await operation("completeOrder", completion({ 0: Object.assign({}, stockOp, { floors: {}, clamps: { stock: 0 } }) })), 200, "operation", "the clamped completion the phone sends");
+});
+
+test("SB-21 a batch quantity that is not a number or a string is refused; a staff order update cannot rename the order inside the doc", async () => {
+    for (const q of [[1000], true, { v: 1 }]) {
+        reset("staff"); expect(await mutate("stock_batch", "update", { qtyRemaining: 1 }, { qtyRemaining: q }, "B1"), 403, "mutation", JSON.stringify(q));
+    }
+    reset("staff"); expect(await mutate("order", "update", ord("S-1", "pending"), ord("S-1", "pending", { orderId: "ORD-2" })), 403, "mutation", "takes another order's id");
+});

@@ -52,7 +52,7 @@ function validMutationBody(overrides) {
 function validDeltaBody(overrides) {
     return Object.assign({
         env: "test", entity: "stock_batch", entityId: "BAT-1",
-        requestId: "req-1", deltas: { qtyOnHand: -1 }, clientTimestamp: 12345
+        requestId: "req-1", deltas: { qtyRemaining: -1 }, clientTimestamp: 12345
     }, overrides || {});
 }
 

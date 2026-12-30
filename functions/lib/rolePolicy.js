@@ -21,7 +21,7 @@
 // (`ownStaffIds`, read from the staff docs by `appUid`); this module stays pure.
 //
 // Still open (RA2b-2, see the design): supplier write shape, batch cost fields, a stock-LOWERING delta with no order behind it
-// (KNOWN-ISSUES 261), the import batch for a manager (Q-RA2-1), the `appUid` stamp on a staff doc beyond the manageStaff gate.
+// (KNOWN-ISSUES 261), the `appUid` stamp on a staff doc beyond the manageStaff gate.
 
 const ROLES = Object.freeze(["owner", "admin", "manager", "staff"]);
 
@@ -103,7 +103,10 @@ function raisesStock(item) {
     if (item.kind === "delta") {
         const d = item.deltas;
         if (!d || typeof d !== "object") return false;
-        for (const field of Object.keys(d)) if (d[field] > 0) return true;
+        const clamps = isObject(item.clamps) ? item.clamps : {};
+        // The engine lifts a result below a clamp up to it, so a clamp above zero raises stock even on a negative delta.
+        // Zero is the only clamp the phone sends.
+        for (const field of Object.keys(d)) if (d[field] > 0 || clamps[field] > 0) return true;
         return false;
     }
     if (item.kind === "mutation" && item.entity === "stock_batch" && item.action !== "delete") {
@@ -114,13 +117,15 @@ function raisesStock(item) {
     return false;
 }
 
-// RA2b-1. The only entities a numeric delta may name. The phone sends a delta for stock and batch quantities and nothing else;
-// an order or transaction "delta" is a write with no caller (KNOWN-ISSUES 260), so it is refused for EVERY role.
-const DELTA_ENTITIES = Object.freeze(["inventory", "stock_batch"]);
+// RA2b-1. The only entity and field pairs a numeric delta may name. The phone sends a delta for stock and batch quantities and
+// nothing else; any other "delta" is a write with no caller (KNOWN-ISSUES 260, 300) and would skip the product gate (a delta on
+// `price`) or turn a text field into "name-1", so it is refused for EVERY role.
+const DELTA_FIELDS = Object.freeze({ inventory: "stock", stock_batch: "qtyRemaining" });
+const DELTA_ENTITIES = Object.freeze(Object.keys(DELTA_FIELDS));
 
 // The reasons (besides a capability name, "raiseStock" and "invalid-write") the RA2b-1 rules can answer with. They only reach the
 // log: the client always sees "role-not-allowed".
-const RB_REASONS = Object.freeze(["deltaEntity", "sellerLink", "sellerBinding", "completedOrder", "orderOp", "orderAfter", "orderBefore", "transactionShape"]);
+const RB_REASONS = Object.freeze(["deltaEntity", "deltaField", "quantityShape", "orderId", "sellerLink", "sellerBinding", "completedOrder", "orderOp", "orderAfter", "orderBefore", "transactionShape"]);
 
 // Roles bound to their own orders (no `reassignSeller`) and roles kept off completed orders (no `adjustOrders`). An unknown role
 // has neither capability, so both apply: fail closed.
@@ -171,6 +176,8 @@ function orderWriteDenied(role, ownStaffIds, item, via) {
         return null;
     }
     if (!before) return "orderBefore";
+    // The doc path is fixed but `orderId` inside it is what every screen keys on: a changed one shadows another order.
+    if (before.orderId !== undefined && after.orderId !== before.orderId) return "orderId";
     if (bound && (!isOwn(before.staffId, own) || after.staffId !== before.staffId)) return "sellerBinding";
     if (guarded) {
         if (before.status === "completed") return "completedOrder";
@@ -202,7 +209,15 @@ function transactionWriteDenied(role, ownStaffIds, item, via, orderId) {
 function writeDenied(role, item, opts) {
     if (!isObject(item)) return "invalid-write";
     const kind = item.kind === "delta" ? "delta" : "mutation";
-    if (kind === "delta" && DELTA_ENTITIES.indexOf(item.entity) < 0) return "deltaEntity";
+    if (kind === "delta") {
+        if (!has(DELTA_FIELDS, item.entity)) return "deltaEntity";
+        if (isObject(item.deltas) && Object.keys(item.deltas).some((f) => f !== DELTA_FIELDS[item.entity])) return "deltaField";
+    }
+    // `true` or `[1000]` is no number to raisesStock but still counts as one in the app's arithmetic.
+    if (kind === "mutation" && item.entity === "stock_batch" && isObject(item.after)) {
+        const q = item.after.qtyRemaining;
+        if (typeof q === "boolean" || (q !== null && typeof q === "object")) return "quantityShape";
+    }
     if (kind === "mutation") {
         const cap = mutationCapability(item.entity, item.action);
         if (cap && !can(role, cap)) return cap;
@@ -263,7 +278,7 @@ function batchDenied(role, entity, items) {
 
 module.exports = {
     ROLES, TABLE, OP_TYPE_CAPABILITY,
-    DELTA_ENTITIES, RB_REASONS,
+    DELTA_ENTITIES, DELTA_FIELDS, RB_REASONS,
     can, capabilities, canRaiseStock, mutationCapability, raisesStock,
     needsSellerBinding, needsCompletedGuard, sellerLookupNeeded, ownSellerId, orderWriteDenied, transactionWriteDenied,
     writeDenied, operationDenied, batchDenied

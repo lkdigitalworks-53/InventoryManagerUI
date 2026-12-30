@@ -144,6 +144,8 @@ test("V-4 the ledger is append-only: a transaction update or delete, or a create
 });
 
 test("V-5 stock_batch: a delta only on qtyRemaining, a create only for a doc that names itself; no update, no delete", () => {
+    // OB1: a doc that is not a plain object is refused by the shape rule first, at the same op
+    const shapeRefused = (ops, at) => { const v = OL.validateOperationRequest(body(ops)); assert.deepEqual([v.ok, v.error, v.opIndex], [false, "invalid-after", at]); };
     const withBatch = (b) => [b, stockDelta("PRD-001", 1), tx("tx-r1", "return"), orderOp()];
     refused(withBatch(batchDelta("BAT-1", 1, { deltas: { qtyReceived: 1 } })), null, 0, "another field");
     refused(withBatch(batchDelta("BAT-1", 1, { deltas: { qtyRemaining: 1, qtyReceived: 1 } })), null, 0, "two fields");
@@ -152,8 +154,8 @@ test("V-5 stock_batch: a delta only on qtyRemaining, a create only for a doc tha
     refused(withBatch({ kind: "mutation", entity: "stock_batch", entityId: "BAT-1", action: "delete", before: { qtyRemaining: 1 }, after: null }), null, 0, "a delete");
     refused(withBatch({ kind: "mutation", entity: "stock_batch", entityId: "REP-1", action: "create", before: null, after: { batchId: "REP-2" } }), null, 0, "a doc that names another id");
     refused(withBatch({ kind: "mutation", entity: "stock_batch", entityId: "REP-1", action: "create", before: null, after: { productId: "P" } }), null, 0, "a doc that names no id");
-    refused(withBatch({ kind: "mutation", entity: "stock_batch", entityId: "REP-1", action: "create", before: null, after: [1] }), null, 0, "a doc that is not an object");
-    refused(withBatch({ kind: "mutation", entity: "stock_batch", entityId: "REP-1", action: "create", before: null, after: null }), null, 0, "a create with no doc (must not throw)");
+    shapeRefused(withBatch({ kind: "mutation", entity: "stock_batch", entityId: "REP-1", action: "create", before: null, after: [1] }), 0); // a doc that is not an object
+    shapeRefused(withBatch({ kind: "mutation", entity: "stock_batch", entityId: "REP-1", action: "create", before: null, after: null }), 0); // a create with no doc (must not throw)
     refused(withBatch({ kind: "mutation", entity: "stock_batch", entityId: "REP-1", action: "update", before: null, after: { batchId: "REP-1" } }), null, 0, "an update with no before");
     refused(withBatch({ kind: "mutation", entity: "stock_batch", entityId: "REP-1", action: "create", before: { batchId: "REP-1" }, after: { batchId: "REP-1" } }), null, 0, "a create over a before");
 });
@@ -166,8 +168,8 @@ test("V-6 a decrease carries a floor of 0 or more and NO clamp, on stock and on 
         const ops = (d) => d.entity === "inventory" ? [d, tx("tx-r1", "return"), orderOp()] : [d, stockDelta("PRD-001", 1), tx("tx-r1", "return"), orderOp()];
         refused(ops(make(-1, { floors: {} })), null, 0, field + ": no floor");
         refused(ops(make(-1, { floors: { [field]: -1 } })), null, 0, field + ": a negative floor");
-        refused(ops(make(-1, { floors: { [field]: "0" } })), null, 0, field + ": a floor that is not a number");
-        refused(ops(make(-1, { floors: { [field]: null } })), null, 0, field + ": a null floor");
+        refused(ops(make(-1, { floors: { [field]: "0" } })), "invalid-delta-bound", 0, field + ": a floor that is not a number");
+        refused(ops(make(-1, { floors: { [field]: null } })), "invalid-delta-bound", 0, field + ": a null floor");
         refused(ops(make(-1, { floors: { other: 0 } })), null, 0, field + ": a floor on another field");
         refused(ops(make(-1, { clamps: { [field]: 0 } })), null, 0, field + ": a clamp turns a refusal into a silent cut");
         validated(body(ops(make(-1, { floors: { [field]: 2 } }))));   // a floor above 0 is stricter, still fine
@@ -326,6 +328,8 @@ test("V-9 adjustments[] grows by EXACTLY one object and the history before it is
 // ------------------------------------------------------------------ the ledger (D-AO-6)
 
 test("V-10 at least one ledger row, each naming this order, its own id and a sale, return or price_adjust kind", () => {
+    // OB1: a doc that is not a plain object is refused by the shape rule first, at the same op
+    const shapeRefused = (ops, at) => { const v = OL.validateOperationRequest(body(ops)); assert.deepEqual([v.ok, v.error, v.opIndex], [false, "invalid-after", at]); };
     refused([batchDelta("BAT-1", 1), stockDelta("PRD-001", 1), orderOp()], null, 2, "stock moved and nothing booked");
     refused([orderOp()], null, 0, "an order edit with no ledger row is not an adjustment");
     const withTx = (t) => [batchDelta("BAT-1", 1), stockDelta("PRD-001", 1), t, orderOp()];
@@ -336,7 +340,7 @@ test("V-10 at least one ledger row, each naming this order, its own id and a sal
     for (const kind of ["purchase", "created", "restock", "Sale", "", undefined, null, 5])
         refused(withTx(tx("tx-r1", kind)), null, 2, "kind " + kind);
     for (const k of ["sale", "return", "price_adjust"]) validated(body(withTx(tx("tx-" + k, k))));
-    refused(withTx(Object.assign(tx("tx-r1", "return"), { after: "x" })), null, 2, "a row that is not an object");
+    shapeRefused(withTx(Object.assign(tx("tx-r1", "return"), { after: "x" })), 2); // a row that is not an object
 });
 
 test("V-11 the older error codes keep their precedence (a bad entity id, a delta on nothing, an over-long operation)", () => {

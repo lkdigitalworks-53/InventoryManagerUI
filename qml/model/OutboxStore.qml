@@ -6,6 +6,7 @@ import "../helper/SettingsPath.js" as SettingsPath
 import "../helper/SendPolicy.js" as SendPolicy
 import "../helper/StuckWrites.js" as StuckWrites
 import "../helper/StockMovements.js" as StockMovements
+import "../helper/UnsyncedOverlay.js" as UnsyncedOverlay
 
 // Durable outbox for compliance-gateway calls (P0). Every mutation routed
 // through Gateway is enqueued here FIRST (persisted to QSettings), then sent.
@@ -34,6 +35,7 @@ import "../helper/StockMovements.js" as StockMovements
 // Any item may also carry the stuck-write state (P5, see StuckWrites.js):
 //   failures (server-side failure count), stuck: true, terminal: true,
 //   lastError: { code, status } (the latest failing answer, shown by the stuck sheet)
+//   dispatched: true once it was handed to the network (280); such an item absorbs no later write
 // Absent = never failed that way; old saved items load without them.
 // S2b: an item that is stuck AND terminal is PARKED (StuckWrites.isParkedItem):
 // dueItems/nextDueInMs/wakeStuck skip it and it holds its keys, so later writes
@@ -157,6 +159,30 @@ QtObject {
         var map = Object.assign({}, _inFlightKeys)
         for (var i = 0; i < keys.length; ++i) map[keys[i]] = item.requestId
         _inFlightKeys = map
+        _markDispatched(item.requestId)
+    }
+
+    // KNOWN-ISSUES 280: saved with the item, because _inFlightKeys dies with the app. A write that
+    // left the device may be applied even though no answer (or failure) was ever recorded.
+    function _markDispatched(requestId) {
+        var arr = items.slice()
+        for (var i = 0; i < arr.length; ++i) {
+            if (arr[i].requestId !== requestId || arr[i].dispatched === true) continue
+            arr[i] = Object.assign({}, arr[i], { dispatched: true })
+            items = arr
+            _save()
+            return
+        }
+    }
+
+    // True when the server may already hold this write: a retry reuses the requestId, is answered as a
+    // replay, and anything merged in since would be dropped. A write parked as `write-rejected` may absorb
+    // (owner decision, KNOWN-ISSUES 280). Other refusals (role, validation) are checked BEFORE the replay
+    // lookup, so they do not prove an earlier attempt never landed: those never absorb.
+    function _mayHaveLanded(item) {
+        var code = item.lastError ? item.lastError.code : ""
+        if (StuckWrites.isParkedItem(item) && (code === "" || code === StuckWrites.REJECTED)) return false
+        return item.dispatched === true || (item.attempts || 0) > 0
     }
 
     // Called by Gateway once `item`'s request has resolved, success or
@@ -172,38 +198,44 @@ QtObject {
         _inFlightKeys = map
     }
 
+    // OB1: index of the LAST queued item touching `key`, or -1. Only that item may absorb a new call:
+    // merging into an older one moves the change in front of whatever was queued in between.
+    function _lastIndexForKey(arr, key) {
+        for (var i = arr.length - 1; i >= 0; --i)
+            if (_keysForItem(arr[i]).indexOf(key) !== -1) return i
+        return -1
+    }
+
     // Append a new call. `requestId` is the idempotency key — the gateway
-    // dedupes on it, so re-enqueuing the same id is harmless. If a
-    // NOT-in-flight item already exists for the same entity+entityId,
-    // merges into it instead of appending (keeps the earliest
-    // before/action, takes the latest after) — see design doc §3. If the
-    // only existing item for this key IS the in-flight one, appends as a
-    // separate held item instead of touching its already-dispatched payload.
+    // dedupes on it, so re-enqueuing the same id is harmless. It merges into the
+    // LAST queued item for the same entity+entityId (keeps that item's
+    // before/action, takes the latest after) when that item is a plain,
+    // not-in-flight write. Otherwise it is appended. A delete is never merged, in
+    // either direction (OB1: a merged delete kept the old action and was sent as
+    // `update` with `after: null`, which empties the record on the server).
     // Returns the stored (possibly merged) item.
     function enqueue(call) {
         var nowMs = Date.now()
         var arr = items.slice()
+        var key = _keyFor(call.entity, call.entityId)
 
         // A call that depends on another item is never merged into anything (it is a held
         // ledger row with its own identity), and nothing merges into it (unique entityId).
-        for (var i = 0; !call.dependsOn && i < arr.length; ++i) {
-            var candidate = arr[i]
-            if (candidate.items || candidate.deltas || candidate.ops) continue // batches/deltas/operations aren't merge targets for a plain call
-            if (candidate.dependsOn) continue
-            if (candidate.entity !== call.entity || candidate.entityId !== call.entityId) continue
-            var key = _keyFor(call.entity, call.entityId)
-            if (_inFlightKeys[key] === candidate.requestId) continue // this IS the dispatched one — don't touch it
-
+        var at = (call.dependsOn || call.action === "delete") ? -1 : _lastIndexForKey(arr, key)
+        var candidate = at < 0 ? null : arr[at]
+        if (candidate && !candidate.items && !candidate.deltas && !candidate.ops && !candidate.dependsOn
+                && candidate.action !== "delete" && _inFlightKeys[key] !== candidate.requestId
+                && !_mayHaveLanded(candidate)) {
             var mergedItem = Object.assign({}, candidate, {
                 after: call.after === undefined ? null : call.after
             })
             // P1 F1 (D-F1-5): the stock reasons of every merged edit are kept, joined; only an `update` carries one.
             var mergedReason = candidate.action === "update" ? StockMovements.joinReasons(candidate.stockReason, call.stockReason) : ""
             if (mergedReason !== "") mergedItem.stockReason = mergedReason
-            arr[i] = mergedItem
+            arr[at] = mergedItem
             items = arr
             _save()
-            return arr[i]
+            return arr[at]
         }
 
         var item = {
@@ -255,29 +287,25 @@ QtObject {
     // something that accumulates). Optional `movements` (P1 S2d, inventory
     // stock only) are explicit ledger kinds: see StockMovements.canCoalesce
     // for when two such calls may share one item (a P1 S2d-2 `kindHint`, the default kind of the derived row,
-    // joins only an equal hint, same place). Only a queued item that was never
-    // sent and is not parked is a merge target (see the guard in the loop).
+    // joins only an equal hint, same place). Only the record's last item, never
+    // sent and not parked, is a merge target.
     function enqueueDelta(call) {
         var nowMs = Date.now()
         var arr = items.slice()
 
-        for (var i = 0; i < arr.length; ++i) {
-            var candidate = arr[i]
-            if (!candidate.deltas) continue
-            if (candidate.entity !== call.entity || candidate.entityId !== call.entityId) continue
-            var key = _keyFor(call.entity, call.entityId)
-            if (_inFlightKeys[key] === candidate.requestId) continue
-            // Never merge into an item that was already sent or was rejected. A parked item
-            // (rejected, waits for the user) would drag the new change down with it. An item
-            // with attempts > 0 left the device at least once and the reply may have been lost
-            // AFTER the server applied it: a retry carries the same requestId, the server
-            // answers with the old result (idempotent replay), and a quantity merged in since
-            // would be silently dropped. The new call queues as its own item instead.
-            if (StuckWrites.isParkedItem(candidate) || (candidate.attempts || 0) > 0) continue
-            // P1 S2d: the server needs sum(movements.qty) == the delta it applies, so a call
-            // with explicit stock movements only joins another explicit one (movements
-            // concatenate); mixed or clamped or over-cap calls queue as their own item.
-            if (!StockMovements.canCoalesce(candidate, call)) continue
+        // OB1: only the last queued item for this record is a merge target (see _lastIndexForKey).
+        var key = _keyFor(call.entity, call.entityId)
+        var at = _lastIndexForKey(arr, key)
+        var candidate = at < 0 ? null : arr[at]
+        if (candidate && candidate.deltas && _inFlightKeys[key] !== candidate.requestId
+                // Never merge into an item that was already sent or was rejected. A parked item
+                // (rejected, waits for the user) would drag the new change down with it, and one that
+                // may already be applied would lose it (_mayHaveLanded). Either way: its own item.
+                && !StuckWrites.isParkedItem(candidate) && !_mayHaveLanded(candidate)
+                // P1 S2d: the server needs sum(movements.qty) == the delta it applies, so a call
+                // with explicit stock movements only joins another explicit one (movements
+                // concatenate); mixed or clamped or over-cap calls queue as their own item.
+                && StockMovements.canCoalesce(candidate, call)) {
 
             var summed = Object.assign({}, candidate.deltas)
             var callDeltas = call.deltas || {}
@@ -291,10 +319,10 @@ QtObject {
             }
             if (StockMovements.hasMovements(call.movements))
                 merged.movements = StockMovements.mergeMovements(candidate.movements, call.movements)
-            arr[i] = Object.assign({}, candidate, merged)
+            arr[at] = Object.assign({}, candidate, merged)
             items = arr
             _save()
-            return arr[i]
+            return arr[at]
         }
 
         var item = {
@@ -343,35 +371,34 @@ QtObject {
         return item
     }
 
-    // Items whose nextAttemptAt is due, oldest first, and whose key isn't
-    // currently blocked by something already in flight. Gateway sends these.
+    // Items whose nextAttemptAt is due, oldest first. Writes of one record go out in queue
+    // order: EVERY queued item claims its keys, whether or not it can be sent now (parked,
+    // backing off, in flight, or itself waiting), so a later write never passes an earlier one
+    // (Q-S2b-2 A, KNOWN-ISSUES 268). Gateway sends what is returned.
     function dueItems() {
         var nowMs = Date.now()
         var out = []
-        // Keys already claimed by an item picked earlier IN THIS PASS. _isItemBlocked
-        // only sees keys already in flight from a PREVIOUS drain -- it can't stop two
-        // due items from this same call sharing a key, which matters once one item
-        // (an operation) can touch many keys at once: two due items that overlap must
-        // not both go out in the same drain, or they'd race each other.
         var claimed = {}
         for (var i = 0; i < items.length; ++i) {
-            var keys = _keysForItem(items[i])
-            if (StuckWrites.isParkedItem(items[i])) {
-                // Never sent, but its keys stay claimed: a later write for the same
-                // record must not pass it (Q-S2b-2 A).
-                for (var pk = 0; pk < keys.length; ++pk) claimed[keys[pk]] = true
-                continue
-            }
+            var behind = _claim(claimed, items[i])
+            if (behind || StuckWrites.isParkedItem(items[i])) continue
             if (items[i].dependsOn) continue // held behind its parent edit (or orphaned, see pruneOrphans)
             if ((items[i].nextAttemptAt || 0) > nowMs) continue
             if (_isItemBlocked(items[i])) continue
-            var clash = false
-            for (var k = 0; k < keys.length; ++k) if (claimed[keys[k]]) { clash = true; break }
-            if (clash) continue
-            for (var k2 = 0; k2 < keys.length; ++k2) claimed[keys[k2]] = true
             out.push(items[i])
         }
         return out
+    }
+
+    // Marks `item`'s keys in `claimed`; true when an earlier item already held any of them.
+    function _claim(claimed, item) {
+        var keys = _keysForItem(item)
+        var behind = false
+        for (var k = 0; k < keys.length; ++k) {
+            if (claimed[keys[k]]) behind = true
+            claimed[keys[k]] = true
+        }
+        return behind
     }
 
     function hasPending() { return items.length > 0 }
@@ -425,16 +452,10 @@ QtObject {
         if (items.length === 0) return -1
         var nowMs = Date.now()
         var soonest = -1
-        var held = {} // keys held by a parked item: what waits behind it is not due
+        var claimed = {} // same order rule as dueItems(): what waits behind an earlier item is not due
         for (var i = 0; i < items.length; ++i) {
-            var keys = _keysForItem(items[i])
-            var behind = false
-            for (var k = 0; k < keys.length; ++k) if (held[keys[k]]) behind = true
-            if (StuckWrites.isParkedItem(items[i])) {
-                for (var k2 = 0; k2 < keys.length; ++k2) held[keys[k2]] = true
-                continue
-            }
-            if (behind) continue
+            var behind = _claim(claimed, items[i])
+            if (behind || StuckWrites.isParkedItem(items[i])) continue
             if (items[i].dependsOn) continue // held: not due until its parent is acked (no timer spin)
             var due = Math.max(0, (items[i].nextAttemptAt || 0) - nowMs)
             if (soonest < 0 || due < soonest) soonest = due
@@ -507,8 +528,8 @@ QtObject {
     //  - state "parked" if ANY item touching the record is parked (S2b: needs Retry/Discard),
     //    else "pending" if a single-record write (create/update/delete) is queued. Same rule as
     //    hasUnsyncedEditForEntity / hasParkedForEntity, so badge and sale guard never disagree.
-    //  - `edit` = the queued plain UPDATE for the record (parked or not), the only kind the
-    //    overlay replays; creates, deletes, deltas, batches, operations and held ledger rows
+    //  - `edit` = the queued plain UPDATEs for the record (parked or not), combined oldest first
+    //    (R2: there can be more than one, 280), the only kind the overlay replays; creates, deletes, deltas, batches, operations and held ledger rows
     //    give a state but no edit (Q3 = product edit only; the rest is roadmap).
     function unsyncedByEntity(entity) {
         var out = {}
@@ -526,7 +547,7 @@ QtObject {
                 if (parked) cur.state = "parked"
                 else if (!isDeltaLike && cur.state === "") cur.state = "pending"
                 if (!isDeltaLike && it.action === "update" && it.entity === entity && it.entityId === id)
-                    cur.edit = it
+                    cur.edit = cur.edit ? UnsyncedOverlay.combine(cur.edit, it) : it
                 if (cur.state !== "") out[id] = cur
             }
         }

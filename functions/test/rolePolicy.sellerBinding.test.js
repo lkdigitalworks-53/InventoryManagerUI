@@ -145,7 +145,7 @@ test("RB-12 delta entities: only inventory and stock_batch, for every role inclu
         for (const entity of ["order", "transaction", "staff", "supplier", "removed_staff", "x", "", undefined, null, 5, "__proto__"])
             assert.equal(RP.writeDenied(role, { kind: "delta", entity: entity, deltas: { stock: -1 } }), "deltaEntity", String(role) + " " + String(entity));
     }
-    for (const role of ROLES) for (const entity of ["inventory", "stock_batch"]) assert.equal(RP.writeDenied(role, { kind: "delta", entity: entity, deltas: { stock: -1 } }), null);
+    for (const role of ROLES) for (const entity of ["inventory", "stock_batch"]) assert.equal(RP.writeDenied(role, { kind: "delta", entity: entity, deltas: { [RP.DELTA_FIELDS[entity]]: -1 } }), null);
 });
 
 test("RB-13 every reason the new rules answer with is listed in RB_REASONS (the log never carries a made-up name); the list has no spare names", () => {
@@ -163,6 +163,9 @@ test("RB-13 every reason the new rules answer with is listed in RB_REASONS (the 
         if (r) seen.add(r);
     }
     seen.add(RP.writeDenied("manager", { kind: "delta", entity: "order", deltas: {} }));
+    seen.add(RP.writeDenied("manager", { kind: "delta", entity: "inventory", deltas: { price: -1 } }));
+    seen.add(RP.writeDenied("staff", { kind: "mutation", entity: "stock_batch", action: "update", after: { qtyRemaining: [9] } }));
+    seen.add(RP.orderWriteDenied("staff", own, { entity: "order", action: "update", before: Object.assign(ord("S-1", "pending"), { orderId: "A" }), after: Object.assign(ord("S-1", "pending"), { orderId: "B" }) }, "mutation"));
     seen.add(RP.operationDenied("staff", "completeOrder", [], own));
     for (const name of seen) assert.ok(RP.RB_REASONS.includes(name), name);
     for (const name of RP.RB_REASONS) assert.ok(seen.has(name), name + " is reachable");

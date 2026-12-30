@@ -33,7 +33,7 @@ function form(over) {
     return Object.assign({
         name: "Tomato", sku: "TO-2026-001", size: "", description: "Red", category: "Veg", categoryIndex: 0, unit: "Kg",
         costText: "20", priceText: "30", markup: false, stockText: "5", minStockText: "2", taxable: false, taxPercentText: "0",
-        pendingPartyText: "", newSupplierName: "", partyIndex: 0, supplierIds: IDS
+        pendingPartyText: "", newSupplierName: "", partyIndex: 0, supplierIds: IDS, stockKind: "opening"
     }, over || {});
 }
 const run = (over) => plain(AF.fromForm(form(over)));
@@ -74,7 +74,7 @@ test("FM-3 happy path: the exact arguments InventoryStore.addProduct takes, trim
     const r = run({ name: "  Tomato ", sku: " TO-1 ", size: " M ", description: " Red ", category: " Veg ", taxable: true, taxPercentText: "5", minStockText: "" });
     assert.deepEqual(r, { ok: true, args: {
         name: "Tomato", sku: "TO-1", category: "Veg", description: "Red", price: 20, unit: "Kg", stock: 5, minStock: 0, sellingPrice: 30,
-        taxable: true, taxPercent: 5, party: "", unitCost: 20, size: "M" } });
+        taxable: true, taxPercent: 5, party: "", unitCost: 20, size: "M", stockKind: "opening" } });
     const none = run({ taxable: false, taxPercentText: "junk" });
     assert.equal(none.ok, true);
     assert.equal(none.args.taxPercent, 0, "a not-taxable product stores 0 whatever the tax field holds");
@@ -284,6 +284,7 @@ test("FM-14 MONKEY: 4000 random forms. An independent oracle agrees on accept or
         if (t(f.sku).length < 1 || t(f.sku).length > 40) return false;
         if (!(f.categoryIndex >= 0) || cost === null || price === null || price <= 0 || price > 1e9 || price < cost) return false;
         if (whole(f.stockText) === null) return false;
+        if (whole(f.stockText) > 0 && f.stockKind !== "opening" && f.stockKind !== "receipt") return false;
         if (t(f.minStockText) !== "" && whole(f.minStockText) === null) return false;
         if (f.taxable) { const tp = money(f.taxPercentText); if (tp === null || tp > 100) return false; }
         if (t(f.size).length > 40 || t(f.description).length > 500) return false;
@@ -297,6 +298,7 @@ test("FM-14 MONKEY: 4000 random forms. An independent oracle agrees on accept or
             priceText: pick(["30", "99.5", "100"]), markup: false, stockText: pick(good), minStockText: pick(["", "0", "2"]), taxable: R() < 0.5,
             taxPercentText: pick(["0", "5", "18", "100"]), partyIndex: pick([0, 1]), newSupplierName: R() < 0.3 ? pick(["Acme", "Zed"]) : "" });
         if (R() < 0.25) { f.markup = true; f.priceText = pick(["0", "10", "50", "100"]); }
+        f.stockKind = R() < 0.85 ? pick(["opening", "receipt"]) : pick(["", undefined, "adjustment", "OPENING"]);
         const fields = ["name", "sku", "size", "description", "categoryIndex", "costText", "priceText", "stockText", "minStockText", "taxPercentText", "pendingPartyText"];
         for (let k = Math.floor(R() * 3); k > 0; k--) {
             const fld = pick(fields);

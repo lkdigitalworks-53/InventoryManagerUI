@@ -217,7 +217,7 @@ Scope: Q-RA-2 and Q-RA-6 (server enforcement of WRITES; reads stay open). RA2 as
 **Owner calls:** Q-RA2-1 should a manager's products import be refused too (the server then needs a client change: managers lose product import)? Q-RA2-2 `recordDelta` for `order` and `transaction` is still open to every role: accept until RA2b?
 
 ## RA2b-1 design (2026-12-09, finished 2026-12-30)
-Scope: the order half of RA2b, writes only. Test plan `test-plans/2026-12-30-ra2b1-seller-binding-test-plan.md`, Skill 212. RA2b is cut in two: **RA2b-1** (this: which order, completed orders, sale rows) and **RA2b-2** (supplier shape 255, batch cost fields 256, lowering with no order 261). Reason: RA2b-1 needs a staff-profile read and a new phone behaviour; RA2b-2 is field-shape rules and owner calls of its own.
+Scope: the order half of RA2b, writes only. Test plan `test-plans/2026-12-30-ra2b1-seller-binding-test-plan.md`, Skill 216. RA2b is cut in two: **RA2b-1** (this: which order, completed orders, sale rows) and **RA2b-2** (supplier shape 255, batch cost fields 256, lowering with no order 261). Reason: RA2b-1 needs a staff-profile read and a new phone behaviour; RA2b-2 is field-shape rules and owner calls of its own.
 
 **Rules built** (`functions/lib/rolePolicy.js`; keyed by capability, not by the word "staff"):
 - Bound role (no `reassignSeller`): every order create/update must be sold by the caller's OWN staff profile (`staff` docs where `appUid` = caller), before and after. No profile, or two, refuses all.
@@ -238,4 +238,4 @@ Scope: the order half of RA2b, writes only. Test plan `test-plans/2026-12-30-ra2
 
 **Owner calls:** Q-RA2-1 (2026-12-09): manager products import refused. Q-RB-5 (2026-12-30): completed order is **view only** for staff (rejected: a contact-details allow-list on the server, more rules, and staff could rewrite who a past sale was to).
 
-**Not closed** (KNOWN-ISSUES 280, 255, 256, 261, 262): what a completion contains (amounts, row count, whether stock moves) is still the client's word.
+**Not closed** (KNOWN-ISSUES 297, 255, 256, 261, 262): what a completion contains (amounts, row count, whether stock moves) is still the client's word.

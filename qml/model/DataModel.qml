@@ -1072,6 +1072,18 @@ Item {
         }
         var op = open.plan.ops[rejection.opIndex]
         if (open.undo) { _revertPredicted(open.undo); open.undo = null }
+        // RA2b-1: the server refused WHO, not the stock. A re-plan gets the same answer, and the generic path would end by
+        // flagging the order "out of stock". The gate runs before the replay check, so never claim "nothing was saved";
+        // re-read instead.
+        if (rejection.error === "role-not-allowed" || rejection.error === "no-tenant-context") {
+            var refusal = rejection.error === "no-tenant-context" ? FailureCause.forAccess().text
+                    : qsTr("your account is not allowed to complete it. Ask a manager to check the order")
+            var queued = open.callback === null
+            _closeOpen(key)
+            _failCompletion(open.orderId, "Could not complete this order: " + refusal, false, open.callback, queued ? refusal : "")
+            OrdersStore.syncFromFirebase()
+            return
+        }
         // Someone else already completed it: the operation's job is done.
         if (rejection.conflict && op && op.entity === "order" && rejection.current && rejection.current.status === "completed") {
             OrdersStore.applyRemoteOrder(rejection.current)

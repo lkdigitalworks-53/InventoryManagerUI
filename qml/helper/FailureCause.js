@@ -26,7 +26,7 @@ var _BUG_CODES = {
     "unsupported-kind": true, "invalid-entity-id": true, "cascade-delete-not-allowed": true,
     "too-many-mints": true, "unknown-counter": true, "invalid-bind-name": true, "duplicate-bind-name": true,
     "unused-mint": true, "unbound-placeholder": true, "placeholder-not-allowed": true,
-    "placeholder-entity-mismatch": true, "movement-qty-mismatch": true,
+    "placeholder-entity-mismatch": true, "movement-qty-mismatch": true, "invalid-delta-bound": true,
     // R5b: the activity row of a restock (operationLogic.js checkActivityOp)
     "invalid-activity": true, "activity-stock-missing": true,
     // NO1: the structure of the new-order operation (operationLogic.js checkCreateOrder)
@@ -39,6 +39,7 @@ var _BUG_CODES = {
     "unsupported-entity": true, "unsupported-action": true, "missing-deltas": true, "invalid-delta-value": true,
     "invalid-movements": true, "too-many-movements": true, "invalid-movement-kind": true,
     "invalid-movement-qty": true, "invalid-movement-value": true, "invalid-movement-reason": true, "movement-reason-required": true,
+    "invalid-after": true,
     "movements-not-supported": true, "movements-require-inventory": true, "movements-require-stock-delta": true,
     // P1 S2d-2: the kind hint of a derived row
     "invalid-kind-hint": true, "kind-hint-with-movements": true, "kind-hint-not-supported": true,

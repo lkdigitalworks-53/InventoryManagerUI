@@ -56,7 +56,7 @@ test("recordOperation validator still accepts its own ids and still refuses `~` 
 });
 
 test("shared validators stay permissive about `~` (recordOperation passes `{requestId}~{i}` through them)", () => {
-    const m = G.validateMutationRequest({ entity: "order", entityId: "o1", action: "update", requestId: "completeOrder:o1:1~0" });
+    const m = G.validateMutationRequest({ entity: "order", entityId: "o1", action: "update", requestId: "completeOrder:o1:1~0", after: {} });
     assert.equal(m.ok, true);
     const d = G.validateDeltaRequest({ entity: "stock_batch", entityId: "b1", requestId: "completeOrder:o1:1~0", deltas: { qtyOnHand: -1 } });
     assert.equal(d.ok, true);

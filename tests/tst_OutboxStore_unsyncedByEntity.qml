@@ -210,4 +210,19 @@ TestCase {
             compare(!!s[pid], flagged, "mismatch at " + pid)
         }
     }
+
+    // PR #243 review, R2: a sent edit is not merged into, so one record can hold two queued edits
+    function test_two_queued_edits_are_replayed_together() {
+        OutboxStore.enqueue({ requestId: "e1", entity: "inventory", entityId: "P1", action: "update",
+                              before: { price: 90, name: "a" }, after: { price: 100, name: "a" } })
+        OutboxStore.markInFlight(OutboxStore.items[0])
+        OutboxStore.clearInFlight(OutboxStore.items[0])
+        OutboxStore.enqueue({ requestId: "e2", entity: "inventory", entityId: "P1", action: "update",
+                              before: { price: 100, name: "a" }, after: { price: 100, name: "b" } })
+        var edit = _snap().P1.edit
+        compare(OutboxStore.items.length, 2)
+        compare(edit.requestId, "e2")
+        compare(edit.after.price, 100, "the first edit's field is not lost")
+        compare(edit.after.name, "b")
+    }
 }

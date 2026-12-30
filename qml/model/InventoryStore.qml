@@ -638,13 +638,15 @@ QtObject {
     //   (true,  "", undefined, "unconfirmed")  the server answered but the answer could not be read: the lists are re-read and NO retry is
     //                                          offered (a new tap is a new key, so a second product)
     //   (false, "", message)                   nothing was saved; `message` is the cause, show it instead of "try again"
-    function addProduct(name, sku, category, description, price, unit, stock, minStock, sellingPrice, taxable, taxPercent, party, unitCost, size, callback) {
+    // `stockKind` (optional, LAST so no existing caller changes; P1 F4b): "opening" | "receipt", see AddProductPlan.build.
+    function addProduct(name, sku, category, description, price, unit, stock, minStock, sellingPrice, taxable, taxPercent, party, unitCost, size, callback, stockKind) {
         function finish(ok, id, refusal, status) { if (callback) callback(ok, id, refusal, status) }
         // Pure checks first: a refusal queues nothing, burns no key and (D-AP3-2) shows its own text even when offline.
         var made = AddProductFlow.makeInput({
             key: AddProductFlow.newKey(Date.now(), Math.random), name: name, sku: sku, category: category, unit: unit, size: size,
             description: description, price: price, sellingPrice: sellingPrice, taxable: taxable, taxPercent: taxPercent, stock: stock,
-            minStock: minStock, unitCost: unitCost, party: party, suppliers: SupplierStore.suppliers, now: new Date() })
+            minStock: minStock, unitCost: unitCost, party: party, suppliers: SupplierStore.suppliers, now: new Date(),
+            stockKind: stockKind })
         var plan = made.ok ? AddProductPlan.build(made.input) : made
         if (!plan.ok) {
             console.warn("[InventoryStore] add product refused:", plan.reason)
@@ -764,7 +766,7 @@ QtObject {
         }, supplierId, true);
         if (txDoc) transactionItems.push(txDoc);
         if (doc.stock > 0) {
-            var batchDoc = StockBatchStore.addBatchWithId(pullBatchId(), doc.productId, supplierId, doc.stock, batchCost, "Imported opening stock", true);
+            var batchDoc = StockBatchStore.addBatchWithId(pullBatchId(), doc.productId, supplierId, doc.stock, batchCost, "Imported stock", true);
             if (batchDoc) stockBatchItems.push(batchDoc);
         }
     }
@@ -860,9 +862,11 @@ QtObject {
         return { neededProductIds: neededProductIds, neededBatchIds: neededBatchIds, newSupplierNames: newSupplierNames };
     }
 
-    function upsertMany(records, callback) {
+    // `stockKind` (optional, LAST; P1 F4b): "opening" | "receipt" for every product this import CREATES with stock.
+    // Absent = the server's default (receipt). A value the server would refuse stops the import before anything is minted.
+    function upsertMany(records, callback, stockKind) {
         var counts = { added: 0, updated: 0, skipped: 0, updatedProducts: [] };
-        if (!records || records.length === 0) { if (callback) callback(counts); return; }
+        if (!records || records.length === 0 || StockMovements.stockKindProblem(stockKind) !== "") { if (callback) callback(counts); return; }
 
         var byIdPre = {};
         for (var pi = 0; pi < products.length; ++pi) byIdPre[products[pi].productId] = true;
@@ -947,7 +951,7 @@ QtObject {
                         return nameToSupplierId[String(r.supplier).trim().toLowerCase()] || "";
                     }
 
-                    _upsertManySync(records, pullProductId, resolveSupplierForRecord, pullBatchId, counts);
+                    _upsertManySync(records, pullProductId, resolveSupplierForRecord, pullBatchId, counts, stockKind);
                     if (callback) callback(counts);
                 });
             });
@@ -975,7 +979,7 @@ QtObject {
     // new/renamed row into `mutationItems` and fires ONE
     // Gateway.recordMutations() call at the end instead of one
     // recordMutation() per row.
-    function _upsertManySync(records, pullProductId, resolveSupplierForRecord, pullBatchId, counts) {
+    function _upsertManySync(records, pullProductId, resolveSupplierForRecord, pullBatchId, counts, stockKind) {
         var arr = _clone();
         var byId = {};
         var updatedProducts = counts.updatedProducts;
@@ -1071,6 +1075,9 @@ QtObject {
         }
 
         products = arr;
+        // P1 F4b: every create above is a new product; label the ones that start with stock.
+        for (var m = 0; stockKind && m < mutationItems.length; ++m)
+            if (mutationItems[m].after.stock > 0) mutationItems[m].stockKind = stockKind;
         // >maxBatchSize rows means recordMutations() below splits into
         // multiple background sends (see Gateway._chunkItems) — the caller's
         // completion message should say so rather than imply everything is

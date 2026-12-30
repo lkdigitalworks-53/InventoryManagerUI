@@ -1349,6 +1349,46 @@ test("F4a: a bad stock kind is 400 invalid-stock-kind with nothing written; a cl
     } finally { await f4Wipe(); }
 });
 
+// ── P1 F4b (CI-only, written against the emulator, not run in the sandbox): the two shapes the app now sends ──
+test("F4b: an addProduct operation that says opening derives ONE opening row; a replay adds none", async () => {
+    const productBefore = await read(PRODUCT_COUNTER);
+    const batchBefore = await counterSnapshot();
+    const key = "addProduct:opE2E-f4b";
+    let r = null;
+    try {
+        const body = addProductOp(key);
+        body.ops[2].stockKind = "opening";
+        r = await post(body);
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        const row = await read("stock_movements/" + key + "~2~m0");
+        assert.deepEqual([row.kind, row.qty, row.productId, row.derived], ["opening", 4, r.body.results[0].id, true]);
+        const again = await post(body);
+        assert.equal(again.body.idempotentReplay, true);
+        assert.equal(await read("stock_movements/" + key + "~2~m1"), null);
+    } finally {
+        await db.doc(T + "stock_movements/" + key + "~2~m0").delete();
+        await wipeAddProduct(r, productBefore, batchBefore);
+    }
+});
+
+test("F4b: an import batch books each create by its stockKind (opening, receipt)", async () => {
+    const req = "req-opE2E-f4b-batch";
+    const item = (id, stockKind) => ({ entityId: id, action: "create", before: null, after: { productId: id, name: id, stock: 6 }, stockKind: stockKind });
+    const ids = ["opE2E-f4b-open", "opE2E-f4b-bought"];
+    try {
+        const r = await post({ entity: "inventory", requestId: req, items: [item(ids[0], "opening"), item(ids[1], "receipt")] }, undefined, "/recordMutationsBatch");
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        assert.equal((await read("stock_movements/" + req + ":" + ids[0] + "~m0")).kind, "opening");
+        assert.equal((await read("stock_movements/" + req + ":" + ids[1] + "~m0")).kind, "receipt");
+    } finally {
+        for (const id of ids) {
+            await db.doc(T + "inventory/" + id).delete();
+            await db.doc(T + "stock_movements/" + req + ":" + id + "~m0").delete();
+            await db.doc(T + "audit_log/" + req + ":" + id).delete();
+        }
+    }
+});
+
 // RA2a (CI-only, written against the emulator, not run in the sandbox): the server role table on the real endpoints. fixture.secondIdToken is
 // the seeded STAFF member, fixture.adminIdToken the seeded ADMIN. A refusal is 403 role-not-allowed with the document untouched and no audit row.
 test("RA2a: a staff token cannot raise stock (recordDelta, a restock operation, a stock_batch create above zero); it can still lower stock in a sale", async () => {
@@ -1417,6 +1457,24 @@ test("RA2a: a staff token cannot edit a product, write a staff doc, delete an or
     assert.equal(r.status, 200, "admin edit: " + JSON.stringify(r.body));
     assert.equal((await read("inventory/opE2E-ra-prd2")).price, 7);
     await db.doc(T + "audit_log/opE2E-ra-m5").delete().catch(() => {});
+});
+
+// PR #243 review: the two wire answers the client's queue depends on.
+test("OB1: a non-delete whose after is not an object is 400 invalid-after with nothing written", async () => {
+    const prod = { productId: "opE2E-ob1-prd", name: "Kept", stock: 4 };
+    await seed("inventory/opE2E-ob1-prd", prod);
+    const r = await post({ entity: "inventory", entityId: "opE2E-ob1-prd", action: "update", requestId: "opE2E-ob1-m1",
+        before: prod, after: null, clientTimestamp: "2026-12-30T10:00:00.000Z" }, null, "/recordMutation");
+    assert.equal(r.status, 400, JSON.stringify(r.body));
+    assert.equal(r.body.error, "invalid-after");
+    assert.deepEqual(await read("inventory/opE2E-ob1-prd"), prod);
+});
+
+test("OB1: a bad token on recordDelta is 401 ok:false (the client must keep the delta queued)", async () => {
+    const r = await post({ entity: "inventory", entityId: "opE2E-ob1-prd", deltas: { stock: -1 }, requestId: "opE2E-ob1-d1" },
+        "not-a-token", "/recordDelta");
+    assert.equal(r.status, 401, JSON.stringify(r.body));
+    assert.deepEqual(r.body, { ok: false, error: "invalid-token" });
 });
 
 // ---- RA2b-1 (CI-only, written against the emulator, not run in the sandbox): seller binding and the completed-order guard ----
@@ -1500,4 +1558,22 @@ test("RA2b-1: recordDelta on an order is refused for every role (the owner inclu
         }
         assert.equal((await read("orders/opE2E-rb-o5")).total, undefined, "no number invented on the order");
     } finally { await db.doc(T + "orders/opE2E-rb-o5").delete().catch(() => {}); }
+});
+
+test("PR #247 review: recordDelta on the emulator: a staff raising clamp, a text bound and a price delta change nothing; the clamped sale of 0 still lands", async () => {
+    await seed("inventory/opE2E-rb-clamp", { productId: "opE2E-rb-clamp", name: "RB", stock: 5, price: 10 });
+    const send = (rid, deltas, clamps) => post({ entity: "inventory", entityId: "opE2E-rb-clamp", requestId: rid, deltas: deltas, floors: {}, clamps: clamps, clientTimestamp: "2026-12-09T10:00:00.000Z" }, fixture.secondIdToken, "/recordDelta");
+    try {
+        let r = await send("opE2E-rb-c1", { stock: -1 }, { stock: 1000 });
+        assert.equal(r.status, 403, JSON.stringify(r.body));
+        r = await send("opE2E-rb-c2", { stock: -1 }, { stock: "1000" });
+        assert.equal(r.status, 400, JSON.stringify(r.body)); assert.equal(r.body.error, "invalid-delta-bound");
+        r = await send("opE2E-rb-c3", { price: -9 }, {});
+        assert.equal(r.status, 403, JSON.stringify(r.body));
+        let doc = await read("inventory/opE2E-rb-clamp");
+        assert.deepEqual([doc.stock, doc.price], [5, 10], "nothing changed");
+        r = await send("opE2E-rb-c4", { stock: -9 }, { stock: 0 });
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        assert.equal((await read("inventory/opE2E-rb-clamp")).stock, 0);
+    } finally { await db.doc(T + "inventory/opE2E-rb-clamp").delete().catch(() => {}); }
 });
