@@ -46,6 +46,13 @@ function overlay(product, edit) {
 
 // products: array of normalized product docs; snapshot: OutboxStore.unsyncedByEntity("inventory").
 // -> a new array, same order; only products with a queued edit are replaced.
+// R2 (PR #243 review): two queued edits of one record, oldest first -> what both change together. `before` is
+// empty on purpose, so a field the later edit put back is still replayed (the server may hold the earlier one).
+function combine(earlier, later) {
+    var after = Object.assign(changedFields(earlier.before, earlier.after), changedFields(later.before, later.after))
+    return Object.assign({}, later, { before: {}, after: after })
+}
+
 function overlayAll(products, snapshot) {
     var out = []
     for (var i = 0; i < products.length; ++i) {

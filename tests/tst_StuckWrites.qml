@@ -1048,4 +1048,21 @@ TestCase {
             compare(SW.stuckCount(h), SW.stuckCount(s))
         }
     }
+
+    // PR #243 review, R1: a definitive refusal parks, so it cannot hold its record for ever
+    function test_a_4xx_naming_why_is_terminal() {
+        var cases = [[400, "invalid-after"], [403, "role-not-allowed"], [403, "no-tenant-context"]]
+        for (var i = 0; i < cases.length; ++i) {
+            var state = SW.newState()
+            for (var n = 0; n < SW.THRESHOLD; ++n) SW.noteFailure(state, "a", cases[i][0], true, cases[i][1])
+            compare(SW.terminalCount(state), 1, cases[i][1])
+        }
+    }
+
+    function test_session_timing_and_unnamed_answers_are_not_refusals() {
+        var cases = [[401, "invalid-token"], [408, "x"], [409, "conflict"], [429, "x"], [403, ""], [404, undefined],
+                     [500, "write-failed"], [503, "x"], [SW.TIMEOUT, "x"]]
+        for (var i = 0; i < cases.length; ++i)
+            compare(SW.isRefusal(cases[i][0], cases[i][1]), false, cases[i][0] + " " + cases[i][1])
+    }
 }

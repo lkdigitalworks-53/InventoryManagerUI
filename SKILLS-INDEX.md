@@ -220,3 +220,4 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 210: When the ledger gets a new kind that only one write path may produce, make the server the only writer, close every other door, and keep every list that follows the kind order in step
 - 211: An id that another layer merges on must be unique by construction, and a CI tool install must be pinned
 - 212: A queue that promises per-record order must hold a record for EVERY item still in it, and may merge only into that record's last item
+- 213: A strictly ordered queue needs an exit for every item, and every reader of "one item per record" must be rechecked

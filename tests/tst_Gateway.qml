@@ -2086,4 +2086,12 @@ TestCase {
         OutboxStore.markSent(item.requestId)
         compare(Gateway.stuckRows().length, 0)
     }
+
+    // PR #243 review, R3: an expired token is not a decision about the write
+    function test_classifyDeltaResponse_keeps_a_401_408_429_write_queued() {
+        var statuses = [401, 408, 429]
+        for (var i = 0; i < statuses.length; ++i)
+            compare(Gateway._classifyDeltaResponse(statuses[i], { ok: false, error: "invalid-token" }).terminal, false,
+                    "status " + statuses[i])
+    }
 }

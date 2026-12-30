@@ -988,7 +988,9 @@ QtObject {
         // went wrong on OUR side that could be transient (a Firestore
         // hiccup, say) — worth retrying rather than giving up immediately,
         // same as before this fix.
-        var definitive = status >= 400 && status < 500
+        // R3 (PR #243 review): 401 (token expired before the refresh landed), 408 and 429 are not a
+        // decision about the write. Treating them as one removed a sale's stock delta from the outbox.
+        var definitive = status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429
         return { terminal: definitive, result: definitive ? body : null }
     }
 

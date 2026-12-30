@@ -5811,3 +5811,16 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 4. Check every enqueue path: the plain fix alone left the same hole in `enqueueDelta`.
 5. The server still refuses the broken shape; the client fix is not the only guard.
 6. Never merge into a write that may already be applied: the retry is a replay and drops the merged part. "In flight" must be saved on the item, memory dies with the app.
+
+
+## Skill 213: A strictly ordered queue needs an exit for every item, and every reader of "one item per record" must be rechecked
+
+**Why:** the PR #243 review found three defects around a correct ordering fix. A permanently refused head now blocked its record for ever. Splitting edits broke the overlay, which replayed one item. And a 401 was read as a final answer, deleting queued stock changes.
+
+**Rules:**
+1. When an item can hold others, list every answer it can get and give each a way out: retry that can succeed, park (Retry / Discard), or drop with a notice.
+2. When a merge stops happening, grep every consumer of the queue and ask what it does with two items.
+3. A 4xx is a decision about the request only if our server says why. 401, 408, 429 are about the session or the moment.
+4. A refusal checked before the replay lookup does not prove the earlier attempt never landed: do not merge into it.
+
+**The check:** `cd functions && node --test test/outboxReviewPr243.test.js`.

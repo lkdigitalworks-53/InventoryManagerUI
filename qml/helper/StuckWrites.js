@@ -28,10 +28,10 @@ var THRESHOLD = 5
 //           lastError: { requestId: { code, status } } }
 // `lastError` = what the server's LATEST failing answer said (body `error` string, HTTP
 // status or "timeout"); it feeds FailureCause so the sheet can show a cause (Q-EC-3: persisted).
-// `terminal` = the server's LATEST answer for that write was "rejected" (see
-// REJECTED). S2b: a stuck write whose latest answer is "rejected" is PARKED
-// (see isParkedItem): no auto-retry until the user taps Retry. Parked is derived
-// (stuck && terminal), not a stored flag, so it cannot drift from its inputs.
+// `terminal` = the server's LATEST answer for that write was a definitive refusal
+// (isRefusal: `write-rejected`, or a 4xx naming why). S2b: a stuck write whose latest
+// answer is terminal is PARKED (see isParkedItem): no auto-retry until the user taps
+// Retry. Parked is derived (stuck && terminal), not a stored flag, so it cannot drift from its inputs.
 function newState() { return { failures: {}, stuck: {}, terminal: {}, lastError: {} } }
 
 // functions/lib/writeError.js: the server answers HTTP 500 either way, so the
@@ -60,10 +60,21 @@ function isStuckStatus(status, online) {
 
 // Records one failed send. Returns true only for the failure that tips the item
 // over THRESHOLD, so the caller can react once per item.
+// R1 (PR #243 review): an answer that says THIS request is refused, so sending it again cannot succeed until
+// something else changes. Such a write parks (Retry / Discard); since every queued item holds its record (268),
+// one that retried for ever would block all later writes of the record with no way out. 401/408/409/429 are
+// about the session or the moment, and a 4xx without our error code (a proxy page) proves nothing.
+function isRefusal(status, errorCode) {
+    if (errorCode === REJECTED) return true
+    return typeof status === "number" && status >= 400 && status < 500
+        && status !== 401 && status !== 408 && status !== 409 && status !== 429
+        && typeof errorCode === "string" && errorCode !== ""
+}
+
 function noteFailure(state, requestId, status, online, errorCode) {
     if (!isStuckStatus(status, online)) return false
     state.lastError[requestId] = { code: typeof errorCode === "string" ? errorCode : "", status: status }
-    if (errorCode === REJECTED) state.terminal[requestId] = true
+    if (isRefusal(status, errorCode)) state.terminal[requestId] = true
     else delete state.terminal[requestId]
     var n = (state.failures[requestId] || 0) + 1
     state.failures[requestId] = n

@@ -1490,3 +1490,15 @@ Parity kept on purpose (design section 7): 204 (refund rate from the newest sale
 281. **OPEN, LOW (268 side effect): a record can wait behind a park it is not part of.** Parked A(x), then operation B(x,y), then edit C(y): C now waits for B, which waits for A (correct order), but `hasParkedForEntity(y)` is false, so restock/delete of y is not refused; it queues. Discard or Retry A releases the chain.
 
 282. **OPEN, LOW (268 side effect): after an offline spell, later writes of a record wait for the head's backoff (up to 10 min), including writes made after the network came back.** Stuck writes "Retry now" releases it. Lead: wake backed-off heads on connectivity regain.
+
+283. **FIXED (PR #243 review, 2026-12-30): a write the server refused for good froze its record.** Introduced by 268 + 280: every queued item holds its record, only `write-rejected` parked, and a `recordMutation` / batch refused with `invalid-after`, `role-not-allowed`, `no-tenant-context` or any other 400/403 retried for ever with no Discard, so later writes of that record never left. Now such a refusal parks after 5 failures (`StuckWrites.isRefusal`): Retry or Discard. Saved queues heal on their next failed attempt. Still blocking by design: 500 `write-failed` / `write-unavailable` (may succeed later).
+
+284. **FIXED (PR #243 review): only the last queued edit of a record was shown, and the next edit could undo the earlier one.** 280 splits edits of one record into two items; `unsyncedByEntity` replayed only the latest, so after a reload an earlier unsynced field (price) showed the old value, and saving the dialog sent that old value back. Now all queued edits are combined (`UnsyncedOverlay.combine`).
+
+285. **FIXED (PR #243 review), was HIGH and older than OB1: an expired token dropped a sale's stock change.** `_classifyDeltaResponse` took any 4xx with `ok` as final, including 401 `invalid-token` (the refresh is asynchronous, so the first send after a long offline spell can carry an old token). The delta or operation left the outbox unsent. 401, 408 and 429 now keep it queued. Writes already lost this way cannot be detected by the app.
+
+286. **OPEN, LOW: Discard on a refused write also loses a later edit queued behind it.** The later edit's `before` includes the discarded change, so the server answers conflict and it is dropped with a conflict notice. The Discard confirmation already says later edits go with it. Rebasing the follower would need per-field merge: not built.
+
+287. **OPEN, LOW: the stuck sheet's cause for a role refusal is generic** ("The server returned an error (HTTP 403)"). Add a `role-not-allowed` text in `FailureCause.forWriteError`.
+
+288. **OPEN, LOW (older than OB1): the drain timer wakes every 250 ms while a due write is in flight** (`nextDueInMs` counts it as due). Battery only.

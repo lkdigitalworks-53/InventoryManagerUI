@@ -13,3 +13,11 @@ Rejected for 268: claim only for parked and backing-off items. An item waiting b
 No deadlock: an item waits only for items earlier in the queue.
 D-280 (owner): no merge into a write that may already be applied (`dispatched` or `attempts > 0`), except a parked one. Rejected: refusing parked too (a correction would queue behind the refused write).
 Deploy: client first, functions second. Old queued items with a bad `after` are refused and parked (dev data only; Discard).
+
+## PR #243 review (2026-12-30)
+| Decision | Why | Rejected |
+|---|---|---|
+| Park every definitive refusal (400/403 with our error code), same threshold as `write-rejected` | 268 makes a retry-for-ever head block its record | Do not claim keys for failing items (reopens 268); add Discard to every stuck row (lets a user throw away a write that may still succeed) |
+| Only a `write-rejected` park absorbs a later edit | Role and validation checks run before the replay lookup: a refusal on a retry does not prove attempt one failed | Absorb on every park (silent loss possible) |
+| Combine all queued edits for the overlay | 280 allows two or more per record | Merge the items again (brings back 280) |
+| 401 / 408 / 429 keep a delta or operation queued | Not a decision about the write | Refresh the token and resend inside `Gateway` (more code, same result on the next drain) |

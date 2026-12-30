@@ -6,6 +6,7 @@ import "../helper/SettingsPath.js" as SettingsPath
 import "../helper/SendPolicy.js" as SendPolicy
 import "../helper/StuckWrites.js" as StuckWrites
 import "../helper/StockMovements.js" as StockMovements
+import "../helper/UnsyncedOverlay.js" as UnsyncedOverlay
 
 // Durable outbox for compliance-gateway calls (P0). Every mutation routed
 // through Gateway is enqueued here FIRST (persisted to QSettings), then sent.
@@ -34,6 +35,7 @@ import "../helper/StockMovements.js" as StockMovements
 // Any item may also carry the stuck-write state (P5, see StuckWrites.js):
 //   failures (server-side failure count), stuck: true, terminal: true,
 //   lastError: { code, status } (the latest failing answer, shown by the stuck sheet)
+//   dispatched: true once it was handed to the network (280); such an item absorbs no later write
 // Absent = never failed that way; old saved items load without them.
 // S2b: an item that is stuck AND terminal is PARKED (StuckWrites.isParkedItem):
 // dueItems/nextDueInMs/wakeStuck skip it and it holds its keys, so later writes
@@ -174,9 +176,13 @@ QtObject {
     }
 
     // True when the server may already hold this write: a retry reuses the requestId, is answered as a
-    // replay, and anything merged in since would be dropped. A parked item was refused, so it may absorb.
+    // replay, and anything merged in since would be dropped. A write parked as `write-rejected` may absorb
+    // (owner decision, KNOWN-ISSUES 280). Other refusals (role, validation) are checked BEFORE the replay
+    // lookup, so they do not prove an earlier attempt never landed: those never absorb.
     function _mayHaveLanded(item) {
-        return !StuckWrites.isParkedItem(item) && (item.dispatched === true || (item.attempts || 0) > 0)
+        var code = item.lastError ? item.lastError.code : ""
+        if (StuckWrites.isParkedItem(item) && (code === "" || code === StuckWrites.REJECTED)) return false
+        return item.dispatched === true || (item.attempts || 0) > 0
     }
 
     // Called by Gateway once `item`'s request has resolved, success or
@@ -281,8 +287,8 @@ QtObject {
     // something that accumulates). Optional `movements` (P1 S2d, inventory
     // stock only) are explicit ledger kinds: see StockMovements.canCoalesce
     // for when two such calls may share one item (a P1 S2d-2 `kindHint`, the default kind of the derived row,
-    // joins only an equal hint, same place). Only a queued item that was never
-    // sent and is not parked is a merge target (see the guard in the loop).
+    // joins only an equal hint, same place). Only the record's last item, never
+    // sent and not parked, is a merge target.
     function enqueueDelta(call) {
         var nowMs = Date.now()
         var arr = items.slice()
@@ -522,8 +528,8 @@ QtObject {
     //  - state "parked" if ANY item touching the record is parked (S2b: needs Retry/Discard),
     //    else "pending" if a single-record write (create/update/delete) is queued. Same rule as
     //    hasUnsyncedEditForEntity / hasParkedForEntity, so badge and sale guard never disagree.
-    //  - `edit` = the queued plain UPDATE for the record (parked or not), the only kind the
-    //    overlay replays; creates, deletes, deltas, batches, operations and held ledger rows
+    //  - `edit` = the queued plain UPDATEs for the record (parked or not), combined oldest first
+    //    (R2: there can be more than one, 280), the only kind the overlay replays; creates, deletes, deltas, batches, operations and held ledger rows
     //    give a state but no edit (Q3 = product edit only; the rest is roadmap).
     function unsyncedByEntity(entity) {
         var out = {}
@@ -541,7 +547,7 @@ QtObject {
                 if (parked) cur.state = "parked"
                 else if (!isDeltaLike && cur.state === "") cur.state = "pending"
                 if (!isDeltaLike && it.action === "update" && it.entity === entity && it.entityId === id)
-                    cur.edit = it
+                    cur.edit = cur.edit ? UnsyncedOverlay.combine(cur.edit, it) : it
                 if (cur.state !== "") out[id] = cur
             }
         }
