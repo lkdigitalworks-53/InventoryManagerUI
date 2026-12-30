@@ -16,7 +16,7 @@ TestCase {
     function _form(over) {
         var base = { name: "Tomato", sku: "TO-2026-001", size: "", description: "Red", category: "Veg", categoryIndex: 0, unit: "Kg",
                      costText: "20", priceText: "30", markup: false, stockText: "5", minStockText: "2", taxable: false, taxPercentText: "0",
-                     pendingPartyText: "", newSupplierName: "", partyIndex: 0, supplierIds: ids }
+                     pendingPartyText: "", newSupplierName: "", partyIndex: 0, supplierIds: ids, stockKind: "opening" }
         for (var k in over) base[k] = over[k]
         return base
     }
@@ -138,5 +138,25 @@ TestCase {
         compare(_run({ markup: true, costText: "10.40", priceText: "0" }).args.sellingPrice, 10.4)
         compare(_run({ markup: true, costText: "100.4", priceText: "0.05" }).args.sellingPrice, 100.4)
         compare(_run({ markup: true, costText: "33", priceText: "10" }).args.sellingPrice, 36)
+    }
+
+    // ── P1 F4b: what the starting stock is ────────────────────────────────
+    function test_F4b_stock_needs_a_kind_and_stock_zero_needs_none() {
+        compare(_errs({ stockKind: "" }), AF.STOCK_KIND_TEXT)
+        compare(_errs({ stockKind: undefined }), AF.STOCK_KIND_TEXT)
+        compare(_errs({ stockKind: "OPENING" }), AF.STOCK_KIND_TEXT)
+        compare(_errs({ stockKind: "adjustment" }), AF.STOCK_KIND_TEXT)
+        compare(_run({ stockKind: "opening" }).args.stockKind, "opening")
+        compare(_run({ stockKind: "receipt" }).args.stockKind, "receipt")
+        var zero = _run({ stockText: "0", stockKind: "" })
+        verify(zero.ok)
+        compare(zero.args.stockKind, undefined)
+        compare(_run({ stockText: "0", stockKind: "opening" }).args.stockKind, undefined)
+    }
+    function test_F4b_needsStockKind_only_for_a_whole_number_above_zero() {
+        compare(AF.needsStockKind("1"), true)
+        compare(AF.needsStockKind(" 12 "), true)
+        var no = ["", "0", "-1", "2.5", "abc", "1000001", undefined, null]
+        for (var i = 0; i < no.length; ++i) compare(AF.needsStockKind(no[i]), false, String(no[i]))
     }
 }

@@ -1,6 +1,7 @@
 .pragma library
 .import "OperationKeys.js" as Keys
 .import "DocLimits.js" as DocLimits
+.import "StockMovements.js" as SM
 
 // Pure planner for the atomic add-product operation (atomic-ops AP2). Designs:
 // docs/superpowers/specs/2026-11-13-add-product-atomic-operation-design.md (sections 2, 8, 9) and
@@ -9,10 +10,10 @@
 // build() turns "add this product with this opening stock" into the ordered op list the server applies in ONE
 // transaction (functions/lib/operationLogic.js, opType addProduct): the server mints the product id, the batch id
 // (only when stock > 0) and the supplier id (only for a new supplier name) inside the transaction, so a refused or
-// repeated add burns nothing and duplicates nothing. The server derives the ledger row of the opening stock itself
-// (a `receipt`, design D-AP-4), so the plan sends no movements. reflect() reads the server's results back.
+// repeated add burns nothing and duplicates nothing. The server derives the ledger row of the starting stock itself,
+// so the plan sends no movements; it only says what the stock IS (`stockKind`, P1 F4b). reflect() reads the results back.
 //
-// Nothing here reads a store or sends anything. Dormant until AP3 wires InventoryStore.addProduct to it.
+// Nothing here reads a store or sends anything.
 
 var PRD = "prd"
 var SUP = "sup"
@@ -78,10 +79,11 @@ function _nonceOf(key) { return key.substring(_PREFIX.length) }
 //   unitCost       finite number >= 0 (cost of the opening batch; the caller resolves the default first)
 //   supplier       null (none) | { id } (a known supplier) | { newName } (create one inside the operation)
 //   now            ISO timestamp (Date.toISOString()), date "yyyy-MM-dd" (the caller formats the local date)
+//   stockKind      optional "opening" (stock already owned) | "receipt" (just bought); absent = the server's `receipt`
 // }
 // Returns { ok: true, key, opType: "addProduct", ops, at }  (`at` = index of each op, -1 when absent)
 //      or { ok: false, reason } with reason one of: bad-key, bad-name, bad-price, bad-tax, bad-stock, bad-cost,
-//         bad-supplier, bad-time, too-large. Nothing is built for a refused input.
+//         bad-stock-kind, bad-supplier, bad-time, too-large. Nothing is built for a refused input.
 function build(input) {
     var inp = (input && typeof input === "object") ? input : {}
     if (!Keys.isAddProductKey(inp.key)) return _refuse("bad-key")
@@ -90,6 +92,7 @@ function build(input) {
     if (!_isNum(inp.price) || inp.price < 0 || !_isNum(inp.sellingPrice) || inp.sellingPrice < 0) return _refuse("bad-price")
     if (typeof inp.taxable !== "boolean" || !_isNum(inp.taxPercent) || inp.taxPercent < 0 || inp.taxPercent > 100) return _refuse("bad-tax")
     if (!_isNum(inp.stock) || inp.stock < 0 || !_isNum(inp.minStock) || inp.minStock < 0) return _refuse("bad-stock")
+    if (SM.stockKindProblem(inp.stockKind) !== "") return _refuse("bad-stock-kind")
     // Each factor is finite but the product can overflow (1e308 * 5): JSON turns Infinity into null and the stored
     // `total` would break every sum over the history. Whichever factor is the huge one, it is a cost problem.
     if (!_isNum(inp.unitCost) || inp.unitCost < 0 || !_isNum(inp.stock * inp.unitCost)) return _refuse("bad-cost")
@@ -146,6 +149,8 @@ function build(input) {
         price: inp.price, sellingPrice: inp.sellingPrice, taxable: inp.taxable, taxPercent: inp.taxPercent,
         size: size, unit: unit, description: description, photoIds: [], supplierId: supplierId
     }))
+    // On the OP, not inside `after` (after is the stored doc). Stock 0 has no ledger row, so nothing to label.
+    if (hasBatch && inp.stockKind) ops[at.productCreate].stockKind = inp.stockKind
 
     if (hasBatch) {
         at.batchCreate = ops.length

@@ -227,4 +227,14 @@ TestCase {
             compare(AF.doneText("queued", flags[j]), AF.QUEUED_TEXT)
         }
     }
+
+    // ── P1 F4b ────────────────────────────────────────────────────────────
+    function test_F4b_makeInput_carries_the_stock_kind_to_the_plan() {
+        compare(_make({ stockKind: "opening" }).input.stockKind, "opening")
+        compare(_make().input.stockKind, undefined)
+        var p = AP.build(_make({ stockKind: "receipt" }).input)
+        verify(p.ok)
+        compare(p.ops[p.at.productCreate].stockKind, "receipt")
+        verify(AF.refusalText("bad-stock-kind").indexOf("Please report this") >= 0)
+    }
 }

@@ -5839,3 +5839,17 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 3. Raise the floor in `dependencyPatchFloor.test.js`.
 4. For a release a few days old: compare the npm tarball with the upstream tag, check integrity, install scripts and publisher, and read the changelog for new refusals.
 5. Differential test old against new on the caller's input (valid variants and seeded mutations). "Newly refused" must be explainable; "newly accepted" must be zero.
+
+## Skill 215: A new field for the server must be traced through every client layer that rebuilds the payload
+
+**Why:** F4a's server accepted `stockKind` on batch items and its tests passed. The app's import path goes store -> `Gateway.recordMutations` -> outbox, and `recordMutations` rebuilt each item with four named fields. Setting the field in the store alone would have shipped a green PR where every import stayed `receipt`: no error, no refusal, wrong register.
+
+**Rules:**
+1. Before adding a field, list every function between the screen and the request and check each for a whitelist (`push({a: it.a, ...})`, `_clone`, a positional signature).
+2. Test the whole chain with the real function bodies and the real server code, and assert on the STORED result (the ledger row), not on the argument a fake received.
+3. Delete each forwarding line once and see a test fail (hand mutant).
+4. A choice the accounts depend on gets no preselected value unless the owner decides one; where one is preselected, write down the trade-off.
+5. A method body that tests run in a sandbox reads its own properties unqualified (`_stockKind`, not `root._stockKind`), and the sandbox must list every new property.
+6. A screen's "nothing picked" is often `""`, while the layer below treats only `undefined` as absent and refuses `""`. Convert at the call (`x || undefined`) and test the case where the question was never asked: there the mistake makes the whole action do nothing, with no error (PR #246 review).
+
+**The check:** `cd functions && node --test` is 2907/2907; `node --test test/stockKindImport.test.js` fails 2 cases when the `stockKind` line in `Gateway.recordMutations` is removed.
