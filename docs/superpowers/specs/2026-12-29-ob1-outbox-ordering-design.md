@@ -17,7 +17,8 @@ Deploy: client first, functions second. Old queued items with a bad `after` are 
 ## PR #243 review (2026-12-30)
 | Decision | Why | Rejected |
 |---|---|---|
-| Park every definitive refusal (400/403 with our error code), same threshold as `write-rejected` | 268 makes a retry-for-ever head block its record | Do not claim keys for failing items (reopens 268); add Discard to every stuck row (lets a user throw away a write that may still succeed) |
+| Park every definitive refusal (400/403 with our error code, except `no-tenant-context`), same threshold as `write-rejected` | 268 makes a retry-for-ever head block its record | Do not claim keys for failing items (reopens 268); add Discard to every stuck row (lets a user throw away a write that may still succeed) |
 | Only a `write-rejected` park absorbs a later edit | Role and validation checks run before the replay lookup: a refusal on a retry does not prove attempt one failed | Absorb on every park (silent loss possible) |
 | Combine all queued edits for the overlay | 280 allows two or more per record | Merge the items again (brings back 280) |
 | 401 / 408 / 429 keep a delta or operation queued | Not a decision about the write | Refresh the token and resend inside `Gateway` (more code, same result on the next drain) |
+| `drainNow` drains nothing without a token | Senders return unsent, so the 280 mark would be false | Mark inside each of the four senders (four sites to keep in step) |

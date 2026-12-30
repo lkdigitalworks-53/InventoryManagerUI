@@ -480,7 +480,9 @@ QtObject {
         if (typeof AuthService !== "undefined" && AuthService)
             AuthService.ensureFreshToken()
 
-        var due = OutboxStore.dueItems()
+        // 280: markInFlight records a write as handed to the network, and every sender returns unsent
+        // without a token. Marking it then would stop later edits merging into a write nobody has seen.
+        var due = AuthStore.idToken ? OutboxStore.dueItems() : []
         for (var i = 0; i < due.length; ++i) {
             OutboxStore.markInFlight(due[i])
             if (Array.isArray(due[i].items)) _sendBatch(due[i])

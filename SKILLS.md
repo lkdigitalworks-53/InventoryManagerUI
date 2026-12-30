@@ -5822,5 +5822,7 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 2. When a merge stops happening, grep every consumer of the queue and ask what it does with two items.
 3. A 4xx is a decision about the request only if our server says why. 401, 408, 429 are about the session or the moment.
 4. A refusal checked before the replay lookup does not prove the earlier attempt never landed: do not merge into it.
+5. Record "sent" only where something is really sent. A guard that returns after the mark makes the mark a lie.
+6. Before changing how an answer is classified, grep the tests for that code: `no-tenant-context` retries by design.
 
 **The check:** `cd functions && node --test test/outboxReviewPr243.test.js`.

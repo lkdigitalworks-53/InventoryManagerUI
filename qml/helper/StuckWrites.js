@@ -64,8 +64,11 @@ function isStuckStatus(status, online) {
 // something else changes. Such a write parks (Retry / Discard); since every queued item holds its record (268),
 // one that retried for ever would block all later writes of the record with no way out. 401/408/409/429 are
 // about the session or the moment, and a 4xx without our error code (a proxy page) proves nothing.
+// `no-tenant-context` keeps retrying too (S2f-3): no write of this user can pass, so holding the record costs
+// nothing, and a restored member syncs by itself.
 function isRefusal(status, errorCode) {
     if (errorCode === REJECTED) return true
+    if (errorCode === "no-tenant-context") return false
     return typeof status === "number" && status >= 400 && status < 500
         && status !== 401 && status !== 408 && status !== 409 && status !== 429
         && typeof errorCode === "string" && errorCode !== ""

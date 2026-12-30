@@ -41,9 +41,9 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
 // ── R1 ───────────────────────────────────────────────────────────────────
 
 const REFUSALS = [[400, "invalid-after"], [400, "movement-reason-required"], [403, "role-not-allowed"],
-    [403, "no-tenant-context"], [400, "unsupported-entity"], [500, "write-rejected"]];
+    [400, "unsupported-entity"], [500, "write-rejected"]];
 const NOT_REFUSALS = [[500, "write-failed"], [500, "write-unavailable"], [503, "x"], [401, "invalid-token"], [408, "x"],
-    [409, "conflict"], [429, "x"], [403, ""], [404, undefined], [400, 7], ["timeout", "x"], [0, "x"], [200, ""]];
+    [409, "conflict"], [429, "x"], [403, "no-tenant-context"], [403, ""], [404, undefined], [400, 7], ["timeout", "x"], [0, "x"], [200, ""]];
 
 test("R1: a definitive refusal parks after the threshold; anything else never does", () => {
     for (const [status, code] of REFUSALS) assert.equal(SW.isRefusal(status, code), true, status + " " + code);
@@ -158,3 +158,22 @@ test("R3: an expired token, a request timeout or rate limiting keeps a delta / o
         assert.equal(ctx._classifyDeltaResponse(status, body).terminal, true, String(status));
     assert.equal(ctx._classifyDeltaResponse(200, { ok: true }).terminal, true);
 });
+
+// ── R4 ───────────────────────────────────────────────────────────────────
+
+test("R4: without a token drainNow marks nothing, so later edits still merge; with one it sends and marks", () => {
+    for (const idToken of ["", undefined, "t"]) {
+        const o = store(), sends = [];
+        const ctx = vm.createContext({ AuthStore: { idToken }, OutboxStore: o, Array, _reschedule() {},
+            _send: (i) => sends.push(i.requestId), _sendBatch() {}, _sendDelta() {}, _sendOperation() {} });
+        vm.runInContext(extractFunction("model/Gateway.qml", "drainNow"), ctx);
+        edit(o, "a", { v: 0 }, { v: 1 });
+        ctx.drainNow();
+        o._inFlightKeys = {}; // the app was closed, or the request ended
+        edit(o, "b", { v: 1 }, { v: 2 });
+        assert.equal(sends.join(), idToken ? "a" : "");
+        assert.equal(ids(o.items), idToken ? "a,b" : "a");
+        assert.equal(o.items[0].dispatched, idToken ? true : undefined);
+    }
+});
+
