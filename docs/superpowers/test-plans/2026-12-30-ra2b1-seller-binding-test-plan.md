@@ -56,4 +56,4 @@ Affected areas to check: Orders list and detail, New Order, Approve, Inventory h
 Sandbox: functions 2928/2928, `.github/scripts` 1263/1263. QML and emulator cases: CI. App not built or run (owner rule).
 
 ## 5. CI
-Recorded in the checkpoint and the PR.
+PR #247, run 2 (2026-12-30): QML Tests, Functions Tests, Firestore + Storage Rules Tests and E2E Tests all passed. E2E: 71 QML cases, then 58 + 7 + 3 Node cases, 0 failed; the RA2b-1 emulator cases ran. Run 1 failed on one old E2E conflict test that used staff to edit another seller's order. On-device steps: not run.
