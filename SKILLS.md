@@ -5798,3 +5798,16 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 2. Time plus a small random number is not unique in a loop. Add a per-run sequence number; keep the random part for other devices and restarts.
 3. Test uniqueness with the random draw pinned to one value (`_rand` seam), so the test fails every time without the sequence number.
 4. Pin every tool a CI job fetches to an exact version (`ciToolPin.test.js`).
+
+## Skill 212: A server rule that narrows who may write is a phone change too: list every screen that offers the refused write, and run every test suite before calling a slice green
+
+**Why:** RA2b-1 refused staff writes to completed orders on the server. The order sheet still offered "Save changes" there, so a staff Save would have been parked; and a sheet opened while the order was still pending would have stayed busy, because the old refusal used a signal the sheet does not listen to. Separately, the first session ran only `functions/` tests and reported green while nine wiring tests under `.github/scripts` were red.
+
+**Rules:**
+1. For each new server refusal, find every control and every `DataModel` path that can send it. Make the screen view only, and refuse in `DataModel` on the signal that screen listens to.
+2. A view-only screen takes no edit lock.
+3. "Create only" plus "own seller" is not enough for a ledger row: also pin the ONE operation that may carry it. A legal-looking row through the single-write endpoint is a forged sale.
+4. Run both suites: `cd functions && node --test` and `node --test .github/scripts/__tests__/*.test.js`.
+5. A test harness that cuts function bodies out of QML must feed them the real expression (`allowed`), so a renamed guard fails loudly.
+
+**The check:** `cd functions && node --test` 2928/2928; `node --test .github/scripts/__tests__/*.test.js` 1263/1263.

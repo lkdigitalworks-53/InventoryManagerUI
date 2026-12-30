@@ -215,3 +215,27 @@ Scope: Q-RA-2 and Q-RA-6 (server enforcement of WRITES; reads stay open). RA2 as
 | D-RA2-8 | A non-object entry in an op list or a batch is refused (`invalid-write`), not skipped. | Validated requests never hold one; fail closed. |
 
 **Owner calls:** Q-RA2-1 should a manager's products import be refused too (the server then needs a client change: managers lose product import)? Q-RA2-2 `recordDelta` for `order` and `transaction` is still open to every role: accept until RA2b?
+
+## RA2b-1 design (2026-12-09, finished 2026-12-30)
+Scope: the order half of RA2b, writes only. Test plan `test-plans/2026-12-30-ra2b1-seller-binding-test-plan.md`, Skill 212. RA2b is cut in two: **RA2b-1** (this: which order, completed orders, sale rows) and **RA2b-2** (supplier shape 255, batch cost fields 256, lowering with no order 261). Reason: RA2b-1 needs a staff-profile read and a new phone behaviour; RA2b-2 is field-shape rules and owner calls of its own.
+
+**Rules built** (`functions/lib/rolePolicy.js`; keyed by capability, not by the word "staff"):
+- Bound role (no `reassignSeller`): every order create/update must be sold by the caller's OWN staff profile (`staff` docs where `appUid` = caller), before and after. No profile, or two, refuses all.
+- Guarded role (no `adjustOrders`): a completed order is never changed; pending becomes completed only inside `completeOrder` (exactly one order op).
+- Bound role: an order is created only inside `createOrder`; a sale row is written only inside `completeOrder`, create only, kind `sale`, own seller, that order.
+- Every role: `recordDelta` names `inventory` or `stock_batch` only.
+- Import: the batch endpoint has no product exemption; a manager's products import is refused (Q-RA2-1).
+- Phone: a completed order is view only without `adjustOrders` (sheet: no Save, form disabled, no edit lock; `DataModel.onUpdateOrder` refuses on `orderUpdateRefused`). Managers export products, do not import them.
+
+| ID | Decision | Trade-off |
+|---|---|---|
+| D-RB-1 | The profile read is outside the write's transaction. | Staff docs change only through owner/admin writes; a relink that races one sale is harmless. A transaction read would couple all three endpoints to the apply step. |
+| D-RB-2 | A failed profile read is a retryable 500 `write-unavailable`, never a 403. | A terminal code would park a good sale. |
+| D-RB-3 | Two profiles on one login refuse all order writes. | The phone takes the first match; the server will not guess. The fix is Team members, Staff profile links. |
+| D-RB-4 | The gate trusts the client `before`. | Safe: every apply path compares `before` with the stored doc (deep equality) and answers 409 on any difference. |
+| D-RB-5 | Order create and sale row only through their operations (added 2026-12-30 by default, owner may veto). | The phone sends neither any other way. Before this a staff token could write a sale row with no order, and pick its own order id (squatting on ids the counter hands out). |
+| D-RB-6 | Phone refuses first, on the signal the sheet listens to. | A sheet opened while the order was pending would otherwise stay busy, or queue a write the server parks. |
+
+**Owner calls:** Q-RA2-1 (2026-12-09): manager products import refused. Q-RB-5 (2026-12-30): completed order is **view only** for staff (rejected: a contact-details allow-list on the server, more rules, and staff could rewrite who a past sale was to).
+
+**Not closed** (KNOWN-ISSUES 280, 255, 256, 261, 262): what a completion contains (amounts, row count, whether stock moves) is still the client's word.

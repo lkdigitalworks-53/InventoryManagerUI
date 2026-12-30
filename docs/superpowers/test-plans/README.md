@@ -19,6 +19,8 @@ trust a "covered" claim:
 
 ## Index, newest first
 
+- [2026-12-30 RA2b-1: staff seller binding and completed-order guard](2026-12-30-ra2b1-seller-binding-test-plan.md) (automated + on-device)
+
 | Date | Document | Branch / feature | What it is |
 |---|---|---|---|
 | 2026-12-03 | [`2026-12-03-ra2a-server-role-table-test-plan.md`](2026-12-03-ra2a-server-role-table-test-plan.md) | `feat/2026-12-03-ra2a-server-role-table` | Standard format (Skill 49). RA2a: one server role table (`functions/lib/rolePolicy.js`, pinned equal to the phone's) and every write endpoint asks it: staff docs, products, order delete, stock raises, op types, the import batch. 30 unit + 16 handler cases RUN, endpoint x entity x action grids, 10/10 hand mutants, functions 2789/2789; E2E (CI) with a new admin identity. 19 on-device / curl steps. |
