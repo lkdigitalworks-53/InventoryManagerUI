@@ -235,4 +235,21 @@ TestCase {
         compare(keys.length, 2)
         verify(keys[0] !== keys[1])
     }
+
+    // ── P1 F4b: the starting-stock kind reaches the queued operation ──────
+    function _addWithKind(kind) {
+        InventoryStore.addProduct("Tomato", "TO-1", "Veg", "", 20, "kg", 12, 2, 30, false, 0, "", 18, "", function() {}, kind)
+        var ops = _items()[0].ops
+        return ops.filter(function(o) { return o.entity === "inventory" })[0]
+    }
+    function test_F4b_opening_is_queued_on_the_product_op() { compare(_addWithKind("opening").stockKind, "opening") }
+    function test_F4b_receipt_is_queued_on_the_product_op() { compare(_addWithKind("receipt").stockKind, "receipt") }
+    function test_F4b_no_kind_queues_no_field() { compare(_addWithKind(undefined).stockKind, undefined) }
+    function test_F4b_a_bad_kind_queues_nothing() {
+        var calls = []
+        InventoryStore.addProduct("Tomato", "TO-1", "Veg", "", 20, "kg", 12, 2, 30, false, 0, "", 18, "", function(ok) { calls.push(ok) }, "gift")
+        compare(calls.length, 1)
+        compare(calls[0], false)
+        compare(OutboxStore.items.length, 0)
+    }
 }

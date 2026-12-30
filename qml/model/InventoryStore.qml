@@ -638,13 +638,15 @@ QtObject {
     //   (true,  "", undefined, "unconfirmed")  the server answered but the answer could not be read: the lists are re-read and NO retry is
     //                                          offered (a new tap is a new key, so a second product)
     //   (false, "", message)                   nothing was saved; `message` is the cause, show it instead of "try again"
-    function addProduct(name, sku, category, description, price, unit, stock, minStock, sellingPrice, taxable, taxPercent, party, unitCost, size, callback) {
+    // `stockKind` (optional, LAST so no existing caller changes; P1 F4b): "opening" | "receipt", see AddProductPlan.build.
+    function addProduct(name, sku, category, description, price, unit, stock, minStock, sellingPrice, taxable, taxPercent, party, unitCost, size, callback, stockKind) {
         function finish(ok, id, refusal, status) { if (callback) callback(ok, id, refusal, status) }
         // Pure checks first: a refusal queues nothing, burns no key and (D-AP3-2) shows its own text even when offline.
         var made = AddProductFlow.makeInput({
             key: AddProductFlow.newKey(Date.now(), Math.random), name: name, sku: sku, category: category, unit: unit, size: size,
             description: description, price: price, sellingPrice: sellingPrice, taxable: taxable, taxPercent: taxPercent, stock: stock,
-            minStock: minStock, unitCost: unitCost, party: party, suppliers: SupplierStore.suppliers, now: new Date() })
+            minStock: minStock, unitCost: unitCost, party: party, suppliers: SupplierStore.suppliers, now: new Date(),
+            stockKind: stockKind })
         var plan = made.ok ? AddProductPlan.build(made.input) : made
         if (!plan.ok) {
             console.warn("[InventoryStore] add product refused:", plan.reason)

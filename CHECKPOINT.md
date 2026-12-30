@@ -10,8 +10,8 @@
 
 ## Steps
 - [x] 1. State check, design (import path found: `Gateway.recordMutations` dropped `stockKind`).
-- [ ] 2. Planner + flow helpers + Node tests.
-- [ ] 3. `StockKindChoice` component + Add Product dialog + store param.
+- [x] 2. Planner + flow helpers + Node tests (functions 2901/2901 run).
+- [x] 3. `StockKindChoice` component + Add Product dialog + store param.
 - [ ] 4. Import: choice, `upsertMany`, Gateway passthrough.
 - [ ] 5. QML tests + e2e.
 - [ ] 6. Design, test plan, KNOWN-ISSUES, Skill, README, AGENTS, CA-QUESTIONS, TAX-RULES.

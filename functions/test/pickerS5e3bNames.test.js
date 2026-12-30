@@ -153,7 +153,7 @@ test("S5E3B-20 RATCHET: every named button that draws a child Text either ignore
         }
     }
     assert.deepEqual(ign, {
-        "qml/components/FloatingTabbar.qml": 1, "qml/pages/AddProductDialog.qml": 1, "qml/pages/DashboardPage.qml": 1, "qml/pages/ManageCategoriesDialog.qml": 2,
+        "qml/components/FloatingTabbar.qml": 1, "qml/components/StockKindChoice.qml": 1, "qml/pages/AddProductDialog.qml": 1, "qml/pages/DashboardPage.qml": 1, "qml/pages/ManageCategoriesDialog.qml": 2,
         "qml/pages/ManageOrderChannelsDialog.qml": 2, "qml/pages/NotificationsSheet.qml": 1, "qml/pages/ProfilePage.qml": 1, "qml/pages/SalesPage.qml": 1,
     });
     // OrdersPage approve button: its Text is the progress ("3 / 10"), worth hearing; ProfilePage uidBtn: the Text is the ID value

@@ -371,4 +371,32 @@ TestCase {
         for (var c = 0; c < okD.length; ++c) verify(AP.isIsoDate(okD[c]), okD[c])
         for (var d = 0; d < badD.length; ++d) verify(!AP.isIsoDate(badD[d]), String(badD[d]))
     }
+
+    // ── P1 F4b: stockKind ─────────────────────────────────────────────────
+    function test_F4b_the_kind_sits_on_the_product_op_only() {
+        var kinds = ["opening", "receipt"]
+        for (var i = 0; i < kinds.length; ++i) {
+            var p = AP.build(_input({ stockKind: kinds[i] }))
+            verify(p.ok)
+            compare(p.ops[p.at.productCreate].stockKind, kinds[i])
+            compare(p.ops[p.at.productCreate].after.stockKind, undefined)
+            for (var j = 0; j < p.ops.length; ++j)
+                if (j !== p.at.productCreate) compare(p.ops[j].stockKind, undefined)
+        }
+    }
+    function test_F4b_absent_kind_or_stock_zero_adds_no_field() {
+        var p = AP.build(_input())
+        compare(Object.keys(p.ops[p.at.productCreate]).indexOf("stockKind"), -1)
+        var z = AP.build(_input({ stock: 0, supplier: null, stockKind: "opening" }))
+        verify(z.ok)
+        compare(Object.keys(z.ops[z.at.productCreate]).indexOf("stockKind"), -1)
+    }
+    function test_F4b_any_other_kind_is_refused() {
+        var bad = ["", "Opening", "adjustment", "sale", 1, true, {}]
+        for (var i = 0; i < bad.length; ++i) {
+            var p = AP.build(_input({ stockKind: bad[i] }))
+            compare(p.ok, false, String(bad[i]))
+            compare(p.reason, "bad-stock-kind")
+        }
+    }
 }

@@ -155,7 +155,7 @@ test("F-11 refusalText: every reason the planner or makeInput can give has its o
     const reasons = new Set([...planSrc.matchAll(/_refuse\("([a-z-]+)"\)/g)].map((m) => m[1]));
     for (const r of ["supplier-too-long"]) reasons.add(r);
     assert.ok(reasons.size >= 9, "the planner's reasons were found: " + [...reasons].join(","));
-    const appBug = new Set(["bad-key", "bad-time", "too-large"]);   // bad-time and bad-key cannot happen from the app; too-large is worded by the store
+    const appBug = new Set(["bad-key", "bad-time", "too-large", "bad-stock-kind"]);   // bad-time, bad-key, bad-stock-kind cannot happen from the app; too-large is worded by the store
     for (const reason of reasons) {
         const text = AF.refusalText(reason);
         assert.ok(typeof text === "string" && text.length > 10, reason);
