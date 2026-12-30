@@ -21,8 +21,9 @@ BottomSheet {
 
     sheetTitle: mode === "products" ? "Import products" : "Import orders"
     holdsRefresh: true   // edit form: the background list refresh waits while it is open
-    primaryAction: "Import " + _effectiveCount() + " row" + (_effectiveCount() === 1 ? "" : "s")
-    primaryEnabled: _effectiveCount() > 0 && !busy && !_applying
+    // The label says why the button is off: the question can be scrolled out of sight.
+    primaryAction: _needsStockKind ? qsTr("Pick stock source") : "Import " + _effectiveCount() + " row" + (_effectiveCount() === 1 ? "" : "s")
+    primaryEnabled: _effectiveCount() > 0 && !_needsStockKind && !busy && !_applying
     secondaryAction: "Cancel"
 
     property string mode: "products"
@@ -41,10 +42,11 @@ BottomSheet {
     property var _rawOrderRows: []
     // An orders import keeps booking stock after `busy` drops: no second tap until it reports (or a new file is loaded).
     property bool _applying: false
-    // P1 F4b (design D-F4b-2): what the starting stock of the products this import creates is. Owner decision: an import
-    // is stock already owned unless the person says otherwise. One choice per file.
-    property string _stockKind: "opening"
+    // P1 F4b (design D-F4b-2): what the starting stock of the products this import creates is. Nothing preselected, one
+    // choice per file ("" = not picked). Asked only when the import creates a product with stock.
+    property string _stockKind: ""
     readonly property int _newStocked: mode === "products" ? ImportMath.countNewStockedRows(_readyRows) : 0
+    readonly property bool _needsStockKind: _newStocked > 0 && _stockKind === ""
 
     signal filePickRequested()
     signal importCompleted(string message)
@@ -67,7 +69,7 @@ BottomSheet {
             return
         }
         _applying = false
-        _stockKind = "opening"   // every new file starts from the default, not from the last file's pick
+        _stockKind = ""   // every new file asks again
         var url = _toFileUrl(rawPath)
         open()
         _loadFile(url)
@@ -810,7 +812,7 @@ BottomSheet {
     }
 
     function _apply() {
-        if (_applying) return
+        if (_applying || _needsStockKind) return
         if (!AuthService.mayImportExport) {   // the role can drop between preview and Import: write nothing
             close()
             importCompleted(qsTr("Import is not available for your account"))
@@ -834,7 +836,7 @@ BottomSheet {
                                         "Import: overwrite")
                 }
                 _finishApply(counts, 0)
-            }, _stockKind)
+            }, _stockKind || undefined)   // "" (nothing to ask) is not a kind: upsertMany would refuse the whole import
         } else {
             OrdersStore.upsertMany(_readyRows, function(counts) {
                 busy = false

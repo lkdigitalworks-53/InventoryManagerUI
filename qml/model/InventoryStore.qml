@@ -766,7 +766,7 @@ QtObject {
         }, supplierId, true);
         if (txDoc) transactionItems.push(txDoc);
         if (doc.stock > 0) {
-            var batchDoc = StockBatchStore.addBatchWithId(pullBatchId(), doc.productId, supplierId, doc.stock, batchCost, "Imported opening stock", true);
+            var batchDoc = StockBatchStore.addBatchWithId(pullBatchId(), doc.productId, supplierId, doc.stock, batchCost, "Imported stock", true);
             if (batchDoc) stockBatchItems.push(batchDoc);
         }
     }

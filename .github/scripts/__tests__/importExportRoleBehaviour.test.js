@@ -57,7 +57,7 @@ function dialog({ role = 'owner', accessBlock = '', mode = 'products', rows = [{
   const ctx = vm.createContext({
     ...flags(),
     mode, dataModelRef, busy: false, busyMessage: '', _applying: false,
-    _readyRows: rows, _issueRows: [], _warnRows: [], _fileName: 'old.xlsx', _stockKind: 'opening',
+    _readyRows: rows, _issueRows: [], _warnRows: [], _fileName: 'old.xlsx', _stockKind: 'opening', _needsStockKind: false,
     qsTr: (s) => s,
     open: note('open'), close: note('close'), _loadFile: note('load'), _toFileUrl: (p) => 'file://' + p,
     filePickRequested: note('pick'), importCompleted: note('completed'),

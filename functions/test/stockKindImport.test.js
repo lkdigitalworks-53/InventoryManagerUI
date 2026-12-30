@@ -110,10 +110,86 @@ test("IMP-5 countNewStockedRows: the question shows exactly when the import crea
     }
 });
 
-test("IMP-6 the preview: default 'already had', reset for every file, shown only for new stocked products, sent with the import", () => {
-    assert.match(DLG, /property string _stockKind: "opening"/);
+test("IMP-6 the preview: nothing preselected, asked again for every file, shown only for new stocked products", () => {
+    assert.match(DLG, /property string _stockKind: ""/);
     assert.match(DLG, /mode === "products" \? ImportMath\.countNewStockedRows\(_readyRows\) : 0/);
-    assert.match(extractFunction("pages/ImportPreviewDialog.qml", "importFromUserPath"), /_stockKind = "opening"/);
+    assert.match(extractFunction("pages/ImportPreviewDialog.qml", "importFromUserPath"), /_stockKind = ""/);
     assert.match(DLG, /StockKindChoice \{[\s\S]{0,120}visible: root\._newStocked > 0[\s\S]{0,200}value: root\._stockKind[\s\S]{0,100}root\._stockKind = kind/);
-    assert.match(DLG, /\}, _stockKind\)/);
+});
+
+// The three real one-line expressions that gate Import, evaluated together.
+const expr = (re) => { const m = DLG.match(re); assert.ok(m, String(re)); return m[1]; };
+const NEEDS = expr(/readonly property bool _needsStockKind: ([^\n]+)/);
+const ENABLED = expr(/\n    primaryEnabled: ([^\n]+)/);
+const LABEL = expr(/\n    primaryAction: ([^\n]+)/);
+function footer(s) {
+    const ctx = { _effectiveCount: () => s.rows, busy: s.busy, _applying: s.applying, _newStocked: s.newStocked, _stockKind: s.kind, qsTr: (x) => x };
+    ctx._needsStockKind = vm.runInNewContext(NEEDS, ctx);
+    return { needs: ctx._needsStockKind, enabled: vm.runInNewContext(ENABLED, ctx), label: vm.runInNewContext(LABEL, ctx) };
+}
+
+test("IMP-7 Import is off, and says why, until the source is picked; every combination", () => {
+    for (const rows of [0, 1, 3]) for (const newStocked of [0, 1, 3]) for (const kind of ["", "opening", "receipt"])
+        for (const busy of [false, true]) for (const applying of [false, true]) {
+            const f = footer({ rows, newStocked, kind, busy, applying });
+            const needs = newStocked > 0 && kind === "";
+            assert.equal(f.needs, needs);
+            assert.equal(f.enabled, rows > 0 && !needs && !busy && !applying);
+            assert.equal(f.label, needs ? "Pick stock source" : "Import " + rows + " row" + (rows === 1 ? "" : "s"));
+        }
+});
+
+// The REAL _apply (products mode): what reaches the store for each state of the question.
+function apply(newStocked, kind) {
+    const calls = [];
+    const ctx = {
+        _applying: false, _needsStockKind: newStocked > 0 && kind === "", _stockKind: kind, _readyRows: [{}], mode: "products",
+        busy: false, busyMessage: "", AuthService: { mayImportExport: true }, qsTr: () => ({ arg: () => "" }),
+        _effectiveCount: () => 1, InventoryStore: { upsertMany: (r, cb, k) => calls.push(k) }
+    };
+    vm.createContext(ctx);
+    vm.runInContext(extractFunction("pages/ImportPreviewDialog.qml", "_apply"), ctx);
+    ctx._apply();
+    ctx._apply();   // a double tap
+    return { calls, applying: ctx._applying, busy: ctx.busy };
+}
+
+test("IMP-8 _apply: nothing is sent while the question is open; a pick is sent once; no question sends no kind, never \"\"", () => {
+    assert.deepEqual(apply(2, ""), { calls: [], applying: false, busy: false });
+    assert.deepEqual(apply(2, "opening").calls, ["opening"]);
+    assert.deepEqual(apply(2, "receipt").calls, ["receipt"]);
+    const none = apply(0, "");
+    assert.equal(none.calls.length, 1);
+    assert.equal(none.calls[0], undefined);
+});
+
+// The REAL upsertMany up to its first reservation: which values start an import, which are refused.
+function reserves(kind) {
+    let minted = 0, answered = 0;
+    const ctx = {
+        products: [], StockMovements: SM, SupplierStore: { suppliers: [], findByName: () => null }, StockBatchStore: { batches: [] },
+        _scanUpsertManyNeeds: () => ({ neededProductIds: 1, neededBatchIds: 0, newSupplierNames: [] }),
+        FirebaseService: { mintCounterBatch() { minted++; } }, console: { warn() {} }
+    };
+    vm.createContext(ctx);
+    vm.runInContext(extractFunction("model/InventoryStore.qml", "upsertMany"), ctx);
+    ctx.upsertMany([{ name: "A" }], () => answered++, kind);
+    return [minted, answered];
+}
+
+test("IMP-9 why the dialog never passes \"\": upsertMany refuses it (and junk) before minting; undefined and both kinds start", () => {
+    for (const bad of ["", "gift", "Opening"]) assert.deepEqual(reserves(bad), [0, 1], String(bad));
+    for (const good of [undefined, "opening", "receipt"]) assert.deepEqual(reserves(good), [1, 0], String(good));
+});
+
+test("IMP-10 an imported batch's note does not claim 'opening' (the person may have said just bought) (KNOWN-ISSUES 281)", () => {
+    const notes = [];
+    const ctx = {
+        TransactionStore: { recordCreated: () => null },
+        StockBatchStore: { addBatchWithId: (id, pid, sup, qty, cost, note) => { notes.push(note); return null; } }
+    };
+    vm.createContext(ctx);
+    vm.runInContext(extractFunction("model/InventoryStore.qml", "_bookImportedProduct"), ctx);
+    ctx._bookImportedProduct({ productId: "PRD-1", name: "A", stock: 3, price: 2 }, [], [], () => "BAT-1");
+    assert.deepEqual(notes, ["Imported stock"]);
 });

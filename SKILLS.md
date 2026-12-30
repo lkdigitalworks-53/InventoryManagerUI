@@ -5849,5 +5849,6 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 3. Delete each forwarding line once and see a test fail (hand mutant).
 4. A choice the accounts depend on gets no preselected value unless the owner decides one; where one is preselected, write down the trade-off.
 5. A method body that tests run in a sandbox reads its own properties unqualified (`_stockKind`, not `root._stockKind`), and the sandbox must list every new property.
+6. A screen's "nothing picked" is often `""`, while the layer below treats only `undefined` as absent and refuses `""`. Convert at the call (`x || undefined`) and test the case where the question was never asked: there the mistake makes the whole action do nothing, with no error (PR #246 review).
 
 **The check:** `cd functions && node --test` is 2907/2907; `node --test test/stockKindImport.test.js` fails 2 cases when the `stockKind` line in `Gateway.recordMutations` is removed.
