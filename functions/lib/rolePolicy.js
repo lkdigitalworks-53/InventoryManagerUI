@@ -88,8 +88,8 @@ const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v)
 // The capability one entity write needs, or null when RA2a puts no role rule on it.
 // RA2b-1 (owner decision 2026-12-09, Q-RA2-1): the import batch endpoint gets NO exemption any more. Importing products is a
 // product write like any other, so inventory create/update/delete needs `manageInventory` (owner, admin) there too; a manager
-// exports products but does not import them. `bulk` is kept in the signature (callers pass it) and no longer changes the answer.
-function mutationCapability(entity, action, bulk) {
+// exports products but does not import them.
+function mutationCapability(entity, action) {
     if (entity === "staff" || entity === "removed_staff") return "manageStaff";
     if (entity === "inventory") return "manageInventory";
     if (entity === "order" && action === "delete") return "deleteOrders";
@@ -198,14 +198,13 @@ function transactionWriteDenied(role, ownStaffIds, item, via, orderId) {
 }
 
 // null when `role` may make this write, else the name of the missing capability (for the log; the client only sees 403).
-// opts.bulk: the item arrived through recordMutationsBatch. Items without a `kind` are mutations (the batch and the single
-// endpoint do not carry one).
+// Items without a `kind` are mutations (the batch and the single endpoint do not carry one).
 function writeDenied(role, item, opts) {
     if (!isObject(item)) return "invalid-write";
     const kind = item.kind === "delta" ? "delta" : "mutation";
     if (kind === "delta" && DELTA_ENTITIES.indexOf(item.entity) < 0) return "deltaEntity";
     if (kind === "mutation") {
-        const cap = mutationCapability(item.entity, item.action, !!(opts && opts.bulk));
+        const cap = mutationCapability(item.entity, item.action);
         if (cap && !can(role, cap)) return cap;
         // opts.noSeller: the caller (operationDenied) judges order and sale ops itself, knowing the operation type.
         if (!(opts && opts.noSeller)) {
@@ -249,13 +248,13 @@ function operationDenied(role, opType, ops, ownStaffIds) {
 }
 
 // recordMutationsBatch is the spreadsheet import (ImportPreviewDialog is its only caller): the whole endpoint is the
-// importExport capability, then each item as a bulk write.
+// importExport capability, then each item as a mutation.
 function batchDenied(role, entity, items) {
     if (!can(role, "importExport")) return "importExport";
     const list = Array.isArray(items) ? items : [];
     for (const it of list) {
         const denied = isObject(it)
-            ? writeDenied(role, Object.assign({}, it, { kind: "mutation", entity: entity }), { bulk: true })
+            ? writeDenied(role, Object.assign({}, it, { kind: "mutation", entity: entity }))
             : "invalid-write";
         if (denied) return denied;
     }
