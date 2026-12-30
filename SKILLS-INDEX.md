@@ -223,3 +223,5 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 213: A strictly ordered queue needs an exit for every item, and every reader of "one item per record" must be rechecked
 - 214: A green CI does not test a dependency bump that no test ever loads
 - 215: A new field for the server must be traced through every client layer that rebuilds the payload
+- 216: A server rule that narrows who may write is a phone change too: list every screen that offers the refused write, and run every test suite before calling a slice green
+- 217: A "may not raise" gate must read every input that shapes the stored number, and a new refusal must be classified on the phone

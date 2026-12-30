@@ -24,6 +24,8 @@ function reset(role) {
     counted("applyMutationsBatchResult", "batch", { ok: true, results: [] });
     counted("applyOperationResult", "operation", { ok: true, results: [] });
     seedHappyPathAuth(mockState, { uid: UID, tenantId: HOME, role: role });
+    // RA2b-1: the caller's login sits on staff profile S-1 (what the seller binding reads for a staff token).
+    mockState.collections = { ["tenants/" + HOME + "/staff"]: [{ id: "S-1", data: { appUid: UID } }] };
 }
 
 let seq = 0;
@@ -56,10 +58,13 @@ test("HG-01 recordDelta: lowering stock is open to every role (a sale), raising 
 });
 const expect0 = expect;
 
-test("HG-02 recordDelta: a staff token cannot hide a raise next to a lowering, and other entities carry no stock rule", async () => {
+test("HG-02 recordDelta: a staff token cannot hide a raise next to a lowering; a delta on any entity but inventory and stock_batch is refused for EVERY role (RA2b-1, KNOWN-ISSUES 260)", async () => {
     reset("staff"); expect(await delta("inventory", { stock: -5, qtyReceived: 3 }), 403, "delta", "mixed");
-    reset("staff"); expect(await delta("order", { total: 5 }), 200, "delta", "order delta");
-    reset("staff"); expect(await delta("transaction", { amount: 5 }), 200, "delta", "transaction delta");
+    for (const role of ROLES) {
+        for (const entity of ["order", "transaction", "staff", "supplier"]) {
+            reset(role); expect(await delta(entity, { total: 5 }), 403, "delta", role + " " + entity + " delta");
+        }
+    }
 });
 
 test("HG-03 recordMutation stock_batch: staff may create the already-consumed repair batch (qty 0) and lower a batch, never create or raise stock", async () => {
@@ -80,9 +85,11 @@ test("HG-04 recordMutation inventory and staff docs: owner/admin only for every 
     }
 });
 
-test("HG-05 recordMutation order delete: owner, admin, manager yes; staff no; an order update is still open to staff (RA2b decides whose)", async () => {
+test("HG-05 recordMutation order delete: owner, admin, manager yes; staff no; a staff order update needs the caller's own order (seller binding, index.handlers.sellerBinding.test.js)", async () => {
     for (const role of ROLES) { reset(role); expect(await mutate("order", "delete", { a: 1 }, null), role === "staff" ? 403 : 200, "mutation", role); }
-    reset("staff"); expect(await mutate("order", "update", { a: 1 }, { a: 2 }), 200, "mutation", "staff order update");
+    reset("staff"); expect(await mutate("order", "update", { a: 1 }, { a: 2 }), 403, "mutation", "a staff update of an order with no seller");
+    reset("manager"); expect(await mutate("order", "update", { a: 1 }, { a: 2 }), 200, "mutation", "a manager may update any order");
+    reset("staff"); expect(await mutate("order", "update", { staffId: "S-1", status: "pending" }, { staffId: "S-1", status: "pending", notes: "x" }), 200, "mutation", "own pending order");
 });
 
 const addProductOps = () => [
@@ -101,8 +108,8 @@ const completionOps = () => [
     { kind: "delta", entity: "stock_batch", entityId: "B1", deltas: { qtyRemaining: -2 }, floors: { qtyRemaining: 0 }, clamps: {} },
     { kind: "mutation", entity: "stock_batch", entityId: "REPAIR-1", action: "create", before: null, after: { batchId: "REPAIR-1", qtyReceived: 1, qtyRemaining: 0 } },
     { kind: "delta", entity: "inventory", entityId: "PRD-1", deltas: { stock: -3 }, floors: { stock: 0 }, clamps: {} },
-    { kind: "mutation", entity: "order", entityId: "ORD-1", action: "update", before: { status: "pending" }, after: { status: "completed" } },
-    { kind: "mutation", entity: "transaction", entityId: "TX-1", action: "create", before: null, after: { txId: "TX-1" } }
+    { kind: "mutation", entity: "order", entityId: "ORD-1", action: "update", before: { staffId: "S-1", status: "pending" }, after: { staffId: "S-1", status: "completed" } },
+    { kind: "mutation", entity: "transaction", entityId: "TX-1", action: "create", before: null, after: { txId: "TX-1", kind: "sale", staffId: "S-1", orderId: "ORD-1" } }
 ];
 
 test("HG-06 recordOperation addProduct: owner and admin reach the write; manager and staff are 403", async () => {
@@ -156,14 +163,17 @@ test("HG-11 PRECEDENCE: no membership is 403 no-tenant-context, not role-not-all
     assert.equal(calls.mutation + calls.delta + calls.operation + calls.batch, 0);
 });
 
-test("HG-12 recordMutationsBatch (the import): staff always 403; manager may import orders and add/update products; a manager's import cannot carry staff docs or a product delete", async () => {
+test("HG-12 recordMutationsBatch (the import): staff always 403; manager may import orders but NO products (Q-RA2-1, 2026-12-09); a manager's import cannot carry staff docs or a product write", async () => {
     const one = (action) => [{ entityId: "X1", action: action, before: action === "create" ? null : { a: 1 }, after: action === "delete" ? null : { a: 2 } }];
     reset("staff"); expect(await batch("order", one("create")), 403, "batch", "staff orders");
     reset("staff"); expect(await batch("supplier", one("create")), 403, "batch", "staff suppliers");
-    for (const entity of ["order", "inventory", "supplier", "stock_batch", "transaction"]) {
+    for (const entity of ["order", "supplier", "stock_batch", "transaction"]) {
         reset("manager"); expect(await batch(entity, one("create")), 200, "batch", "manager " + entity);
     }
-    reset("manager"); expect(await batch("inventory", one("update")), 200, "batch", "manager updates products (open call KNOWN-ISSUES 188)");
+    for (const action of ["create", "update"]) {   // a batch product delete never reaches the role gate: the validator refuses it for everyone (cascade-delete-not-allowed)
+        reset("manager"); expect(await batch("inventory", one(action)), 403, "batch", "manager product import " + action);
+        for (const role of ["owner", "admin"]) { reset(role); expect(await batch("inventory", one(action)), 200, "batch", role + " product import " + action); }
+    }
     reset("manager"); expect(await batch("staff", one("update")), 403, "batch", "manager staff docs");
     reset("manager"); expect(await batch("removed_staff", one("create")), 403, "batch", "manager tombstone");
     reset("admin"); expect(await batch("staff", one("update")), 200, "batch", "admin staff docs");
@@ -185,9 +195,9 @@ test("HG-14 adjustOrder through the table: still owner/admin/manager only, with 
     for (const role of ROLES) { reset(role); expect(await operation("adjustOrder", ops()), role === "staff" ? 403 : 200, "operation", role); }
 });
 
-test("HG-15 createOrder stays open to every role (RA2b binds the seller); lock endpoints are untouched", async () => {
+test("HG-15 createOrder stays open to every role (a staff create must be sold by the caller: RA2b-1); lock endpoints are untouched", async () => {
     const ops = () => [{ kind: "mint", counter: "order", bind: "o" },
-        { kind: "mutation", entity: "order", entityId: "{{o}}", action: "create", before: null, after: { orderId: "{{o}}", status: "pending" } }];
+        { kind: "mutation", entity: "order", entityId: "{{o}}", action: "create", before: null, after: { orderId: "{{o}}", status: "pending", staffId: "S-1" } }];
     for (const role of ROLES) { reset(role); expect(await operation("createOrder", ops()), 200, "operation", role); }
 });
 

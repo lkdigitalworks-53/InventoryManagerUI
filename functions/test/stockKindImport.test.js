@@ -144,7 +144,7 @@ function apply(newStocked, kind) {
     const calls = [];
     const ctx = {
         _applying: false, _needsStockKind: newStocked > 0 && kind === "", _stockKind: kind, _readyRows: [{}], mode: "products",
-        busy: false, busyMessage: "", AuthService: { mayImportExport: true }, qsTr: () => ({ arg: () => "" }),
+        busy: false, busyMessage: "", allowed: true, qsTr: () => ({ arg: () => "" }),
         _effectiveCount: () => 1, InventoryStore: { upsertMany: (r, cb, k) => calls.push(k) }
     };
     vm.createContext(ctx);

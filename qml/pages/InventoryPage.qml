@@ -19,6 +19,8 @@ Item {
     property bool canViewFinancials: true
     // Import and export buttons (KNOWN-ISSUES 188). Default false: a page nobody wired shows neither.
     property bool canImportExport: false
+    // Import products is owner/admin only (Q-RA2-1); Export products follows canImportExport. Default false: a page nobody wired shows no Import.
+    property bool canImportProducts: false
 
     signal addProductClicked()
     signal restockClicked(string productId)
@@ -62,7 +64,7 @@ Item {
             IconActionButton {
                 variant: "glass"
                 iconName: "import"
-                visible: root.canImportExport
+                visible: root.canImportProducts
                 label: qsTr("Import products")
                 onClicked: root.importRequested()
             },

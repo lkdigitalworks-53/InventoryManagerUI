@@ -5853,3 +5853,25 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 6. A screen's "nothing picked" is often `""`, while the layer below treats only `undefined` as absent and refuses `""`. Convert at the call (`x || undefined`) and test the case where the question was never asked: there the mistake makes the whole action do nothing, with no error (PR #246 review).
 
 **The check:** `cd functions && node --test` is 2907/2907; `node --test test/stockKindImport.test.js` fails 2 cases when the `stockKind` line in `Gateway.recordMutations` is removed.
+## Skill 216: A server rule that narrows who may write is a phone change too: list every screen that offers the refused write, and run every test suite before calling a slice green
+
+**Why:** RA2b-1 refused staff writes to completed orders on the server. The order sheet still offered "Save changes" there, so a staff Save would have been parked; and a sheet opened while the order was still pending would have stayed busy, because the old refusal used a signal the sheet does not listen to. Separately, the first session ran only `functions/` tests and reported green while nine wiring tests under `.github/scripts` were red.
+
+**Rules:**
+1. For each new server refusal, find every control and every `DataModel` path that can send it. Make the screen view only, and refuse in `DataModel` on the signal that screen listens to.
+2. A view-only screen takes no edit lock.
+3. "Create only" plus "own seller" is not enough for a ledger row: also pin the ONE operation that may carry it. A legal-looking row through the single-write endpoint is a forged sale.
+4. Run both suites: `cd functions && node --test` and `node --test .github/scripts/__tests__/*.test.js`.
+5. A test harness that cuts function bodies out of QML must feed them the real expression (`allowed`), so a renamed guard fails loudly.
+6. Grep `test/e2e` for `secondIdToken` (the staff login). A test that used staff only as "some second user" must move to the admin token. The E2E step is one `&&` chain, so a QML failure hides every Node E2E result.
+
+**The check:** `cd functions && node --test` 2928/2928; `node --test .github/scripts/__tests__/*.test.js` 1263/1263.
+
+## Skill 217: A "may not raise" gate must read every input that shapes the stored number, and a new refusal must be classified on the phone
+
+**Why:** the RA2a raise gate looked at `deltas` only; `clamps` (stored when the result is below it) and the field name went unchecked, so staff could set any stock or price. Separately, the phone re-planned a 403 completion and ended by flagging it "out of stock".
+
+**Rules:**
+1. For a numeric gate, list every request field that can end up in the document (value, bound, field name, value type) and test each with a hostile value.
+2. Allow-list the field names a delta may touch; do not only block the ones you thought of.
+3. For every new server refusal, follow it into the client's rejection handler. A retry or re-plan loop must treat "who" errors as final.

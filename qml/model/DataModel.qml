@@ -160,6 +160,14 @@ Item {
             var wasCompleted = cur && cur.status === "completed"
             var toCompleted = fields.status === "completed"
 
+            // RA2b-1: the server refuses EVERY write to a completed order from a role without adjustOrders. Refuse here too, on
+            // the signal the detail sheet listens to (it may have been opened while the order was still pending), so nothing is
+            // queued that would only be parked.
+            if (wasCompleted && !_can("adjustOrders")) {
+                dispatcher.orderUpdateRefused(orderId, qsTr("This order is completed. Ask a manager to change it."))
+                return
+            }
+
             // If status is changing to "completed", route through the full
             // completion flow (stock validation + FIFO deduction + sales record).
             if (toCompleted) {
@@ -187,16 +195,8 @@ Item {
                 }
             } else if (wasCompleted && fields.status !== undefined) {
                 // Reverting a COMPLETED order back to pending/processing (or any
-                // non-completed status) reverses booked stock/FIFO/sale events —
-                // significant enough to gate the same way onAdjustOrder already
-                // does. Safe to add here without touching import: import's own
-                // field-update payload (OrdersStore.upsertMany's envelopeFields)
-                // never includes `status` at all, so it can never reach this
-                // branch regardless of who's running the import.
-                if (!_can("adjustOrders")) {
-                    dispatcher.errorOccurred("auth", "You do not have permission to reopen a completed order")
-                    return
-                }
+                // non-completed status) reverses booked stock/FIFO/sale events;
+                // the role gate for it is the completed-order refusal above.
                 // The completion deducted stock and booked sale events;
                 // reopening MUST reverse both or the inventory and the
                 // analysis reports permanently overcount (bug 1). This also
@@ -1072,6 +1072,18 @@ Item {
         }
         var op = open.plan.ops[rejection.opIndex]
         if (open.undo) { _revertPredicted(open.undo); open.undo = null }
+        // RA2b-1: the server refused WHO, not the stock. A re-plan gets the same answer, and the generic path would end by
+        // flagging the order "out of stock". The gate runs before the replay check, so never claim "nothing was saved";
+        // re-read instead.
+        if (rejection.error === "role-not-allowed" || rejection.error === "no-tenant-context") {
+            var refusal = rejection.error === "no-tenant-context" ? FailureCause.forAccess().text
+                    : qsTr("your account is not allowed to complete it. Ask a manager to check the order")
+            var queued = open.callback === null
+            _closeOpen(key)
+            _failCompletion(open.orderId, "Could not complete this order: " + refusal, false, open.callback, queued ? refusal : "")
+            OrdersStore.syncFromFirebase()
+            return
+        }
         // Someone else already completed it: the operation's job is done.
         if (rejection.conflict && op && op.entity === "order" && rejection.current && rejection.current.status === "completed") {
             OrdersStore.applyRemoteOrder(rejection.current)

@@ -168,8 +168,8 @@ test("V-6 a decrease carries a floor of 0 or more and NO clamp, on stock and on 
         const ops = (d) => d.entity === "inventory" ? [d, tx("tx-r1", "return"), orderOp()] : [d, stockDelta("PRD-001", 1), tx("tx-r1", "return"), orderOp()];
         refused(ops(make(-1, { floors: {} })), null, 0, field + ": no floor");
         refused(ops(make(-1, { floors: { [field]: -1 } })), null, 0, field + ": a negative floor");
-        refused(ops(make(-1, { floors: { [field]: "0" } })), null, 0, field + ": a floor that is not a number");
-        refused(ops(make(-1, { floors: { [field]: null } })), null, 0, field + ": a null floor");
+        refused(ops(make(-1, { floors: { [field]: "0" } })), "invalid-delta-bound", 0, field + ": a floor that is not a number");
+        refused(ops(make(-1, { floors: { [field]: null } })), "invalid-delta-bound", 0, field + ": a null floor");
         refused(ops(make(-1, { floors: { other: 0 } })), null, 0, field + ": a floor on another field");
         refused(ops(make(-1, { clamps: { [field]: 0 } })), null, 0, field + ": a clamp turns a refusal into a silent cut");
         validated(body(ops(make(-1, { floors: { [field]: 2 } }))));   // a floor above 0 is stricter, still fine

@@ -50,6 +50,7 @@ TestCase {
     }
 
     function cleanup() {
+        OrdersStore._resetPending = false   // a role refusal re-reads orders; a late answer must not clear a later test's list
         dm.dispatcher = null
         revertSpy.clear()
         AuthService.isOnline = false
@@ -360,6 +361,40 @@ TestCase {
         _answer(_key(1), _discarded)
         compare(InventoryStore.getById("SKU-1").stock, stockBefore, "nothing reverted twice")
         compare(_ops().length, 0)
+    }
+
+    // ── 8c. RA2b-1: a refused role is final (PR #247 review) ─────────────
+    // Before the fix it was re-planned maxReplans times and the order was then flagged "out of stock".
+
+    function test_role_refusal_is_not_replanned_and_does_not_mark_out_of_stock_data() {
+        return [{ tag: "role", code: "role-not-allowed" }, { tag: "membership", code: "no-tenant-context" }]
+    }
+    function test_role_refusal_is_not_replanned_and_does_not_mark_out_of_stock(data) {
+        AuthService.isOnline = true
+        var result = null
+        dm._tryCompleteOrder("ORD-ATOMIC-1", function(ok) { result = ok })
+
+        _answer(_key(1), { ok: false, error: data.code })
+
+        compare(result, false)
+        // Not re-sent, and no "out of stock" status write. (The list itself is being re-read, so it is not asserted.)
+        compare(OutboxStore.items.length, 0)
+        verify(dm.stockErrorMsg.indexOf("Could not complete this order: ") === 0, dm.stockErrorMsg)
+        verify(!dm._completingOrderIds["ORD-ATOMIC-1"], "guard released")
+        verify(!dm._openCompletions[_key(1)])
+    }
+
+    function test_role_refusal_of_a_queued_completion_reverts_and_announces_once() {
+        dm.dispatcher = testLogic
+        dm._tryCompleteOrder("ORD-ATOMIC-1", function(ok) {})   // offline: shown as done
+        compare(OrdersStore.orders[0].status, "completed")
+
+        _answer(_key(1), { ok: false, error: "role-not-allowed" })
+
+        compare(InventoryStore.getById("SKU-1").stock, 5, "the shown sale is undone")
+        compare(TransactionStore.entries.length, 0)
+        compare(OutboxStore.items.length, 0, "not re-sent, no status write")
+        compare(revertSpy.count, 1)
     }
 
     // ── 9. Replay with different local state ────────────────────────────

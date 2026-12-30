@@ -138,6 +138,15 @@ function validateDeltaRequest(body, entityCollections) {
         }
     }
 
+    // A bound is compared with, and a clamp is STORED as, the value sent: a string, null or array would land in the doc.
+    for (const bounds of [floors, clamps]) {
+        for (const field in bounds) {
+            if (typeof bounds[field] !== "number" || !isFinite(bounds[field])) {
+                return { ok: false, status: 400, error: "invalid-delta-bound" };
+            }
+        }
+    }
+
     const mv = MovementLogic.validateMovements(body.movements);
     if (!mv.ok) return mv;
     if (mv.movements.length > 0) {

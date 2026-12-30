@@ -19,6 +19,8 @@ trust a "covered" claim:
 
 ## Index, newest first
 
+- [2026-12-30 RA2b-1: staff seller binding and completed-order guard](2026-12-30-ra2b1-seller-binding-test-plan.md) (automated + on-device)
+
 | Date | Document | Branch / feature | What it is |
 |---|---|---|---|
 | 2026-12-30 | [`2026-12-30-p1-f4b-stock-kind-question-test-plan.md`](2026-12-30-p1-f4b-stock-kind-question-test-plan.md) | `feat/2026-12-30-p1-f4b-stock-kind-question` | P1 F4b: Add Product and import say what the starting stock is. Unit (QML, CI), functional Node against the real server, 2 e2e; 25 on-device steps (the only render check of the new control). |
