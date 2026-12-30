@@ -281,6 +281,6 @@ grep -rn "ActivityLog.record(" qml --include=*.qml | grep -v ActivityLog.qml | w
 
 ## 31. Update 2026-12-29 (outbox ordering: OB1 and KNOWN-ISSUES 268)
 - #239 (AO3b) is merged.
-- **Built (branch `fix/2026-12-29-ob1-outbox-ordering`):** writes of one record leave the outbox in queue order; merges only into the record's last item (plain and delta); a delete is never merged; the server refuses a non-object `after` for every entity (`invalid-after`); 270 (no merge into a possibly applied write). Design `specs/2026-12-29-ob1-outbox-ordering-design.md`. **Deploy the client first, functions second.**
-- **Owner answers 2026-12-29:** Q5 = every entity, after a caller audit (done); 270 = fix, keep the parked merge (done).
+- **Built (branch `fix/2026-12-29-ob1-outbox-ordering`):** writes of one record leave the outbox in queue order; merges only into the record's last item (plain and delta); a delete is never merged; the server refuses a non-object `after` for every entity (`invalid-after`); 280 (no merge into a possibly applied write). Design `specs/2026-12-29-ob1-outbox-ordering-design.md`. **Deploy the client first, functions second.**
+- **Owner answers 2026-12-29:** Q5 = every entity, after a caller audit (done); 280 = fix, keep the parked merge (done).
 - **Next (arc order):** `_reverseCompletedOrder`, `completeImportedOrder`, step 4 (import chunking). AO4 and AP4 device passes are the owner's. P1 arc: IM1.

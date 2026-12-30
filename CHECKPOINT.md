@@ -10,13 +10,13 @@
 - [x] 3. Client: merge rules + drain order + QML tests (commit).
 - [x] 4. Server: `invalid-after` + Node tests (commit; deploy client first).
 - [x] 5. Docs, test plan, wiring guard.
-- [x] 6. PR #243. First run: Rules and E2E red, same as `main` (unpinned firebase-tools, KNOWN-ISSUES 273). Pinned; QML, Functions, Rules, E2E green on the pin commit.
+- [x] 6. PR #243. First run: Rules and E2E red, same as `main` (unpinned firebase-tools, KNOWN-ISSUES 276). Pinned; QML, Functions, Rules, E2E green on the pin commit.
 
-Owner answers: Q5 every entity; 270 fix, keep parked merge.
+Owner answers: Q5 every entity; 280 fix, keep parked merge.
 
 Node at this point: functions 2872/2872, CI scripts 1258/1258. QML and E2E only in CI. Not built or run.
-Found, not fixed: KNOWN-ISSUES 271, 272.
-- [x] 7. KNOWN-ISSUES 270 and Q5 built. Node: functions 2874/2874, CI scripts 1258/1258. CI result: see PR #243.
+Found, not fixed: KNOWN-ISSUES 281, 282.
+- [x] 7. KNOWN-ISSUES 280 and Q5 built. Node: functions 2874/2874, CI scripts 1258/1258. CI result: see PR #243.
 
 ## Next
 1. Owner: review PR #243, device steps in the test plan. Merging deploys functions: have the new client build ready first.

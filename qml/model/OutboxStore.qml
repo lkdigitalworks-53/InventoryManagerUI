@@ -160,7 +160,7 @@ QtObject {
         _markDispatched(item.requestId)
     }
 
-    // KNOWN-ISSUES 270: saved with the item, because _inFlightKeys dies with the app. A write that
+    // KNOWN-ISSUES 280: saved with the item, because _inFlightKeys dies with the app. A write that
     // left the device may be applied even though no answer (or failure) was ever recorded.
     function _markDispatched(requestId) {
         var arr = items.slice()

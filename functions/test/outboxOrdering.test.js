@@ -81,7 +81,7 @@ test("OB1: a delta never merges across a queued edit, operation or delete; adjac
     assert.equal(o.items[0].deltas.stock, -3);
 });
 
-test("270: nothing merges into a write that may already be applied, and the newer edit survives", () => {
+test("280: nothing merges into a write that may already be applied, and the newer edit survives", () => {
     const sentThenKilled = (o, it) => { o.markInFlight(it); o._inFlightKeys = {}; };
     const lostReply = (o, it) => { o.markInFlight(it); o.clearInFlight(it); backOff(o, it.requestId); };
     const retried = (o, it) => { lostReply(o, it); o.items = o.items.map((i) => Object.assign({}, i, { attempts: 0 })); };
@@ -95,7 +95,7 @@ test("270: nothing merges into a write that may already be applied, and the newe
     }
 });
 
-test("270: a parked (refused) write still absorbs a correction", () => {
+test("280: a parked (refused) write still absorbs a correction", () => {
     const o = store(); o.markInFlight(edit(o, "a")); o._inFlightKeys = {}; park(o, "a"); edit(o, "b");
     assert.equal(ids(o.items), "a");
     assert.equal(o.items[0].after.v, "b");
