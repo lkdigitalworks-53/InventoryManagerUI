@@ -834,7 +834,7 @@ BottomSheet {
                                         "Import: overwrite")
                 }
                 _finishApply(counts, 0)
-            }, root._stockKind)
+            }, _stockKind)
         } else {
             OrdersStore.upsertMany(_readyRows, function(counts) {
                 busy = false

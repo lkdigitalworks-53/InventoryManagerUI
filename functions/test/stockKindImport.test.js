@@ -115,5 +115,5 @@ test("IMP-6 the preview: default 'already had', reset for every file, shown only
     assert.match(DLG, /mode === "products" \? ImportMath\.countNewStockedRows\(_readyRows\) : 0/);
     assert.match(extractFunction("pages/ImportPreviewDialog.qml", "importFromUserPath"), /_stockKind = "opening"/);
     assert.match(DLG, /StockKindChoice \{[\s\S]{0,120}visible: root\._newStocked > 0[\s\S]{0,200}value: root\._stockKind[\s\S]{0,100}root\._stockKind = kind/);
-    assert.match(DLG, /\}, root\._stockKind\)/);
+    assert.match(DLG, /\}, _stockKind\)/);
 });

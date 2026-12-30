@@ -1326,6 +1326,46 @@ test("F4a: a bad stock kind is 400 invalid-stock-kind with nothing written; a cl
     } finally { await f4Wipe(); }
 });
 
+// ── P1 F4b (CI-only, written against the emulator, not run in the sandbox): the two shapes the app now sends ──
+test("F4b: an addProduct operation that says opening derives ONE opening row; a replay adds none", async () => {
+    const productBefore = await read(PRODUCT_COUNTER);
+    const batchBefore = await counterSnapshot();
+    const key = "addProduct:opE2E-f4b";
+    let r = null;
+    try {
+        const body = addProductOp(key);
+        body.ops[2].stockKind = "opening";
+        r = await post(body);
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        const row = await read("stock_movements/" + key + "~2~m0");
+        assert.deepEqual([row.kind, row.qty, row.productId, row.derived], ["opening", 4, r.body.results[0].id, true]);
+        const again = await post(body);
+        assert.equal(again.body.idempotentReplay, true);
+        assert.equal(await read("stock_movements/" + key + "~2~m1"), null);
+    } finally {
+        await db.doc(T + "stock_movements/" + key + "~2~m0").delete();
+        await wipeAddProduct(r, productBefore, batchBefore);
+    }
+});
+
+test("F4b: an import batch books each create by its stockKind (opening, receipt)", async () => {
+    const req = "req-opE2E-f4b-batch";
+    const item = (id, stockKind) => ({ entityId: id, action: "create", before: null, after: { productId: id, name: id, stock: 6 }, stockKind: stockKind });
+    const ids = ["opE2E-f4b-open", "opE2E-f4b-bought"];
+    try {
+        const r = await post({ entity: "inventory", requestId: req, items: [item(ids[0], "opening"), item(ids[1], "receipt")] }, undefined, "/recordMutationsBatch");
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        assert.equal((await read("stock_movements/" + req + ":" + ids[0] + "~m0")).kind, "opening");
+        assert.equal((await read("stock_movements/" + req + ":" + ids[1] + "~m0")).kind, "receipt");
+    } finally {
+        for (const id of ids) {
+            await db.doc(T + "inventory/" + id).delete();
+            await db.doc(T + "stock_movements/" + req + ":" + id + "~m0").delete();
+            await db.doc(T + "audit_log/" + req + ":" + id).delete();
+        }
+    }
+});
+
 // RA2a (CI-only, written against the emulator, not run in the sandbox): the server role table on the real endpoints. fixture.secondIdToken is
 // the seeded STAFF member, fixture.adminIdToken the seeded ADMIN. A refusal is 403 role-not-allowed with the document untouched and no audit row.
 test("RA2a: a staff token cannot raise stock (recordDelta, a restock operation, a stock_batch create above zero); it can still lower stock in a sale", async () => {
