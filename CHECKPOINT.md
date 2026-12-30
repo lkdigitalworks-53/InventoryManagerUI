@@ -7,7 +7,7 @@
 
 - [x] 1. Read STATUS, `_reverseCompletedOrder`, server op rules.
 - [x] 2. Design: `docs/superpowers/specs/2026-12-30-reopen-order-atomic-operation-design.md`.
-- [ ] 3. Tests first (Node), then `checkReopenOrder`, role gate, FailureCause code.
+- [x] 3. Tests first (red 20/21), `checkReopenOrder`, role gate, FailureCause code. Node 2938/2938, 33/33 mutants.
 - [ ] 4. Handler role tests, emulator e2e cases.
 - [ ] 5. Docs: test plan, KNOWN-ISSUES, STATUS, Skill, AGENTS, README.
 - [ ] 6. PR, CI result.

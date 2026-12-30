@@ -184,8 +184,8 @@ test("SRP-16 writeDenied for an unknown role is denied wherever a rule exists (f
 
 // ---- operationDenied ----
 
-test("SRP-17 the operation types: addProduct needs manageInventory, restock needs restock, adjustOrder needs adjustOrders; completeOrder and createOrder have no type rule", () => {
-    assert.deepEqual(plain(SRV.OP_TYPE_CAPABILITY), { addProduct: "manageInventory", restock: "restock", adjustOrder: "adjustOrders" });
+test("SRP-17 the operation types: addProduct needs manageInventory, restock needs restock, adjustOrder and reopenOrder need adjustOrders; completeOrder and createOrder have no type rule", () => {
+    assert.deepEqual(plain(SRV.OP_TYPE_CAPABILITY), { addProduct: "manageInventory", restock: "restock", adjustOrder: "adjustOrders", reopenOrder: "adjustOrders" });
     const none = [];
     for (const role of ROLES) {
         assert.equal(SRV.operationDenied(role, "addProduct", none), role === "owner" || role === "admin" ? null : "manageInventory", role);
@@ -403,7 +403,7 @@ test("SRP-29 monkey: operationDenied and batchDenied survive 5000 random shapes,
     let seed = 7;
     const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296;
     const junk = [undefined, null, 0, 1, "", "x", [], {}, [null], [{}], [{ kind: "mint" }], [{ kind: "delta" }], [{ kind: "mutation", entity: 5 }], { length: 3 }, () => 1];
-    const types = ["addProduct", "restock", "adjustOrder", "completeOrder", "createOrder", "constructor", "", undefined, null, 4];
+    const types = ["addProduct", "restock", "adjustOrder", "reopenOrder", "completeOrder", "createOrder", "constructor", "", undefined, null, 4];
     for (let n = 0; n < 5000; ++n) {
         const role = ROLES.concat(BAD_ROLES)[Math.floor(rnd() * (ROLES.length + BAD_ROLES.length))];
         const r1 = SRV.operationDenied(role, types[Math.floor(rnd() * types.length)], junk[Math.floor(rnd() * junk.length)]);
