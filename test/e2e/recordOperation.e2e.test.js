@@ -1389,3 +1389,21 @@ test("RA2a: a staff token cannot edit a product, write a staff doc, delete an or
     assert.equal((await read("inventory/opE2E-ra-prd2")).price, 7);
     await db.doc(T + "audit_log/opE2E-ra-m5").delete().catch(() => {});
 });
+
+// PR #243 review: the two wire answers the client's queue depends on.
+test("OB1: a non-delete whose after is not an object is 400 invalid-after with nothing written", async () => {
+    const prod = { productId: "opE2E-ob1-prd", name: "Kept", stock: 4 };
+    await seed("inventory/opE2E-ob1-prd", prod);
+    const r = await post({ entity: "inventory", entityId: "opE2E-ob1-prd", action: "update", requestId: "opE2E-ob1-m1",
+        before: prod, after: null, clientTimestamp: "2026-12-30T10:00:00.000Z" }, null, "/recordMutation");
+    assert.equal(r.status, 400, JSON.stringify(r.body));
+    assert.equal(r.body.error, "invalid-after");
+    assert.deepEqual(await read("inventory/opE2E-ob1-prd"), prod);
+});
+
+test("OB1: a bad token on recordDelta is 401 ok:false (the client must keep the delta queued)", async () => {
+    const r = await post({ entity: "inventory", entityId: "opE2E-ob1-prd", deltas: { stock: -1 }, requestId: "opE2E-ob1-d1" },
+        "not-a-token", "/recordDelta");
+    assert.equal(r.status, 401, JSON.stringify(r.body));
+    assert.deepEqual(r.body, { ok: false, error: "invalid-token" });
+});

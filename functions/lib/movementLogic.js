@@ -176,17 +176,22 @@ function deriveForMutation(action, before, after, stockReason, stockKind) {
 // `stockReason` of a whole-record mutation. Typed wherever it appears (a non-string or one over MAX_REASON is
 // 400 invalid-movement-reason); ENFORCED only for an inventory `update` whose `after` is an object and whose stock
 // goes DOWN: then it needs MIN_REASON_LENGTH visible characters (400 movement-reason-required, T8/T12). Every
-// other shape (create, delete, opening_balance, `after: null`, another entity, a stock that did not go down) keeps
+// other shape (create, delete, opening_balance, another entity, a stock that did not go down) keeps
 // the reason or drops it and is never refused over it: a label must not lose a queued write. Returns
 // { ok: true, stockReason } (a trimmed string, or undefined when the shape cannot carry one) or { ok: false, ... }.
+// OB1 (Q5): it also refuses, for EVERY entity, a non-delete whose `after` is not a plain object (400 invalid-after):
+// both validators write `after || {}`, so such a call empties (or creates an empty) record. Every single,
+// batch and operation mutation passes through here.
 function checkStockReason(entity, action, before, after, raw) {
+    if (action !== "delete"
+            && (after === null || typeof after !== "object" || Array.isArray(after)))
+        return _fail("invalid-after");
     let reason = "";
     if (raw !== undefined && raw !== null) {
         if (typeof raw !== "string" || raw.length > MAX_REASON) return _fail("invalid-movement-reason");
         reason = raw.trim();
     }
-    const carries = entity === "inventory" && action === "update"
-        && after !== null && typeof after === "object" && !Array.isArray(after);
+    const carries = entity === "inventory" && action === "update";
     if (!carries) return { ok: true, stockReason: undefined };
     if (stockOf(after) - stockOf(before) < -EPSILON && visibleLength(reason) < MIN_REASON_LENGTH)
         return _fail("movement-reason-required");
