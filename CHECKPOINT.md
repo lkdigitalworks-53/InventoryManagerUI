@@ -5,7 +5,7 @@
 **Previous checkpoint:** `docs/superpowers/specs/2026-12-30-p1-f4a-merged-prev-CHECKPOINT.md`.
 **Resume:** nothing left to build. Read the CI result of the head, then the owner's review / device results.
 
-**Other open work (do not duplicate):** PR #243 (OB1 outbox ordering), branch `feat/2026-12-08-ra2b-seller-binding` (RA2b-1, touches `ImportPreviewDialog.qml`). Both collide with this PR on docs (CHECKPOINT, KNOWN-ISSUES numbers, Skill numbers): the later merge renumbers. This PR used KNOWN-ISSUES 280-284 and Skill 212.
+**Other open work (do not duplicate):** PR #243 (OB1 outbox ordering), branch `feat/2026-12-08-ra2b-seller-binding` (RA2b-1, touches `ImportPreviewDialog.qml`). Both collide with this PR on docs (CHECKPOINT, KNOWN-ISSUES numbers, Skill numbers): the later merge renumbers. This PR used KNOWN-ISSUES 280-285 and Skill 212.
 
 ## Steps
 - [x] 1. State check, design (import path: `Gateway.recordMutations` dropped `stockKind`).
