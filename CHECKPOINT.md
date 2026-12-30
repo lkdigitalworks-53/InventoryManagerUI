@@ -10,7 +10,7 @@
 - [x] 3. Tests first (red 20/21), `checkReopenOrder`, role gate, FailureCause code. Node 2938/2938, 33/33 mutants.
 - [x] 4. Handler role tests, emulator e2e cases (CI only).
 - [x] 5. Docs: test plan, KNOWN-ISSUES 289-293, STATUS 32, Skill 214, AGENTS, README.
-- [ ] 6. PR, CI result.
+- [x] 6. PR #248. CI on `1312a09`: 6802/6802 (QML 3595, Functions 2938, Rules 129, E2E 140).
 
 ## Next
 1. Owner: review the PR; answer Q-RV-1 (offline/conflict) and Q-RV-3 (reason on reopen), design section 6.

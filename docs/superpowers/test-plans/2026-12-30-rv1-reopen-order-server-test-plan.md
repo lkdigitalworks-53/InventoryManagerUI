@@ -46,3 +46,6 @@ Prerequisites: P1 owner signed in on the dev tenant. P2 Firestore console open o
 
 ### Not testable on device until RV3
 The app's use of `reopenOrder`, its offline and conflict wording.
+
+## 8. CI result
+PR #248 @ `1312a09`: all green, 6802/6802 (QML 3595, Functions 2938, Rules 129, E2E 140 including the three new cases).
