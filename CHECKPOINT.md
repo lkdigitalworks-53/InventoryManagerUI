@@ -9,7 +9,7 @@
 - [x] 3. Consumer: only `firebase-admin` `cert()`. Differential test clean.
 - [x] 4. Fixes: `nodeForgeCredential.test.js`, floor raised to 1.6.0. Functions 2922/2922, scripts 1262/1262 (after merging `main`).
 - [x] 5. Docs: test plan, README, AGENTS, Skill 214, KNOWN-ISSUES 289.
-- [ ] 6. Push, CI green on the new head.
+- [x] 6. Pushed. CI all green on `555e79c` (QML, Functions, Rules, E2E); PR mergeable. Verdict: merge.
 
 ## Next
 - Owner: merge #245, approve deploy, run the on-device plan.
