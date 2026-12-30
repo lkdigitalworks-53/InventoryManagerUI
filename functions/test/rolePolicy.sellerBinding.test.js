@@ -60,12 +60,14 @@ test("RB-05 orderWriteDenied inside a completion: the update must complete the c
     assert.equal(RP.orderWriteDenied("staff", own, cre(ord("S-1", "pending")), "completeOrder"), "completedOrder", "a completion only updates");
 });
 
-test("RB-06 orderWriteDenied create: own seller, never straight into completed; delete is not this rule's business", () => {
+test("RB-06 orderWriteDenied create: only inside createOrder, own seller, never straight into completed; delete is not this rule's business", () => {
     const own = ["S-1"];
-    assert.equal(RP.orderWriteDenied("staff", own, cre(ord("S-1", "pending")), "mutation"), null);
-    assert.equal(RP.orderWriteDenied("staff", own, cre(ord("S-2", "pending")), "mutation"), "sellerBinding");
-    assert.equal(RP.orderWriteDenied("staff", own, cre(ord("S-1", "completed")), "mutation"), "completedOrder");
-    assert.equal(RP.orderWriteDenied("staff", own, cre(ord(undefined, "pending")), "mutation"), "sellerBinding");
+    assert.equal(RP.orderWriteDenied("staff", own, cre(ord("S-1", "pending")), "createOrder"), null);
+    for (const via of ["mutation", undefined, "x"]) assert.equal(RP.orderWriteDenied("staff", own, cre(ord("S-1", "pending")), via), "orderOp", String(via));
+    assert.equal(RP.orderWriteDenied("staff", own, cre(ord("S-1", "pending")), "completeOrder"), "completedOrder");
+    assert.equal(RP.orderWriteDenied("staff", own, cre(ord("S-2", "pending")), "createOrder"), "sellerBinding");
+    assert.equal(RP.orderWriteDenied("staff", own, cre(ord("S-1", "completed")), "createOrder"), "completedOrder");
+    assert.equal(RP.orderWriteDenied("staff", own, cre(ord(undefined, "pending")), "createOrder"), "sellerBinding");
     assert.equal(RP.orderWriteDenied("staff", own, { kind: "mutation", entity: "order", action: "delete", before: ord("S-9", "completed"), after: null }, "mutation"), null);
 });
 
@@ -87,22 +89,24 @@ test("RB-08 a role with both capabilities is never touched by orderWriteDenied; 
     for (const junk of [undefined, null, 0, "x", []]) assert.equal(RP.orderWriteDenied("staff", ["S-1"], junk, "mutation"), null, JSON.stringify(junk));
 });
 
-test("RB-09 transactionWriteDenied: a bound role writes a sale row sold by itself, create only; inside a completion also for THAT order", () => {
+test("RB-09 transactionWriteDenied: a bound role writes a sale row ONLY inside a completion, sold by itself, create only, for THAT order", () => {
     const own = ["S-1"];
     const tx = (over, extra) => Object.assign({ kind: "mutation", entity: "transaction", entityId: "T1", action: "create", before: null, after: Object.assign({ kind: "sale", staffId: "S-1", orderId: "O1" }, over || {}) }, extra || {});
-    assert.equal(RP.transactionWriteDenied("staff", own, tx()), null);
-    assert.equal(RP.transactionWriteDenied("staff", own, tx(), "O1"), null);
-    assert.equal(RP.transactionWriteDenied("staff", own, tx(), "O2"), "transactionShape");
-    assert.equal(RP.transactionWriteDenied("staff", own, tx({ kind: "return" })), "transactionShape");
-    assert.equal(RP.transactionWriteDenied("staff", own, tx({ kind: undefined })), "transactionShape");
-    assert.equal(RP.transactionWriteDenied("staff", own, tx({ staffId: "S-2" })), "sellerBinding");
-    assert.equal(RP.transactionWriteDenied("staff", own, tx({ staffId: "" })), "sellerBinding");
-    assert.equal(RP.transactionWriteDenied("staff", own, tx({}, { action: "update", before: { kind: "sale" } })), "transactionShape");
-    assert.equal(RP.transactionWriteDenied("staff", own, tx({}, { action: "delete", after: null })), "transactionShape");
-    assert.equal(RP.transactionWriteDenied("staff", own, tx({}, { before: { kind: "sale" } })), "transactionShape", "a create that claims a before");
-    assert.equal(RP.transactionWriteDenied("staff", own, tx({}, { after: null })), "transactionShape");
-    assert.equal(RP.transactionWriteDenied("staff", [], tx()), "sellerLink");
-    for (const role of ["owner", "admin", "manager"]) assert.equal(RP.transactionWriteDenied(role, [], tx({ kind: "return", staffId: "x" }, { action: "delete" })), null, role);
+    const run = (item, via, orderId) => RP.transactionWriteDenied("staff", own, item, via || "completeOrder", orderId === undefined ? "O1" : orderId);
+    assert.equal(run(tx()), null);
+    for (const via of ["mutation", "createOrder", "x"]) assert.equal(run(tx(), via), "transactionShape", "a sale row outside a completion: " + via);
+    assert.equal(run(tx(), "completeOrder", "O2"), "transactionShape");
+    assert.equal(RP.transactionWriteDenied("staff", own, tx(), "completeOrder"), "transactionShape", "no completed order to match");
+    assert.equal(run(tx({ kind: "return" })), "transactionShape");
+    assert.equal(run(tx({ kind: undefined })), "transactionShape");
+    assert.equal(run(tx({ staffId: "S-2" })), "sellerBinding");
+    assert.equal(run(tx({ staffId: "" })), "sellerBinding");
+    assert.equal(run(tx({}, { action: "update", before: { kind: "sale" } })), "transactionShape");
+    assert.equal(run(tx({}, { action: "delete", after: null })), "transactionShape");
+    assert.equal(run(tx({}, { before: { kind: "sale" } })), "transactionShape", "a create that claims a before");
+    assert.equal(run(tx({}, { after: null })), "transactionShape");
+    assert.equal(RP.transactionWriteDenied("staff", [], tx(), "completeOrder", "O1"), "sellerLink");
+    for (const role of ["owner", "admin", "manager"]) assert.equal(RP.transactionWriteDenied(role, [], tx({ kind: "return", staffId: "x" }, { action: "delete" }), "mutation"), null, role);
 });
 
 test("RB-10 operationDenied completeOrder for a bound role: exactly one order op, an own completion, own sale rows of that order", () => {
@@ -128,6 +132,8 @@ test("RB-11 operationDenied createOrder for a bound role: its order create must 
     assert.equal(RP.operationDenied("staff", "createOrder", [mint, cre(ord("S-2", "pending"))], own), "sellerBinding");
     assert.equal(RP.operationDenied("staff", "createOrder", [mint, cre(ord("S-1", "completed"))], own), "completedOrder");
     assert.equal(RP.operationDenied("staff", "createOrder", [mint], own), null);
+    const row = { kind: "mutation", entity: "transaction", entityId: "T1", action: "create", before: null, after: { kind: "sale", staffId: "S-1", orderId: "O1" } };
+    assert.equal(RP.operationDenied("staff", "createOrder", [mint, cre(ord("S-1", "pending")), row], own), "transactionShape", "no sale row rides on a create");
     // a synthetic type with no capability: only a type unknown to the table reaches the order-op rule for a bound role
     assert.equal(RP.operationDenied("staff", "somethingElse", [cre(ord("S-1", "pending"))], own), "orderOp");
     assert.equal(RP.operationDenied("manager", "somethingElse", [cre(ord("S-9", "completed"))], []), null);
@@ -147,13 +153,13 @@ test("RB-13 every reason the new rules answer with is listed in RB_REASONS (the 
     const seen = new Set();
     const own = ["S-1"];
     const stat = ["pending", "completed"], who = ["S-1", "S-2", undefined];
-    for (const via of ["mutation", "completeOrder"]) for (const ids of [own, [], ["a", "b"]]) for (const action of ["create", "update", "delete"])
+    for (const via of ["mutation", "createOrder", "completeOrder"]) for (const ids of [own, [], ["a", "b"]]) for (const action of ["create", "update", "delete"])
         for (const bs of who) for (const as of who) for (const bst of stat) for (const ast of stat) for (const hasB of [true, false]) for (const hasA of [true, false]) {
             const r = RP.orderWriteDenied("staff", ids, { kind: "mutation", entity: "order", action: action, before: hasB ? ord(bs, bst) : null, after: hasA ? ord(as, ast) : null }, via);
             if (r) seen.add(r);
         }
     for (const k of ["sale", "return", undefined]) for (const sid of ["S-1", "S-2"]) for (const action of ["create", "update"]) for (const ids of [own, []]) {
-        const r = RP.transactionWriteDenied("staff", ids, { entity: "transaction", action: action, before: null, after: { kind: k, staffId: sid, orderId: "O1" } }, "O2");
+        const r = RP.transactionWriteDenied("staff", ids, { entity: "transaction", action: action, before: null, after: { kind: k, staffId: sid, orderId: "O1" } }, "completeOrder", "O2");
         if (r) seen.add(r);
     }
     seen.add(RP.writeDenied("manager", { kind: "delta", entity: "order", deltas: {} }));
@@ -171,7 +177,7 @@ function oracle(role, own, item, via) {
     if (via === "completeOrder" && item.action !== "update") return "completedOrder";
     if (!(Array.isArray(own) && own.length === 1 && typeof own[0] === "string" && own[0] !== "")) return "sellerLink";
     const me = own[0];
-    if (item.action === "create") return item.after.staffId !== me ? "sellerBinding" : item.after.status === "completed" ? "completedOrder" : null;
+    if (item.action === "create") return via !== "createOrder" ? "orderOp" : item.after.staffId !== me ? "sellerBinding" : item.after.status === "completed" ? "completedOrder" : null;
     if (!item.before) return "orderBefore";
     if (item.before.staffId !== me || item.after.staffId !== item.before.staffId) return "sellerBinding";
     if (item.before.status === "completed") return "completedOrder";
@@ -189,7 +195,7 @@ test("RB-14 monkey: 40000 seeded random order writes agree with an independent o
     for (let n = 0; n < 40000; ++n) {
         const doc = () => (rnd() < 0.1 ? pick([null, undefined, 5, "x", [], {}]) : ord(pick(sellers), pick(status)));
         const item = { kind: "mutation", entity: "order", action: pick(["create", "update", "delete", undefined, "nope"]), before: doc(), after: doc() };
-        const role = pick(roles), via = pick(["mutation", "completeOrder"]), idl = pick(ids);
+        const role = pick(roles), via = pick(["mutation", "createOrder", "completeOrder"]), idl = pick(ids);
         const asObj = (d) => (d !== null && typeof d === "object" && !Array.isArray(d) ? d : null);
         const norm = Object.assign({}, item, { before: asObj(item.before), after: asObj(item.after) });
         if (item.action !== "create" && item.action !== "update" && item.action !== "delete") {

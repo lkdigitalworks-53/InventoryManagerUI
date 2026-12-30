@@ -75,8 +75,14 @@ test("SB-02 completed-order guard on recordMutation: staff cannot change a compl
     reset("staff"); expect(await mutate("order", "update", ord("S-1", "pending"), ord("S-1", "out of stock")), 200, "mutation", "any other status is still the seller's own edit");
 });
 
-test("SB-03 recordMutation order create: a staff token creates only its own order, never straight into completed; delete stays deleteOrders", async () => {
-    reset("staff"); expect(await mutate("order", "create", null, ord("S-1", "pending")), 200, "mutation", "own create");
+const createOp = (after) => operation("createOrder", [{ kind: "mint", counter: "order", bind: "o" },
+    { kind: "mutation", entity: "order", entityId: "{{o}}", action: "create", before: null, after: Object.assign({}, after, { orderId: "{{o}}" }) }]);
+
+test("SB-03 order create: a staff token creates only its own order, only through createOrder, never straight into completed; delete stays deleteOrders", async () => {
+    reset("staff"); expect(await createOp(ord("S-1", "pending")), 200, "operation", "own create");
+    reset("staff"); expect(await createOp(ord("S-2", "pending")), 403, "operation", "create op for a colleague");
+    reset("staff"); expect(await createOp(ord("S-1", "completed")), 403, "operation", "create op already completed");
+    reset("staff"); expect(await mutate("order", "create", null, ord("S-1", "pending")), 403, "mutation", "own create outside createOrder (picks its own id)");
     reset("staff"); expect(await mutate("order", "create", null, ord("S-2", "pending")), 403, "mutation", "create for a colleague");
     reset("staff"); expect(await mutate("order", "create", null, ord("S-1", "completed")), 403, "mutation", "create already completed");
     reset("staff"); expect(await mutate("order", "delete", ord("S-1", "pending"), null), 403, "mutation", "delete");
@@ -172,13 +178,14 @@ test("SB-11 no other operation type carries an order or a sale row for a staff t
     }
 });
 
-test("SB-12 sale rows through recordMutation: a staff token writes only a sale sold by itself; a return, another seller's row and any update or delete are 403", async () => {
+test("SB-12 sale rows: a staff token writes none outside a completion (own or not); owner, admin, manager write any ledger row", async () => {
     const tx = (over) => Object.assign({ txId: "TX-1", kind: "sale", staffId: "S-1", orderId: "ORD-1" }, over || {});
-    reset("staff"); expect(await mutate("transaction", "create", null, tx(), "TX-1"), 200, "mutation", "own sale");
+    reset("staff"); expect(await mutate("transaction", "create", null, tx(), "TX-1"), 403, "mutation", "own sale with no order behind it");
     reset("staff"); expect(await mutate("transaction", "create", null, tx({ kind: "return" }), "TX-1"), 403, "mutation", "a return");
     reset("staff"); expect(await mutate("transaction", "create", null, tx({ staffId: "S-2" }), "TX-1"), 403, "mutation", "a colleague's sale");
     reset("staff"); expect(await mutate("transaction", "update", tx(), tx({ amount: 1 }), "TX-1"), 403, "mutation", "update a ledger row");
     reset("staff"); expect(await mutate("transaction", "delete", tx(), null, "TX-1"), 403, "mutation", "delete a ledger row");
+    reset("staff"); expect(await operation("completeOrder", completion()), 200, "operation", "the sale row inside its completion");
     for (const role of ["owner", "admin", "manager"]) { reset(role); expect(await mutate("transaction", "create", null, tx({ kind: "return", staffId: "S-2" }), "TX-1"), 200, "mutation", role + " writes any ledger row"); }
 });
 
@@ -199,7 +206,7 @@ test("SB-14 recordDelta names stock or a batch and nothing else, for EVERY role 
     }
 });
 
-test("SB-15 monkey: 400 random staff order and sale bodies never 500 and write exactly when they are the caller's own non-completed order or own sale", async () => {
+test("SB-15 monkey: 400 random staff order and sale bodies never 500 and write exactly when they are an update of the caller's own non-completed order (a create outside createOrder never writes)", async () => {
     let seed = 20261209;
     const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
     const pick = (a) => a[Math.floor(rnd() * a.length)];
@@ -216,7 +223,7 @@ test("SB-15 monkey: 400 random staff order and sale bodies never 500 and write e
         const res = await mutate("order", action, action === "create" ? null : b, a);
         assert.ok(res.statusCode === 200 || res.statusCode === 403 || res.statusCode === 400, "status " + res.statusCode + " " + JSON.stringify(jsonBody(res)));
         const ok = action === "create"
-            ? a.staffId === "S-1" && a.status !== "completed"
+            ? false
             : b.staffId === "S-1" && a.staffId === b.staffId && b.status !== "completed" && a.status !== "completed";
         if (res.statusCode === 400) continue;   // the validator's own shape rule (e.g. a status the order doc may not carry)
         assert.equal(res.statusCode === 200, ok, JSON.stringify([action, b, a]));

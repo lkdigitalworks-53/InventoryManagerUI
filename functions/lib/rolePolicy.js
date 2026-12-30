@@ -145,9 +145,10 @@ function ownSellerId(ownStaffIds) {
 
 const isOwn = (value, own) => typeof value === "string" && value !== "" && value === own;
 
-// One order write, for a role the rules above apply to. `via` is "mutation" (recordMutation, or a mutation op in an operation
-// other than completeOrder) or "completeOrder" (the order op inside a completeOrder operation, the only place a bound role may
-// move an order to completed). Delete is decided by `deleteOrders`, not here. Returns the reason or null.
+// One order write, for a role the rules above apply to. `via` says where the write sits: "createOrder" or "completeOrder" (inside
+// that operation) or "mutation" (anything else). A bound role creates an order ONLY inside createOrder, which mints the id on the
+// server (a create through recordMutation could squat on ids the counter will hand out), and completes one ONLY inside
+// completeOrder. The phone sends nothing else. Delete is decided by `deleteOrders`, not here. Returns the reason or null.
 function orderWriteDenied(role, ownStaffIds, item, via) {
     const bound = needsSellerBinding(role);
     const guarded = needsCompletedGuard(role);
@@ -164,6 +165,7 @@ function orderWriteDenied(role, ownStaffIds, item, via) {
         if (own === null) return "sellerLink";
     }
     if (item.action === "create") {
+        if (bound && via !== "createOrder") return "orderOp";
         if (bound && !isOwn(after.staffId, own)) return "sellerBinding";
         if (guarded && after.status === "completed") return "completedOrder";   // a create straight into completed books no stock
         return null;
@@ -178,18 +180,20 @@ function orderWriteDenied(role, ownStaffIds, item, via) {
     return null;
 }
 
-// A sale row, for a bound role: create only, kind "sale", sold by the caller's own profile, and (inside a completion) for the
-// order that operation completes. Anything else on a transaction is a forged ledger row (KNOWN-ISSUES 255).
-function transactionWriteDenied(role, ownStaffIds, item, orderId) {
+// A sale row, for a bound role: ONLY inside a completeOrder operation (via "completeOrder"), create only, kind "sale", sold by the
+// caller's own profile, for the order that operation completes. The phone writes a sale row no other way for such a role; anywhere
+// else it would be a forged ledger row with no order behind it (KNOWN-ISSUES 254, 255).
+function transactionWriteDenied(role, ownStaffIds, item, via, orderId) {
     if (!needsSellerBinding(role)) return null;
     if (!isObject(item) || item.entity !== "transaction") return null;
     const own = ownSellerId(ownStaffIds);
     if (own === null) return "sellerLink";
+    if (via !== "completeOrder") return "transactionShape";
     if (item.action !== "create" || (item.before !== null && item.before !== undefined)) return "transactionShape";
     const after = isObject(item.after) ? item.after : null;
     if (!after || after.kind !== "sale") return "transactionShape";
     if (!isOwn(after.staffId, own)) return "sellerBinding";
-    if (orderId !== undefined && after.orderId !== orderId) return "transactionShape";
+    if (after.orderId !== orderId) return "transactionShape";
     return null;
 }
 
@@ -208,7 +212,7 @@ function writeDenied(role, item, opts) {
             const ownIds = opts && opts.ownStaffIds;
             const orderDenied = orderWriteDenied(role, ownIds, item, "mutation");
             if (orderDenied) return orderDenied;
-            const txDenied = transactionWriteDenied(role, ownIds, item);
+            const txDenied = transactionWriteDenied(role, ownIds, item, "mutation");
             if (txDenied) return txDenied;
         }
     }
@@ -230,7 +234,7 @@ function operationDenied(role, opType, ops, ownStaffIds) {
     const orderOps = gated ? list.filter((op) => isObject(op) && op.entity === "order") : [];
     if (orderOps.length > 0 && opType !== "createOrder" && opType !== "completeOrder") return "orderOp";
     if (gated && opType === "completeOrder" && orderOps.length !== 1) return "orderOp";
-    const via = opType === "completeOrder" ? "completeOrder" : "mutation";
+    const via = opType === "completeOrder" || opType === "createOrder" ? opType : "mutation";
     for (const op of list) {
         if (isObject(op) && op.kind === "mint") continue;
         const denied = writeDenied(role, op, { noSeller: true });   // a non-object entry is "invalid-write": validated ops are objects, so junk is refused, not skipped
@@ -238,7 +242,7 @@ function operationDenied(role, opType, ops, ownStaffIds) {
         if (!isObject(op) || op.kind === "delta") continue;
         const orderDenied = orderWriteDenied(role, ownStaffIds, op, via);
         if (orderDenied) return orderDenied;
-        const txDenied = transactionWriteDenied(role, ownStaffIds, op, orderOps.length === 1 ? orderOps[0].entityId : undefined);
+        const txDenied = transactionWriteDenied(role, ownStaffIds, op, via, orderOps.length === 1 ? orderOps[0].entityId : undefined);
         if (txDenied) return txDenied;
     }
     return null;

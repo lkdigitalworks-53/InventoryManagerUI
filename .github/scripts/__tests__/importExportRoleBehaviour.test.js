@@ -38,19 +38,24 @@ function boolExpr(src, name) {
 const AUTH_EXPR = boolExpr(rd('qml/model/AuthStore.qml'), 'canImportExport');
 const INV_EXPR = boolExpr(rd('qml/model/AuthStore.qml'), 'canManageInventory');
 const MAY_EXPR = boolExpr(rd('qml/model/AuthService.qml'), 'mayImportExport');
+const PRODUCTS_EXPR = boolExpr(rd('qml/model/AuthStore.qml'), 'canImportProducts');
+const MAY_PRODUCTS_EXPR = boolExpr(rd('qml/model/AuthService.qml'), 'mayImportProducts');
+const ALLOWED_EXPR = boolExpr(DLG, 'allowed');   // the dialog's one question, asked by every guard
 const session = { role: 'owner', accessBlock: '' };
 function flags() {
   const AuthStore = {
     get canImportExport() { return vm.runInNewContext(AUTH_EXPR, { RolePolicy, role: session.role }); },
     get canManageInventory() { return vm.runInNewContext(INV_EXPR, { RolePolicy, role: session.role }); },
+    get canImportProducts() { return vm.runInNewContext(PRODUCTS_EXPR, { RolePolicy, role: session.role, canImportExport: this.canImportExport }); },
   };
   const AuthService = {
     get mayImportExport() { return vm.runInNewContext(MAY_EXPR, { AuthStore, accessBlock: session.accessBlock }); },
+    get mayImportProducts() { return vm.runInNewContext(MAY_PRODUCTS_EXPR, { AuthStore, accessBlock: session.accessBlock }); },
   };
   return { AuthStore, AuthService };
 }
 
-function dialog({ role = 'owner', accessBlock = '', mode = 'products', rows = [{}], counts, dataModelRef = null } = {}) {
+function dialog({ role = 'owner', accessBlock = '', mode = 'products', rows = [{}], counts, dataModelRef = null, roleMidImport } = {}) {
   Object.assign(session, { role, accessBlock });
   const log = [];
   const note = (name) => (...a) => { log.push([name, ...a]); };
@@ -63,12 +68,13 @@ function dialog({ role = 'owner', accessBlock = '', mode = 'products', rows = [{
     filePickRequested: note('pick'), importCompleted: note('completed'),
     logic: { updateProduct: note('updateProduct'), updateOrder: note('updateOrder'), adjustOrder: note('adjustOrder') },
     ActivityLog: { record: note('activity') },
-    InventoryStore: { upsertMany: (r, cb) => { log.push(['inventory.upsertMany']); cb(counts); } },
+    InventoryStore: { upsertMany: (r, cb) => { log.push(['inventory.upsertMany']); if (roleMidImport) session.role = roleMidImport; cb(counts); } },
     OrdersStore: {
       upsertMany: (r, cb) => { log.push(['orders.upsertMany']); cb(counts); },
       getById: (id) => ({ orderId: id, status: 'completed' }),
     },
   });
+  Object.defineProperty(ctx, 'allowed', { get: () => vm.runInContext(ALLOWED_EXPR, ctx) });
   vm.runInContext("String.prototype.arg = function (v) { return this.replace(/%[0-9]/, v) }", ctx);
   for (const fn of ['pickAndStart', 'importFromUserPath', '_effectiveCount', '_apply', '_finishApply'])
     vm.runInContext(cut(DLG, new RegExp('\\n    function ' + fn + '\\s*\\(')), ctx);   // indented: the header comment names them too
@@ -89,22 +95,24 @@ test('IB-1 mayImportExport: owner, admin or manager AND no access block (every r
 });
 
 const REFUSED = [{ role: 'staff' }, { role: '' }, { role: 'manager', accessBlock: 'suspended' }, { role: 'owner', accessBlock: 'removed' }];
+const REFUSED_PRODUCTS = REFUSED.concat([{ role: 'manager' }]);   // Q-RA2-1: a manager exports products, never imports them
+const refused = (mode) => (mode === 'products' ? REFUSED_PRODUCTS : REFUSED);
 
 test('IB-2 pickAndStart opens the file picker only when allowed; a refusal keeps the dialog state', () => {
-  for (const who of REFUSED) {
+  for (const who of REFUSED_PRODUCTS) {
     const d = dialog(who);
     d.ctx.pickAndStart();
     assert.deepEqual(d.names(), []);
     assert.equal(d.ctx._fileName, 'old.xlsx');
   }
-  const d = dialog({ role: 'manager' });
+  const d = dialog({ role: 'admin' });
   d.ctx.pickAndStart();
   assert.deepEqual(d.names(), ['pick']);
   assert.equal(d.ctx._fileName, '');
 });
 
 test('IB-3 a file picked after the role dropped is never opened or read, and the user is told', () => {
-  for (const who of REFUSED) {
+  for (const who of REFUSED_PRODUCTS) {
     const d = dialog(who);
     d.ctx.importFromUserPath('/tmp/a.xlsx');
     assert.deepEqual(d.names(), ['completed']);
@@ -120,8 +128,17 @@ test('IB-3 a file picked after the role dropped is never opened or read, and the
   assert.deepEqual(empty.names(), []);
 });
 
+test('IB-10 manager: the orders import is allowed, the products import is not (pick, file read and Import)', () => {
+  const orders = dialog({ role: 'manager', mode: 'orders' });
+  orders.ctx.pickAndStart();
+  assert.deepEqual(orders.names(), ['pick']);
+  const products = dialog({ role: 'manager', mode: 'products' });
+  products.ctx.pickAndStart();
+  assert.deepEqual(products.names(), []);
+});
+
 test('IB-4 Import after the role dropped writes nothing (both modes)', () => {
-  for (const mode of ['products', 'orders']) for (const who of REFUSED) {
+  for (const mode of ['products', 'orders']) for (const who of refused(mode)) {
     const d = dialog({ ...who, mode });
     d.ctx._apply();
     assert.deepEqual(d.names(), ['close', 'completed']);
@@ -146,15 +163,16 @@ test('IB-5 owner and admin: product overwrites are applied and counted', () => {
   }
 });
 
-test('IB-6 manager: refused overwrites are not sent, not counted as imported, and the summary says why', () => {
-  const d = dialog({ role: 'manager', counts: productCounts() });
+test('IB-6 role drops to manager while ids are reserved: overwrites are not sent, not counted as imported, and the summary says why', () => {
+  const late = (counts) => dialog({ role: 'admin', roleMidImport: 'manager', counts });
+  const d = late(productCounts());
   d.ctx._apply();
   assert.ok(!d.names().includes('updateProduct'));
   assert.equal(d.message(), 'Imported 2 rows · 1 skipped · 2 existing products not changed (only owner or admin can change a product)');
-  const one = dialog({ role: 'manager', counts: { added: 0, updated: 1, skipped: 0, updatedProducts: [{ productId: 'PRD-001', fields: {} }] } });
+  const one = late({ added: 0, updated: 1, skipped: 0, updatedProducts: [{ productId: 'PRD-001', fields: {} }] });
   one.ctx._apply();
   assert.equal(one.message(), 'Imported 0 rows · 1 existing product not changed (only owner or admin can change a product)');
-  const none = dialog({ role: 'manager', counts: { added: 3, updated: 0, skipped: 0, updatedProducts: [] } });
+  const none = late({ added: 3, updated: 0, skipped: 0, updatedProducts: [] });
   none.ctx._apply();
   assert.equal(none.message(), 'Imported 3 rows');
 });
@@ -179,7 +197,7 @@ test('IB-7 orders import: no second write while stock booking is still running',
 });
 
 test('IB-8 the open import sheet closes itself when no longer allowed, but not in the middle of reserving ids', () => {
-  assert.equal(boolExpr(DLG, 'allowed'), 'AuthService.mayImportExport');
+  assert.equal(ALLOWED_EXPR, 'mode === "products" ? AuthService.mayImportProducts : AuthService.mayImportExport');
   const handler = DLG.match(/\n\s*onAllowedChanged: ([^\n]+)/)[1];
   for (const [allowed, busy, closes] of [[false, false, 1], [false, true, 0], [true, false, 0], [true, true, 0]]) {
     let n = 0;

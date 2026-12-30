@@ -91,11 +91,15 @@ test('IE1-2 the scan finds every import and export button (6 today: Inventory 2,
   }, 'a new import/export button needs the same binding and a line here');
 });
 
-test('IE1-3 every import or export button is visible only with root.canImportExport', () => {
+// The one narrower button (Q-RA2-1): importing PRODUCTS is owner/admin, so it binds canImportProducts instead.
+const PRODUCTS_IMPORT = (b) => b.file === 'qml/pages/InventoryPage.qml' && b.kind === 'import';
+
+test('IE1-3 every import or export button is visible only with root.canImportExport (products import: root.canImportProducts)', () => {
   for (const b of buttons) {
     const vis = b.block.match(/^\s*visible\s*:\s*([^\n]+)$/m);
     assert.ok(vis, b.file + ': the ' + b.kind + ' button has no visible binding');
-    assert.match(vis[1].trim(), GATED_RE, b.file + ': the ' + b.kind + ' button must bind visible to root.canImportExport');
+    if (PRODUCTS_IMPORT(b)) assert.equal(vis[1].trim(), 'root.canImportProducts', 'the products import button');
+    else assert.match(vis[1].trim(), GATED_RE, b.file + ': the ' + b.kind + ' button must bind visible to root.canImportExport');
   }
 });
 
@@ -114,6 +118,14 @@ test('IE1-5 Main.qml passes AuthStore.canImportExport to all four pages', () => 
     const body = main.slice(at, close(main, main.indexOf('{', at)));
     assert.match(body, /canImportExport\s*:\s*AuthStore\.canImportExport\b/, page + ' is not wired');
   }
+});
+
+test('IE1-5b the products import flag: table-driven, off by default on the page, wired by Main.qml', () => {
+  const line = rd('qml/model/AuthStore.qml').split('\n').find((l) => /readonly property bool canImportProducts\s*:/.test(l));
+  assert.equal(line.replace(/\/\/.*$/, '').replace(/\s+/g, ' ').trim(),
+    'readonly property bool canImportProducts: canImportExport && RolePolicy.can(role, "manageInventory")');
+  assert.match(blank(rd('qml/pages/InventoryPage.qml')), /property bool canImportProducts\s*:\s*false\b/);
+  assert.match(blank(rd('qml/Main.qml')), /canImportProducts\s*:\s*AuthStore\.canImportProducts\b/);
 });
 
 test('IE1-6 the one export choke point (exportSheet.onFormatSelected) refuses first, before any export builder runs', () => {
@@ -135,11 +147,12 @@ test('IE1-6 the one export choke point (exportSheet.onFormatSelected) refuses fi
 
 test('IE1-7 the import dialog refuses at pick, at file read and at write time, before anything else', () => {
   const dlg = rd('qml/pages/ImportPreviewDialog.qml');
-  assert.match(firstStatement(fnBody(dlg, 'pickAndStart')), /^if\s*\(\s*!\s*AuthService\.mayImportExport\s*\)\s*return\b/);
+  assert.match(noComments(dlg), /readonly property bool allowed: mode === "products" \? AuthService\.mayImportProducts : AuthService\.mayImportExport/);
+  assert.match(firstStatement(fnBody(dlg, 'pickAndStart')), /^if\s*\(\s*!\s*allowed\s*\)\s*return\b/);
   const pick = fnBody(dlg, 'importFromUserPath');
-  assert.ok(pick.indexOf('AuthService.mayImportExport') >= 0 && pick.indexOf('AuthService.mayImportExport') < pick.indexOf('open()'));
+  assert.ok(pick.indexOf('!allowed') >= 0 && pick.indexOf('!allowed') < pick.indexOf('open()'));
   const apply = fnBody(dlg, '_apply');
-  assert.ok(apply.indexOf('AuthService.mayImportExport') >= 0 && apply.indexOf('AuthService.mayImportExport') < apply.indexOf('upsertMany'));
+  assert.ok(apply.indexOf('!allowed') >= 0 && apply.indexOf('!allowed') < apply.indexOf('upsertMany'));
 });
 
 // Every place in qml/ where `re` matches code (comments and strings ignored), as "file" or "file:function".
