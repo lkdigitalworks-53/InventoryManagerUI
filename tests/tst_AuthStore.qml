@@ -160,6 +160,22 @@ TestCase {
         compare(AuthStore.canImportProducts, d.want)
     }
 
+    // RA2b-1: who may change a completed order at all. False makes the order view only.
+    function test_canAdjustOrders_role_grid_data() {
+        return [
+            { tag: "owner",   role: "owner",   want: true  },
+            { tag: "admin",   role: "admin",   want: true  },
+            { tag: "manager", role: "manager", want: true  },
+            { tag: "staff",   role: "staff",   want: false },
+            { tag: "empty",   role: "",        want: false },
+            { tag: "unknown", role: "auditor", want: false }
+        ]
+    }
+    function test_canAdjustOrders_role_grid(d) {
+        AuthStore.role = d.role
+        compare(AuthStore.canAdjustOrders, d.want)
+    }
+
     function test_a_manager_exports_products_and_imports_orders_but_does_not_import_products() {
         AuthStore.role = "manager"
         verify(AuthStore.canImportExport)

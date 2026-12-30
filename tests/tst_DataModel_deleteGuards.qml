@@ -36,6 +36,8 @@ TestCase {
     SignalSpy { id: prodDelSpy;  target: testLogic; signalName: "productDeleted" }
     SignalSpy { id: ordDelSpy;   target: testLogic; signalName: "orderDeleted" }
     SignalSpy { id: staffDelSpy; target: testLogic; signalName: "staffDeleted" }
+    SignalSpy { id: refusedSpy;  target: testLogic; signalName: "orderUpdateRefused" }
+    SignalSpy { id: updatedSpy;  target: testLogic; signalName: "orderUpdated" }
 
     function init() {
         InventoryStore.products = []
@@ -48,6 +50,8 @@ TestCase {
         prodDelSpy.clear()
         ordDelSpy.clear()
         staffDelSpy.clear()
+        refusedSpy.clear()
+        updatedSpy.clear()
     }
 
     function _product() {
@@ -185,6 +189,53 @@ TestCase {
         compare(errorSpy.count, 0)
         compare(ordDelSpy.count, 1)
         compare(ordDelSpy.signalArguments[0][0], "ORD-1")
+    }
+
+    // ── RA2b-1: a completed order is view only without adjustOrders ─────────
+
+    function test_updateOrder_on_a_completed_order_is_refused_for_staff_data() {
+        return [
+            { tag: "details only",        fields: { customer: "Someone else", status: "completed" } },
+            { tag: "reopen",              fields: { status: "pending" } },
+            { tag: "no status in fields", fields: { phone: "1" } },
+            { tag: "nothing changed",     fields: { status: "completed" } }
+        ]
+    }
+
+    function test_updateOrder_on_a_completed_order_is_refused_for_staff(d) {
+        AuthStore.role = "staff"
+        OrdersStore.orders = [_order("completed")]
+        var before = JSON.stringify(OrdersStore.getById("ORD-1"))
+
+        testLogic.updateOrder("ORD-1", d.fields)
+
+        compare(refusedSpy.count, 1)
+        compare(refusedSpy.signalArguments[0][0], "ORD-1")
+        compare(refusedSpy.signalArguments[0][1], "This order is completed. Ask a manager to change it.")
+        compare(updatedSpy.count, 0)
+        compare(JSON.stringify(OrdersStore.getById("ORD-1")), before, "nothing changed on the phone")
+    }
+
+    function test_updateOrder_staff_still_edits_a_pending_order() {
+        AuthStore.role = "staff"
+        OrdersStore.orders = [_order("pending")]
+
+        testLogic.updateOrder("ORD-1", { phone: "1" })
+
+        compare(refusedSpy.count, 0)
+        compare(updatedSpy.count, 1)
+        compare(OrdersStore.getById("ORD-1").phone, "1")
+    }
+
+    function test_updateOrder_manager_still_corrects_a_completed_order() {
+        AuthStore.role = "manager"
+        OrdersStore.orders = [_order("completed")]
+
+        testLogic.updateOrder("ORD-1", { phone: "1", status: "completed" })
+
+        compare(refusedSpy.count, 0)
+        compare(updatedSpy.count, 1)
+        compare(OrdersStore.getById("ORD-1").phone, "1")
     }
 
     // ── order delete: success path for non-completed, non-pending status ────

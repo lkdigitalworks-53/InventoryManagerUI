@@ -150,7 +150,7 @@ test("RP-16 AuthStore: each can* flag is exactly RolePolicy.can(role, <capabilit
     for (const m of authStore.matchAll(/readonly property bool (can\w+):\s*RolePolicy\.can\(role, "(\w+)"\)/g)) flags[m[1]] = m[2];
     assert.deepEqual(flags, {
         canManageInventory: "manageInventory", canRestock: "restock", canManageStaff: "manageStaff",
-        canDeleteOrders: "deleteOrders", canApproveAll: "approveAll", canReassignSeller: "reassignSeller", canApprovePending: "approvePending",
+        canDeleteOrders: "deleteOrders", canApproveAll: "approveAll", canReassignSeller: "reassignSeller", canAdjustOrders: "adjustOrders", canApprovePending: "approvePending",
         canViewSales: "viewSales", canViewStaff: "viewStaff", canInviteMembers: "inviteMembers",
         canViewFinancials: "viewFinancials", canViewSuppliers: "viewSuppliers", canViewAllSales: "viewAllSales",
         canOpenProductDetail: "openProductDetail",
@@ -172,11 +172,10 @@ test("RP-18 DataModel: no role literal gate is left; _can() asks RolePolicy with
     assert.match(dataModel, /function _can\(capability\) \{\s*return RolePolicy\.can\(AuthStore\.role, capability\)\s*\}/);
 });
 
-test("RP-19 DataModel: each of the ten action gates uses the approved capability and keeps its message", () => {
+test("RP-19 DataModel: each of the nine action gates uses the approved capability and keeps its message", () => {
     const gates = [];
     for (const m of dataModel.matchAll(/if \(!_can\("(\w+)"\)\) \{\s*dispatcher\.errorOccurred\("auth", "([^"]*)"\)/g)) gates.push([m[1], m[2]]);
     assert.deepEqual(gates, [
-        ["adjustOrders", "You do not have permission to reopen a completed order"],
         ["deleteOrders", "You do not have permission to delete orders"],
         ["adjustOrders", "You do not have permission to adjust orders"],
         ["manageInventory", "Only owner/admin can add products"],

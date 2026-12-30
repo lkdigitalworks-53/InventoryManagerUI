@@ -39,6 +39,8 @@ QtObject {
     readonly property bool canDeleteOrders: RolePolicy.can(role, "deleteOrders")
     readonly property bool canApproveAll: RolePolicy.can(role, "approveAll")
     readonly property bool canReassignSeller: RolePolicy.can(role, "reassignSeller")
+    // Change a completed order in any way (adjust, reopen, correct its details). Without it the order is view only.
+    readonly property bool canAdjustOrders: RolePolicy.can(role, "adjustOrders")
     // Approving PENDING orders. Includes staff so they can clear their own
     // backlog when auto-approve is off, but the Orders page scopes the action
     // to each role's visible order set, so staff only ever approve their own.
