@@ -12,7 +12,7 @@
 - [x] 1. State check, design (import path found: `Gateway.recordMutations` dropped `stockKind`).
 - [x] 2. Planner + flow helpers + Node tests (functions 2901/2901 run).
 - [x] 3. `StockKindChoice` component + Add Product dialog + store param.
-- [ ] 4. Import: choice, `upsertMany`, Gateway passthrough.
+- [x] 4. Import: choice, `upsertMany`, Gateway passthrough (functions 2907/2907, mutants checked).
 - [ ] 5. QML tests + e2e.
 - [ ] 6. Design, test plan, KNOWN-ISSUES, Skill, README, AGENTS, CA-QUESTIONS, TAX-RULES.
 - [ ] 7. PR + CI green.

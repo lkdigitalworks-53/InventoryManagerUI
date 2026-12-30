@@ -41,6 +41,10 @@ BottomSheet {
     property var _rawOrderRows: []
     // An orders import keeps booking stock after `busy` drops: no second tap until it reports (or a new file is loaded).
     property bool _applying: false
+    // P1 F4b (design D-F4b-2): what the starting stock of the products this import creates is. Owner decision: an import
+    // is stock already owned unless the person says otherwise. One choice per file.
+    property string _stockKind: "opening"
+    readonly property int _newStocked: mode === "products" ? ImportMath.countNewStockedRows(_readyRows) : 0
 
     signal filePickRequested()
     signal importCompleted(string message)
@@ -63,6 +67,7 @@ BottomSheet {
             return
         }
         _applying = false
+        _stockKind = "opening"   // every new file starts from the default, not from the last file's pick
         var url = _toFileUrl(rawPath)
         open()
         _loadFile(url)
@@ -166,6 +171,14 @@ BottomSheet {
                     onClicked: root._setAllPolicy("rename")
                 }
             }
+        }
+
+        StockKindChoice {
+            Layout.fillWidth: true
+            visible: root._newStocked > 0
+            title: qsTr("New products with stock: %1. Where is this stock from?").arg(root._newStocked)
+            value: root._stockKind
+            onPicked: function(kind) { root._stockKind = kind }
         }
 
         // Tab segmented pill
@@ -821,7 +834,7 @@ BottomSheet {
                                         "Import: overwrite")
                 }
                 _finishApply(counts, 0)
-            })
+            }, root._stockKind)
         } else {
             OrdersStore.upsertMany(_readyRows, function(counts) {
                 busy = false

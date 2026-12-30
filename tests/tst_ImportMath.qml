@@ -405,4 +405,18 @@ TestCase {
         compare(r.reject, false)
         compare(r.netNew, 0)
     }
+
+    // ── P1 F4b: countNewStockedRows ───────────────────────────────────────
+    function test_F4b_counts_new_and_renamed_rows_with_stock() {
+        compare(IM.countNewStockedRows([{ stock: 3 }, { stock: 1, _conflictWith: "PRD-001", _conflictPolicy: "rename" }]), 2)
+    }
+    function test_F4b_skips_overwrite_skip_and_rows_without_stock() {
+        compare(IM.countNewStockedRows([{ stock: 3, _conflictWith: "PRD-001", _conflictPolicy: "overwrite" },
+            { stock: 3, _conflictWith: "PRD-002", _conflictPolicy: "skip" }, { stock: 3, _conflictWith: "PRD-003" },
+            { stock: 0 }, { stock: -2 }, { stock: "abc" }, {}, null]), 0)
+    }
+    function test_F4b_no_rows_is_zero() {
+        compare(IM.countNewStockedRows([]), 0)
+        compare(IM.countNewStockedRows(undefined), 0)
+    }
 }

@@ -862,9 +862,11 @@ QtObject {
         return { neededProductIds: neededProductIds, neededBatchIds: neededBatchIds, newSupplierNames: newSupplierNames };
     }
 
-    function upsertMany(records, callback) {
+    // `stockKind` (optional, LAST; P1 F4b): "opening" | "receipt" for every product this import CREATES with stock.
+    // Absent = the server's default (receipt). A value the server would refuse stops the import before anything is minted.
+    function upsertMany(records, callback, stockKind) {
         var counts = { added: 0, updated: 0, skipped: 0, updatedProducts: [] };
-        if (!records || records.length === 0) { if (callback) callback(counts); return; }
+        if (!records || records.length === 0 || StockMovements.stockKindProblem(stockKind) !== "") { if (callback) callback(counts); return; }
 
         var byIdPre = {};
         for (var pi = 0; pi < products.length; ++pi) byIdPre[products[pi].productId] = true;
@@ -949,7 +951,7 @@ QtObject {
                         return nameToSupplierId[String(r.supplier).trim().toLowerCase()] || "";
                     }
 
-                    _upsertManySync(records, pullProductId, resolveSupplierForRecord, pullBatchId, counts);
+                    _upsertManySync(records, pullProductId, resolveSupplierForRecord, pullBatchId, counts, stockKind);
                     if (callback) callback(counts);
                 });
             });
@@ -977,7 +979,7 @@ QtObject {
     // new/renamed row into `mutationItems` and fires ONE
     // Gateway.recordMutations() call at the end instead of one
     // recordMutation() per row.
-    function _upsertManySync(records, pullProductId, resolveSupplierForRecord, pullBatchId, counts) {
+    function _upsertManySync(records, pullProductId, resolveSupplierForRecord, pullBatchId, counts, stockKind) {
         var arr = _clone();
         var byId = {};
         var updatedProducts = counts.updatedProducts;
@@ -1073,6 +1075,9 @@ QtObject {
         }
 
         products = arr;
+        // P1 F4b: every create above is a new product; label the ones that start with stock.
+        for (var m = 0; stockKind && m < mutationItems.length; ++m)
+            if (mutationItems[m].after.stock > 0) mutationItems[m].stockKind = stockKind;
         // >maxBatchSize rows means recordMutations() below splits into
         // multiple background sends (see Gateway._chunkItems) — the caller's
         // completion message should say so rather than imply everything is
