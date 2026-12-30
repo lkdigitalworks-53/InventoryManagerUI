@@ -358,7 +358,9 @@ test("S-2 (D-NO-5b, was gap K-1) the order doc must be a plain object that names
     const bad = (after) => invalid(body([mint("order", "ord"), { kind: "mutation", entity: "order", entityId: "{{ord}}", action: "create", before: null, after }]));
     for (const after of [undefined, null, [], [1], "x", 7, true, {}, { x: 1 }, { orderId: "ORD-001" }, { orderId: "{{other}}" }, { orderId: 1 }, { orderId: "" }, { orderid: "{{ord}}" }]) {
         const v = bad(after);
-        assert.deepEqual([v.error, v.opIndex], ["invalid-order", 1], JSON.stringify(after));
+        // OB1: a doc that is not a plain object is refused by the shape rule first
+        const plain = after !== null && typeof after === "object" && !Array.isArray(after);
+        assert.deepEqual([v.error, v.opIndex], [plain ? "invalid-order" : "invalid-after", 1], JSON.stringify(after));
     }
     // the fields themselves stay the planner's: a bare doc that only names itself is accepted
     validated(body([mint("order", "ord"), create("order", "{{ord}}", { orderId: "{{ord}}" })]));

@@ -12,7 +12,7 @@ Only consumer: `firebase-admin` 12.7.0 `cert()` calls `forge.pki.privateKeyFromP
 100% coverage note: this project has no code of its own in this change. The tests cover the one path by which it can reach forge, not forge's internals (upstream has its own tests).
 
 ## 2. Functional and regression
-Functions suite 2898/2898, script tests 1262/1262.
+Functions suite 2922/2922, script tests 1262/1262 (after merging `main` @ `07ac62c`).
 
 ## 3. Rules and E2E
 No rule, endpoint or client change, so no new cases. The existing emulator E2E job loads `firebase-admin` with the new lock (CI).

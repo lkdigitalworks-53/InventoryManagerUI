@@ -101,7 +101,7 @@ test("A-5 the doc has exactly the seven client keys: no actorUid, no timestamp, 
     }
     for (const after of [null, [], "x", 5, undefined]) {
         const op = Object.assign(create("activity", "act-{{batch}}", after));
-        assert.equal(invalid(body(restockOps({ activity: op }))).error, "invalid-activity", String(after));
+        assert.equal(invalid(body(restockOps({ activity: op }))).error, "invalid-after", String(after)); // OB1: refused by the shape rule first
     }
 });
 

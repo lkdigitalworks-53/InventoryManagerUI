@@ -165,7 +165,7 @@ function outboxCtx() {
     const ctx = { console: { warn() {} }, StockMovements: SM, StuckWrites: SW, Date, Object, items: [], _inFlightKeys: {}, saves: 0,
         _save() { ctx.saves++; } };
     vm.createContext(ctx);
-    vm.runInContext(extractFunction("model/OutboxStore.qml", "_keyFor") + "\n" + extractFunction("model/OutboxStore.qml", "enqueueDelta"), ctx);
+    vm.runInContext(["_keyFor", "_keysForItem", "_lastIndexForKey", "_mayHaveLanded", "enqueueDelta"].map((n) => extractFunction("model/OutboxStore.qml", n)).join("\n"), ctx);
     return ctx;
 }
 const call = (id, stock, extra) => Object.assign({ requestId: id, entity: "inventory", entityId: "p1", deltas: { stock }, floors: {}, clamps: { stock: 0 } }, extra || {});
