@@ -32,8 +32,18 @@ test("validateMovements: defaults reason '' and valueAtCost 0", () => {
 
 test("validateMovements: every kind accepts its own direction", () => {
     for (const kind of M.MOVEMENT_KINDS) {
+        if (M.SERVER_ONLY_KINDS.indexOf(kind) >= 0) continue;   // P1 F4a: the server alone writes `opening` (see the next test)
         const dir = M.KIND_DIRECTION[kind] || 1;
         assert.equal(M.validateMovements([{ kind: kind, qty: 3 * dir, reason: "water damage" }]).ok, true, kind);
+    }
+});
+
+test("validateMovements: a server-only kind (opening) is refused as invalid-movement-kind, alone or inside a valid list", () => {
+    for (const list of [[{ kind: "opening", qty: 3 }], [{ kind: "receipt", qty: 1 }, { kind: "opening", qty: 3 }]]) {
+        const r = M.validateMovements(list);
+        assert.equal(r.ok, false);
+        assert.equal(r.status, 400);
+        assert.equal(r.error, "invalid-movement-kind");
     }
 });
 

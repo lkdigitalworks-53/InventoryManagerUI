@@ -35,10 +35,10 @@ function dParams(overrides) {
 const rowList = (db) => rowsOf(db).map((w) => w.data);
 
 // ── the list ────────────────────────────────────────────────────────────────
-test("KH-1 HINT_KINDS is the kinds that need neither a reason nor a stamped value: receipt, sales_return, sale, adjustment", () => {
+test("KH-1 HINT_KINDS is the kinds that need neither a reason, a stamped value, nor the server alone: receipt, sales_return, sale, adjustment", () => {
     assert.deepEqual(M.HINT_KINDS, ["receipt", "sales_return", "sale", "adjustment"]);
     for (const k of M.MOVEMENT_KINDS) {
-        const barred = M.REASON_REQUIRED.indexOf(k) >= 0 || M.VALUE_KINDS.indexOf(k) >= 0;
+        const barred = M.REASON_REQUIRED.indexOf(k) >= 0 || M.VALUE_KINDS.indexOf(k) >= 0 || M.SERVER_ONLY_KINDS.indexOf(k) >= 0; // P1 F4a: `opening` is written only by a product create
         assert.equal(M.HINT_KINDS.indexOf(k) >= 0, !barred, k + (barred ? " must not be hintable (policy bypass)" : " must be hintable"));
     }
 });
@@ -66,7 +66,7 @@ test("KH-3 validateDeltaRequest keeps a valid hint; no hint and null give undefi
 });
 
 test("KH-4 every value outside the list is a 400 invalid-kind-hint, nothing else", () => {
-    for (const bad of ["loss", "gift", "free_sample", "", "Sale", "bogus", "__proto__", 7, true, {}, []]) {
+    for (const bad of ["loss", "gift", "free_sample", "opening", "", "Sale", "bogus", "__proto__", 7, true, {}, []]) {
         const v = G.validateDeltaRequest(deltaBody({ kindHint: bad }));
         assert.equal(v.ok, false, String(bad));
         assert.equal(v.status, 400);

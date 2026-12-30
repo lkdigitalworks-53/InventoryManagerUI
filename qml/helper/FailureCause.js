@@ -41,7 +41,9 @@ var _BUG_CODES = {
     "invalid-movement-qty": true, "invalid-movement-value": true, "invalid-movement-reason": true, "movement-reason-required": true,
     "movements-not-supported": true, "movements-require-inventory": true, "movements-require-stock-delta": true,
     // P1 S2d-2: the kind hint of a derived row
-    "invalid-kind-hint": true, "kind-hint-with-movements": true, "kind-hint-not-supported": true
+    "invalid-kind-hint": true, "kind-hint-with-movements": true, "kind-hint-not-supported": true,
+    // P1 F4a: the `stockKind` of a product create (movementLogic.js checkStockKind)
+    "invalid-stock-kind": true
 }
 function _isBugCode(code) { return Object.prototype.hasOwnProperty.call(_BUG_CODES, code) }
 function _bug(code) {

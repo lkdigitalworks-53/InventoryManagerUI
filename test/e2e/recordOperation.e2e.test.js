@@ -1278,6 +1278,54 @@ test("F1: a stock decrease WITHOUT a reason is 400 movement-reason-required and 
     } finally { await f1Wipe(); }
 });
 
+// ── P1 F4a (CI-only, written against the emulator, not run in the sandbox): ledger kind `opening` on the real recordMutation / recordDelta endpoints ──
+const F4_ID = "opE2E-f4-prd";
+const f4Doc = (stock) => ({ productId: F4_ID, name: "F4 Widget", sku: "SKU-F4", stock: stock, price: 10, sellingPrice: 15 });
+async function f4Wipe() {
+    await db.doc(T + "inventory/" + F4_ID).delete();
+    for (const coll of ["audit_log", "stock_movements"])
+        for (const ref of await db.collection(T + coll).listDocuments()) if (ref.id.startsWith("req-opE2E-f4")) await ref.delete();
+}
+const f4Create = (requestId, stockKind) => ({ entity: "inventory", entityId: F4_ID, action: "create", requestId: requestId, before: null, after: f4Doc(8),
+    stockKind: stockKind, clientTimestamp: "2026-12-08T10:00:00.000Z" });
+
+test("F4a: a product create that says opening lands ONE opening ledger row (derived, no reason); without a kind it is a receipt", async () => {
+    try {
+        const r = await post(f4Create("req-opE2E-f4-a", "opening"), undefined, "/recordMutation");
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        assert.equal((await read("inventory/" + F4_ID)).stock, 8);
+        const row = await read("stock_movements/req-opE2E-f4-a~m0");
+        assert.equal(row.kind, "opening");
+        assert.equal(row.qty, 8);
+        assert.equal(row.derived, true);
+        assert.equal(row.reason, "");
+        await f4Wipe();
+        const plain = await post(f4Create("req-opE2E-f4-b", undefined), undefined, "/recordMutation");
+        assert.equal(plain.status, 200, JSON.stringify(plain.body));
+        assert.equal((await read("stock_movements/req-opE2E-f4-b~m0")).kind, "receipt");
+    } finally { await f4Wipe(); }
+});
+
+test("F4a: a bad stock kind is 400 invalid-stock-kind with nothing written; a client cannot post an opening movement or hint (400)", async () => {
+    try {
+        const bad = await post(f4Create("req-opE2E-f4-c", "gift"), undefined, "/recordMutation");
+        assert.equal(bad.status, 400, JSON.stringify(bad.body));
+        assert.equal(bad.body.error, "invalid-stock-kind");
+        assert.equal(await read("inventory/" + F4_ID), null);
+        assert.equal(await read("audit_log/req-opE2E-f4-c"), null);
+        await seed("inventory/" + F4_ID, f4Doc(10));
+        const mv = await post({ entity: "inventory", entityId: F4_ID, requestId: "req-opE2E-f4-d", deltas: { stock: 3 }, floors: {}, clamps: {},
+            movements: [{ kind: "opening", qty: 3 }], clientTimestamp: "2026-12-08T10:00:00.000Z" }, undefined, "/recordDelta");
+        assert.equal(mv.status, 400, JSON.stringify(mv.body));
+        assert.equal(mv.body.error, "invalid-movement-kind");
+        const hint = await post({ entity: "inventory", entityId: F4_ID, requestId: "req-opE2E-f4-e", deltas: { stock: 3 }, floors: {}, clamps: {},
+            kindHint: "opening", clientTimestamp: "2026-12-08T10:00:00.000Z" }, undefined, "/recordDelta");
+        assert.equal(hint.status, 400, JSON.stringify(hint.body));
+        assert.equal(hint.body.error, "invalid-kind-hint");
+        assert.equal((await read("inventory/" + F4_ID)).stock, 10, "stock untouched");
+    } finally { await f4Wipe(); }
+});
+
 // RA2a (CI-only, written against the emulator, not run in the sandbox): the server role table on the real endpoints. fixture.secondIdToken is
 // the seeded STAFF member, fixture.adminIdToken the seeded ADMIN. A refusal is 403 role-not-allowed with the document untouched and no audit row.
 test("RA2a: a staff token cannot raise stock (recordDelta, a restock operation, a stock_batch create above zero); it can still lower stock in a sale", async () => {

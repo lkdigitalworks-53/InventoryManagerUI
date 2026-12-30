@@ -140,7 +140,8 @@ test("SRH-07 happy path: ledger + inventory fold into one row per product, Times
     assert.equal(b.window.fromMs, Date.parse(FROM));
     assert.equal(b.window.toMs, Date.parse(TO));
     assert.equal(typeof b.readAt, "number");
-    assert.equal(b.kinds.length, 10);
+    assert.equal(b.kinds.length, 11);   // P1 F4a: `opening` is the eleventh kind
+    assert.equal(b.kinds[0], "opening");
     assert.deepEqual(b.products.map((p) => p.productId), ["p2", "p1"], "Bolt before Widget");
     const p1 = b.products.find((p) => p.productId === "p1");
     assert.equal(p1.name, "Widget");

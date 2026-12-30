@@ -217,3 +217,5 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 207: When a new server rule can lose a queued write, put the same predicate in the client, refuse before queuing, and make every merge keep what the rule needs
 - 208: When the server starts enforcing a role table, list every legitimate caller first, gate by what the write DOES, and treat your own test fixtures as callers
 - 209: When one server-answered operation replaces a local write, list every window the old write closed, give each a guard and a test, and run the real function bodies against the real server
+- 210: When the ledger gets a new kind that only one write path may produce, make the server the only writer, close every other door, and keep every list that follows the kind order in step
+- 211: An id that another layer merges on must be unique by construction, and a CI tool install must be pinned

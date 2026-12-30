@@ -170,10 +170,14 @@ QtObject {
     // performed action is recognised as "own" and suppressed from the bell.
     // A future cross-account sync that records OTHERS' actions locally should
     // pass their uid here so those DO notify.
+    // Same rule as TransactionStore._nextId: two rows must never share an id (one would overwrite the other).
+    property int _idSeq: 0
+    property var _rand: Math.random   // test seam
     function record(kind, title, subtitle, entityId, actorUid) {
+        _idSeq += 1
         var arr = (entries || []).slice()
         var newEntry = {
-            id: "act-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+            id: "act-" + Date.now() + "-" + _idSeq + "-" + Math.floor(_rand() * 1000000),
             kind: kind || "info",
             title: title || "",
             subtitle: subtitle || "",

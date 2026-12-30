@@ -250,8 +250,13 @@ QtObject {
         revision++
     }
 
+    // The outbox merges calls that share an entity id, so two rows with one id means one row never reaches the server.
+    // Time + random alone collides inside one millisecond; the sequence number cannot repeat within a run.
+    property int _idSeq: 0
+    property var _rand: Math.random   // test seam
     function _nextId(kind) {
-        return "tx-" + kind + "-" + Date.now() + "-" + Math.floor(Math.random() * 1000)
+        _idSeq += 1
+        return "tx-" + kind + "-" + Date.now() + "-" + _idSeq + "-" + Math.floor(_rand() * 1000000)
     }
 
     // deferWrite: when true, skips the individual Gateway.recordMutation
