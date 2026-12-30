@@ -40,7 +40,8 @@ Compare-and-set on the order gives: second reopen 409; reopen of an order whose 
 Quantities in `before` can be trusted because `before` must equal the stored doc.
 
 ## 4. Not verified by the server
-Money on the return rows (same limit as adjustments, KNOWN-ISSUES 181). Which batch gets which units. That the other
+Money on the return rows (same limit as adjustments, KNOWN-ISSUES 181). Which batch gets which units. That stock is
+credited at all (a deleted product is legal, and the validator cannot tell it from a forgotten op). That the other
 write endpoints refuse the same transition (RA2b, KNOWN-ISSUES 183).
 
 ## 5. Next slices
@@ -50,5 +51,6 @@ write endpoints refuse the same transition (RA2b, KNOWN-ISSUES 183).
 
 ## 6. Owner questions (needed before RV2 / RV3, RV1 does not depend on them)
 - Q-RV-1 offline / conflict: recommend same as adjust (refuse offline, refuse on conflict).
-- Q-RV-2 line edits in the same Save as the reopen: today allowed. Recommend refuse (reopen first, then edit).
+- ~~Q-RV-2~~ closed by reading the code: `OrderDetailDialog` already refuses line edits saved together with a status change
+  on a completed order (`_detailsKey` includes the status). RV2 keeps that: the plan is built from the stored lines.
 - Q-RV-3 require a typed reason for reopen: today none. Recommend yes, on every return row (audit trail).

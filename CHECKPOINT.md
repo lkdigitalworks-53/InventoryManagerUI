@@ -8,6 +8,10 @@
 - [x] 1. Read STATUS, `_reverseCompletedOrder`, server op rules.
 - [x] 2. Design: `docs/superpowers/specs/2026-12-30-reopen-order-atomic-operation-design.md`.
 - [x] 3. Tests first (red 20/21), `checkReopenOrder`, role gate, FailureCause code. Node 2938/2938, 33/33 mutants.
-- [ ] 4. Handler role tests, emulator e2e cases.
-- [ ] 5. Docs: test plan, KNOWN-ISSUES, STATUS, Skill, AGENTS, README.
+- [x] 4. Handler role tests, emulator e2e cases (CI only).
+- [x] 5. Docs: test plan, KNOWN-ISSUES 289-293, STATUS 32, Skill 214, AGENTS, README.
 - [ ] 6. PR, CI result.
+
+## Next
+1. Owner: review the PR; answer Q-RV-1 (offline/conflict) and Q-RV-3 (reason on reopen), design section 6.
+2. RV2 `ReopenPlan.js` (pure, Node tests against this server code; fixes KNOWN-ISSUES 290-292). Then RV3 wire.

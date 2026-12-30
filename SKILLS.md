@@ -5826,3 +5826,15 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 6. Before changing how an answer is classified, grep the tests for that code: `no-tenant-context` retries by design.
 
 **The check:** `cd functions && node --test test/outboxReviewPr243.test.js`.
+
+## Skill 214: A "reverse" operation is checked against what the original holds, not only for shape
+
+**Why:** reopening an order is a reversal. A shape check ("stock goes up, a return row exists") would still let a buggy client put back twice the units, or reset a counter that makes the next action a silent replay.
+
+**Rules:**
+1. Take the quantities from the CAS-checked `before` doc: the server proved it equals the stored one, so the client cannot lie about it.
+2. Bound every credit by it (per product, and in total), and require the ledger to reverse it exactly.
+3. Pin every field another idempotency key is built from (`completionEpoch`). A reset key turns the next real action into a replay that changes nothing.
+4. A check that only some callers need (a deleted product is not restocked) is `<=`, not `==`; write down what that leaves unverified.
+
+**The check:** `cd functions && node --test test/operationLogic.reopenOrder.test.js`.

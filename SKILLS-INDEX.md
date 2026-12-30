@@ -221,3 +221,4 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 211: An id that another layer merges on must be unique by construction, and a CI tool install must be pinned
 - 212: A queue that promises per-record order must hold a record for EVERY item still in it, and may merge only into that record's last item
 - 213: A strictly ordered queue needs an exit for every item, and every reader of "one item per record" must be rechecked
+- 214: A "reverse" operation is checked against what the original holds, not only for shape

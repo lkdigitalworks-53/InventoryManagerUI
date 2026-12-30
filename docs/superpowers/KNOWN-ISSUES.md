@@ -1504,3 +1504,13 @@ Parity kept on purpose (design section 7): 204 (refund rate from the newest sale
 287. **OPEN, LOW: the stuck sheet's cause for a role refusal is generic** ("The server returned an error (HTTP 403)"). Add a `role-not-allowed` text in `FailureCause.forWriteError`.
 
 288. **OPEN, LOW (older than OB1): the drain timer wakes every 250 ms while a due write is in flight** (`nextDueInMs` counts it as due). Battery only.
+
+## RV1 (2026-12-30): found while reading the reopen path (numbers 289-293)
+
+289. **OPEN, HIGH: reopening a completed order is not atomic.** `DataModel._reverseCompletedOrder` sends the batch restores, stock credits and `return` rows as separate writes before the order update. Two phones reopening one order: the second order update is refused but its stock and ledger writes land, so stock is counted twice. RV1 built the server operation; the app uses it only from RV3.
+290. **OPEN, MEDIUM: reopening from the order dialog leaves `consumption[]` on the pending order.** The dialog sends `products` with consumption, so `onUpdateOrder`'s clearing branch is skipped. No double restore today (completion overwrites it). Fix in RV2/RV3; the server now refuses it on the new path.
+291. **OPEN, MEDIUM (money): `TransactionStore.recordReturn` takes net, tax and discount from the FIRST line with that productId.** An order with two lines of one product at different prices or discounts is not netted to zero in the reports when reopened. RV2 must allocate per line.
+292. **OPEN, MEDIUM: reopen credits stock only for a product in the local cache.** `creditStockNoBatch` returns silently otherwise, while the `return` row is still written. RV2 must refuse a half-loaded store.
+293. **OPEN, LOW (security housekeeping): GitHub reports 36 Dependabot alerts on the default branch (3 critical, 17 high).** Seen in the push output 2026-12-30, not examined.
+
+Also open for reopen: the single-record endpoints still accept `completed` -> `pending` with no reversal (part of 183 / RA2b), and `reopenOrder` does not verify money or that stock is credited (same class as 181).

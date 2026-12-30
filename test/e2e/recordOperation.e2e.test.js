@@ -1407,3 +1407,85 @@ test("OB1: a bad token on recordDelta is 401 ok:false (the client must keep the 
     assert.equal(r.status, 401, JSON.stringify(r.body));
     assert.deepEqual(r.body, { ok: false, error: "invalid-token" });
 });
+
+// ---- RV1: reopening a completed order as ONE operation, against real Firestore (design 2026-12-30-reopen-order-atomic-operation-design.md) ----
+// Server half only: nothing in the app sends this yet. Each case seeds its own completed order, product and batch (prefix opE2E-rv) and wipes everything.
+
+const RV_ORDER = "opE2E-rv-ord";
+const rvLine = { productId: "opE2E-rv-prd", name: "RV item", price: 50, quantity: 2,
+    consumption: [{ batchId: "opE2E-rv-bat", supplierId: "", qtyConsumed: 2, unitCost: 30 }] };
+const rvOrderDoc = (over) => Object.assign({ orderId: RV_ORDER, customer: "opE2E Buyer", status: "completed", completionEpoch: 1, items: 2, total: 100,
+    adjustments: [], products: [rvLine] }, over || {});
+async function seedReopen(order) {
+    await seed("orders/" + RV_ORDER, order || rvOrderDoc());
+    await seed("inventory/opE2E-rv-prd", { productId: "opE2E-rv-prd", name: "RV item", stock: 5, price: 30 });
+    await seed("stock_batches/opE2E-rv-bat", { batchId: "opE2E-rv-bat", productId: "opE2E-rv-prd", qtyRemaining: 1, qtyReceived: 3, unitCost: 30 });
+}
+function reopenOp(requestId, txId) {
+    const after = rvOrderDoc({ status: "pending", products: [Object.assign({}, rvLine, { consumption: [] })] });
+    return { requestId: requestId, opType: "reopenOrder", clientTimestamp: "2026-12-30T10:00:00.000Z", ops: [
+        { kind: "delta", entity: "stock_batch", entityId: "opE2E-rv-bat", deltas: { qtyRemaining: 2 }, floors: {}, clamps: {} },
+        { kind: "delta", entity: "inventory", entityId: "opE2E-rv-prd", deltas: { stock: 2 }, floors: {}, clamps: {},
+          movements: [{ kind: "sales_return", qty: 2, reason: "Order reopened - order " + RV_ORDER }] },
+        { kind: "mutation", entity: "transaction", entityId: txId, action: "create", before: null,
+          after: { txId: txId, kind: "return", orderId: RV_ORDER, productId: "opE2E-rv-prd", quantity: -2, total: -100 } },
+        { kind: "mutation", entity: "order", entityId: RV_ORDER, action: "update", before: rvOrderDoc(), after: after }
+    ] };
+}
+async function wipeReopen() {
+    for (const id of ["opE2E-rv-tx1", "opE2E-rv-tx2"]) await db.doc(T + "transactions/" + id).delete();
+    for (const coll of ["audit_log", "stock_movements"])
+        for (const ref of await db.collection(T + coll).listDocuments()) if (ref.id.startsWith("reopenOrder:opE2E")) await ref.delete();
+}
+
+test("RV1: a reopenOrder restores batch and stock, writes the return row and reopens the order together; a replay changes nothing", async () => {
+    try {
+        await seedReopen();
+        const r = await post(reopenOp("reopenOrder:opE2E-rv1", "opE2E-rv-tx1"));
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        assert.equal((await read("stock_batches/opE2E-rv-bat")).qtyRemaining, 3);
+        assert.equal((await read("inventory/opE2E-rv-prd")).stock, 7);
+        assert.equal((await read("orders/" + RV_ORDER)).status, "pending");
+        assert.equal((await read("transactions/opE2E-rv-tx1")).quantity, -2);
+        const row = await read("stock_movements/reopenOrder:opE2E-rv1~1~m0");
+        assert.deepEqual([row.kind, row.qty, row.opType], ["sales_return", 2, "reopenOrder"]);
+
+        const again = await post(reopenOp("reopenOrder:opE2E-rv1", "opE2E-rv-tx1"));
+        assert.equal(again.body.idempotentReplay, true);
+        assert.equal((await read("inventory/opE2E-rv-prd")).stock, 7, "the stock moved once");
+    } finally { await wipeReopen(); }
+});
+
+test("RV1: a second phone reopening the same order is 409 conflict and writes nothing, not even its stock", async () => {
+    try {
+        await seedReopen();
+        assert.equal((await post(reopenOp("reopenOrder:opE2E-rv2", "opE2E-rv-tx1"))).status, 200);
+        const r = await post(reopenOp("reopenOrder:opE2E-rv3", "opE2E-rv-tx2"));
+        assert.equal(r.status, 409, JSON.stringify(r.body));
+        assert.equal(r.body.error, "conflict");
+        assert.equal((await read("inventory/opE2E-rv-prd")).stock, 7);
+        assert.equal((await read("stock_batches/opE2E-rv-bat")).qtyRemaining, 3);
+        assert.equal(await read("transactions/opE2E-rv-tx2"), null);
+        assert.equal(await read("audit_log/reopenOrder:opE2E-rv3"), null);
+    } finally { await wipeReopen(); }
+});
+
+test("RV1: shape on the real endpoint: a changed epoch and a short ledger are 400 invalid-reopen; staff is 403; nothing written", async () => {
+    try {
+        await seedReopen();
+        const epoch = reopenOp("reopenOrder:opE2E-rv4", "opE2E-rv-tx1");
+        epoch.ops[3].after.completionEpoch = 0;
+        const short = reopenOp("reopenOrder:opE2E-rv5", "opE2E-rv-tx1");
+        short.ops[2].after.quantity = -1;
+        for (const [body, index] of [[epoch, 3], [short, 3]]) {
+            const r = await post(body);
+            assert.equal(r.status, 400, JSON.stringify(r.body));
+            assert.deepEqual([r.body.error, r.body.opIndex], ["invalid-reopen", index]);
+        }
+        const staff = await post(reopenOp("reopenOrder:opE2E-rv6", "opE2E-rv-tx1"), fixture.secondIdToken);
+        assert.equal(staff.status, 403, JSON.stringify(staff.body));
+        assert.equal(staff.body.error, "role-not-allowed");
+        assert.equal((await read("inventory/opE2E-rv-prd")).stock, 5);
+        assert.equal((await read("orders/" + RV_ORDER)).status, "completed");
+    } finally { await wipeReopen(); }
+});
