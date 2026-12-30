@@ -57,13 +57,13 @@ function dialog({ role = 'owner', accessBlock = '', mode = 'products', rows = [{
   const ctx = vm.createContext({
     ...flags(),
     mode, dataModelRef, busy: false, busyMessage: '', _applying: false,
-    _readyRows: rows, _issueRows: [], _warnRows: [], _fileName: 'old.xlsx',
+    _readyRows: rows, _issueRows: [], _warnRows: [], _fileName: 'old.xlsx', _stockKind: 'opening',
     qsTr: (s) => s,
     open: note('open'), close: note('close'), _loadFile: note('load'), _toFileUrl: (p) => 'file://' + p,
     filePickRequested: note('pick'), importCompleted: note('completed'),
     logic: { updateProduct: note('updateProduct'), updateOrder: note('updateOrder'), adjustOrder: note('adjustOrder') },
     ActivityLog: { record: note('activity') },
-    InventoryStore: { upsertMany: (r, cb) => { log.push(['inventory.upsertMany']); cb(counts); } },
+    InventoryStore: { upsertMany: (r, cb, kind) => { log.push(['inventory.upsertMany', kind]); cb(counts); } },
     OrdersStore: {
       upsertMany: (r, cb) => { log.push(['orders.upsertMany']); cb(counts); },
       getById: (id) => ({ orderId: id, status: 'completed' }),
@@ -143,6 +143,7 @@ test('IB-5 owner and admin: product overwrites are applied and counted', () => {
     assert.deepEqual(d.log.filter((e) => e[0] === 'updateProduct').map((e) => e[1]), ['PRD-001', 'PRD-002']);
     assert.equal(d.message(), 'Imported 4 rows · 1 skipped');
     assert.equal(d.ctx._applying, false);
+    assert.equal(d.log.find((e) => e[0] === 'inventory.upsertMany')[1], 'opening', 'P1 F4b: the file\'s stock kind goes with the import');
   }
 });
 
