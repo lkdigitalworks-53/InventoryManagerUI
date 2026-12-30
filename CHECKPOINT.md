@@ -5,14 +5,15 @@
 **Previous checkpoint:** `docs/superpowers/specs/2026-12-30-p1-f4a-merged-prev-CHECKPOINT.md`; main's at the rebase: `2026-12-30-pr243-merged-prev-CHECKPOINT.md`.
 **Resume:** nothing left to build. Read the CI result of the head, then the owner's device results.
 
-**Other open work (do not duplicate):** branch `feat/2026-12-08-ra2b-seller-binding` (RA2b-1, touches `ImportPreviewDialog.qml`). It collides with this PR on docs (CHECKPOINT, KNOWN-ISSUES numbers, Skill numbers): the later merge renumbers. This PR uses KNOWN-ISSUES 289-295 and Skill 214 (renumbered at the rebase).
+**Other open work (do not duplicate):** branch `feat/2026-12-08-ra2b-seller-binding` (RA2b-1, touches `ImportPreviewDialog.qml`). It collides with this PR on docs (CHECKPOINT, KNOWN-ISSUES numbers, Skill numbers): the later merge renumbers. This PR uses KNOWN-ISSUES 290-296 and Skill 215 (renumbered at the rebase).
 
 ## Steps
 - [x] 1-7. F4b built, tested, documented, PR opened. CI on `4c1541b`: QML 3596, Functions 2907, Rules 129, E2E 137, all pass.
 - [x] 8. Review sweep (lint, QML review, audit, by hand, no parallel agents).
 - [x] 9. Owner decision D-F4b-2 = B: import preselects nothing; button off until picked. `""` passed on as `undefined`.
-- [x] 10. KNOWN-ISSUES 290 fixed (batch note), 295 logged. IMP-7..10. Docs.
+- [x] 10. KNOWN-ISSUES 291 fixed (batch note), 296 logged. IMP-7..10. Docs.
 - [x] 11. Rebased onto `main` (#243). Docs conflicts: both sides kept, this PR renumbered. Read CI on the pushed head.
+- [x] 12. Rebased onto `main` @ `f696a41` (#245). #245 had taken Skill 214 and KNOWN-ISSUES 289, so this PR is now **Skill 215, KNOWN-ISSUES 290-296** (supersedes numbers in older commit messages). Main's checkpoint archived as `docs/superpowers/specs/2026-12-30-pr245-merged-prev-CHECKPOINT.md`. New commits use taher.lkdw53@gmail.com. Read CI on the pushed head.
 
 ## Waiting on the owner
 - Veto D-F4b-1, 3..6 (D-F4b-2 decided).
