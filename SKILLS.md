@@ -5809,5 +5809,6 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 3. "Create only" plus "own seller" is not enough for a ledger row: also pin the ONE operation that may carry it. A legal-looking row through the single-write endpoint is a forged sale.
 4. Run both suites: `cd functions && node --test` and `node --test .github/scripts/__tests__/*.test.js`.
 5. A test harness that cuts function bodies out of QML must feed them the real expression (`allowed`), so a renamed guard fails loudly.
+6. Grep `test/e2e` for `secondIdToken` (the staff login). A test that used staff only as "some second user" must move to the admin token. The E2E step is one `&&` chain, so a QML failure hides every Node E2E result.
 
 **The check:** `cd functions && node --test` 2928/2928; `node --test .github/scripts/__tests__/*.test.js` 1263/1263.

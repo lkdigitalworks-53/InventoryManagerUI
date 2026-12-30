@@ -13,9 +13,10 @@
 - [x] 4. Review: closed two server holes (sale row with no completion; order create with a chosen id); dead `bulk` flag removed.
 - [x] 5. Owner decision (Q-RB-5): completed order view only for staff. Built and tested.
 - [x] 6. Docs: design, test plan + index, ROLE-ACCESS, SECURITY, KNOWN-ISSUES 280-281, Skill 212, README, AGENTS.
-- [ ] 7. PR opened, CI green (QML and emulator cases are unverified until then).
+- [ ] 7. PR #247 opened; CI green (Node E2E cases are unverified until then).
 
 Local: functions 2928/2928, `.github/scripts` 1263/1263.
+CI run 1 on PR #247: QML, Functions, Rules green. E2E red: `tst_OrdersStoreE2E` conflict test used staff to edit someone else's order; moved to the admin token. The Node E2E files did not run in that run (`&&` chain).
 
 ## Seen, out of scope
 - PR #243 (OB1) also numbers KNOWN-ISSUES 270-273, taken on `main` by #240: renumber there before merge.
