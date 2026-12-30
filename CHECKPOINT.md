@@ -44,7 +44,8 @@ CI run 1 on PR #247: QML, Functions, Rules green. E2E red: `tst_OrdersStoreE2E` 
 - [x] R2. Fixed KNOWN-ISSUES 300 (clamp and delta-field bypass, batch quantity shape, `orderId` in doc) and 301 (403 completion flagged "out of stock"). Skill 217.
 - [x] R3. Local: functions 2933/2933, `.github/scripts` 1263/1263. New QML and emulator cases run in CI only.
 - [x] R3b. Merged `main` (#243, #245, #246) into the branch. Branch IDs renumbered to avoid clashes: KNOWN-ISSUES 280-285 -> 297-302, Skill 212/213 -> 216/217. `ImportPreviewDialog._apply` keeps both `_needsStockKind` (main) and `allowed` (branch); two test stubs updated to match.
-- [ ] R4. CI green on the pushed head. Device test (test plan steps 1-14). Owner merge.
+- [x] R4. CI green on `fe14f7c`: 6889/6889 (QML 3636, Functions 2980, Rules 129, E2E 144).
+- [ ] R5. Functions deploy first, then device test (test plan steps 1-14). Owner merge. Next slice: RA2b-2.
 
 ## Seen, out of scope
 - PR #243 (OB1) also numbers KNOWN-ISSUES 270-273, taken on `main` by #240: renumber there before merge.
