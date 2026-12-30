@@ -5839,7 +5839,8 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 3. Raise the floor in `dependencyPatchFloor.test.js`.
 4. For a release a few days old: compare the npm tarball with the upstream tag, check integrity, install scripts and publisher, and read the changelog for new refusals.
 5. Differential test old against new on the caller's input (valid variants and seeded mutations). "Newly refused" must be explainable; "newly accepted" must be zero.
-## Skill 212: A new field for the server must be traced through every client layer that rebuilds the payload
+
+## Skill 214: A new field for the server must be traced through every client layer that rebuilds the payload
 
 **Why:** F4a's server accepted `stockKind` on batch items and its tests passed. The app's import path goes store -> `Gateway.recordMutations` -> outbox, and `recordMutations` rebuilt each item with four named fields. Setting the field in the store alone would have shipped a green PR where every import stayed `receipt`: no error, no refusal, wrong register.
 

@@ -22,4 +22,4 @@ Second half of F4 (CA-3). F4a (#240) built the ledger kind `opening` and the ser
 F4a functions must be live before this client. They are: `deployed-main` = `a8127e1` (the F4a merge) and its "Deploy to Firebase" job succeeded. This PR changes no function, rule or index. An older server would ignore `stockKind`: rows stay `receipt`, nothing fails, nothing warns.
 
 ## Not in this slice
-S4c (printable register with the "Opening stock entered" column), S2e-2 pickers, F2, IM1, raised stock on import overwrite (KNOWN-ISSUES 282).
+S4c (printable register with the "Opening stock entered" column), S2e-2 pickers, F2, IM1, raised stock on import overwrite (KNOWN-ISSUES 291).

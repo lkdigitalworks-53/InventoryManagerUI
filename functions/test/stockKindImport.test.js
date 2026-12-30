@@ -182,7 +182,7 @@ test("IMP-9 why the dialog never passes \"\": upsertMany refuses it (and junk) b
     for (const good of [undefined, "opening", "receipt"]) assert.deepEqual(reserves(good), [1, 0], String(good));
 });
 
-test("IMP-10 an imported batch's note does not claim 'opening' (the person may have said just bought) (KNOWN-ISSUES 281)", () => {
+test("IMP-10 an imported batch's note does not claim 'opening' (the person may have said just bought) (KNOWN-ISSUES 290)", () => {
     const notes = [];
     const ctx = {
         TransactionStore: { recordCreated: () => null },
