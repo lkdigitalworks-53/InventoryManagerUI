@@ -9,6 +9,8 @@ import "../helper/UnsyncedOverlay.js" as UnsyncedOverlay
 import "../helper/PhotoQueueLogic.js" as PQL
 import "../helper/StockMovements.js" as StockMovements
 import "../helper/RestockPlan.js" as RestockPlan
+import "../helper/RemoveStockPlan.js" as RemoveStockPlan
+import "../helper/OperationKeys.js" as OperationKeys
 import "../helper/RestockFlow.js" as RestockFlow
 import "../helper/AddProductPlan.js" as AddProductPlan
 import "../helper/AddProductFlow.js" as AddProductFlow
@@ -288,7 +290,7 @@ QtObject {
     function updateRefusal(productId, fields, reason) {
         var idx = findIndexById(productId)
         if (idx < 0) return ""
-        var held = restockHoldMessage(productId) || adjustHoldMessage(productId)
+        var held = restockHoldMessage(productId) || adjustHoldMessage(productId) || removalHoldMessage(productId)
         if (held !== "") return held
         if (fields && fields.stock !== undefined
                 && StockMovements.editReasonProblem(products[idx].stock, fields.stock, reason) !== "") return stockReasonMessage
@@ -1187,11 +1189,22 @@ QtObject {
     readonly property string unsyncedEditMessage: "This product has a change that hasn't synced yet. Wait for it to sync first"
     function hasUnsyncedEdit(productId) { return OutboxStore.hasUnsyncedEditForEntity("inventory", productId) }
 
+    // P1 F2 (CA-13): goods must leave through a sale or a named removal, never by deleting the record that holds them.
+    // "" = the person may delete. Checked where the person asks (DataModel, Main), after the sync holds.
+    readonly property string stockNotZeroMessage: qsTr("This product still has stock. Remove the stock first, then delete it")
+    function deleteRefusal(productId) {
+        var held = (hasParkedWrite(productId) ? parkedWriteMessage : "") || restockHoldMessage(productId)
+                || adjustHoldMessage(productId) || removalHoldMessage(productId)
+        if (held !== "") return held
+        var p = getById(productId)
+        return p && p.stock > 0 ? stockNotZeroMessage : ""
+    }
+
     // Returns parkedWriteMessage or restockPendingMessage when refused (nothing changed), otherwise undefined.
     function deleteProduct(productId) {
         if (hasParkedWrite(productId)) return parkedWriteMessage
         if (hasQueuedRestock(productId)) return restockPendingMessage   // review D-1, see restockHoldMessage
-        var adjusting = adjustHoldMessage(productId)
+        var adjusting = adjustHoldMessage(productId) || removalHoldMessage(productId)
         if (adjusting !== "") return adjusting
         var arr = _clone();
         var before = null
@@ -1408,6 +1421,7 @@ QtObject {
         // sent. R4-D1: nor can a second restock start while one is still queued or in flight.
         if (hasParkedWrite(productId)) { finish(false, false, parkedWriteMessage); return }
         if (hasQueuedRestock(productId)) { finish(false, false, restockPendingMessage); return }
+        if (hasQueuedRemoval(productId)) { finish(false, false, removalPendingMessage); return }
         // Review pass 3, option A: a new supplier is created inside a queued restock and unknown to SupplierStore until
         // the server answers, so the same new name on a second restock would make a second supplier. Refused; known
         // suppliers and "no supplier" are not affected.
@@ -1474,6 +1488,103 @@ QtObject {
         if (_restockSettled[requestId]) { delete _restockSettled[requestId]; return "" }
         var text = _restockFailureText(requestId, rejection)
         return (rejection && rejection.discarded === true) ? "" : "A queued restock was not saved. " + text
+    }
+
+    // ── Remove stock (P1 S2e-2: loss, theft, destroyed, write-off, gift, free sample) ────────────
+    readonly property string removalPendingMessage: qsTr("A stock removal of this product is still syncing. Wait for it to finish first")
+    readonly property string removalOfflineMessage: qsTr("Connect to the internet to remove stock")
+    readonly property string batchesLoadingMessage: qsTr("Stock batches are still loading. Try again in a moment")
+    function hasQueuedRemoval(productId) { return OutboxStore.hasQueuedOperationFor("removeStock", "inventory", productId) }
+    function removalHoldMessage(productId) {
+        if (!hasQueuedRemoval(productId)) return ""
+        return hasParkedWrite(productId) ? parkedWriteMessage : removalPendingMessage
+    }
+
+    // Same two-path settling as restock: key -> true once a live callback answered; key -> name for this launch.
+    property var _removalSettled: ({})
+    property var _removalNames: ({})
+
+    // "" = stock of this product may be removed now. Online only (owner, 2026-12-31): the plan drains the batches this
+    // phone knows, so a removal queued for later would be built on old batches and be refused for good.
+    function removeStockRefusal(productId) {
+        if (!(typeof AuthService !== "undefined" && AuthService && AuthService.isOnline === true)) return removalOfflineMessage
+        var held = (hasParkedWrite(productId) ? parkedWriteMessage : "") || restockHoldMessage(productId)
+                || adjustHoldMessage(productId) || removalHoldMessage(productId)
+        if (held !== "") return held
+        if (hasUnsyncedEdit(productId)) return unsyncedEditMessage
+        // An incomplete batch list would leave their value on the books for goods that are gone.
+        if (StockBatchStore.loadingMore || StockBatchStore.hasMore || StockBatchStore.hasPendingMint(productId))
+            return batchesLoadingMessage
+        return ""
+    }
+
+    // One tap = one atomic operation (batches + stock + ledger row + feed row). callback(ok, queued, refusal), once:
+    //   (true,  false)          applied; stock, batches and Activity are updated
+    //   (true,  true)           sent but not answered in time; nothing changes locally until the server confirms
+    //   (false, false, message) nothing was saved
+    function removeStock(productId, kind, qty, reason, callback) {
+        function finish(ok, queued, refusal) { if (callback) callback(ok, queued, refusal) }
+        var current = getById(productId)
+        if (!current) { finish(false, false); return }
+        if (!AuthStore.canManageInventory) { finish(false, false, qsTr("Only owner or admin can remove stock")); return }
+        var held = removeStockRefusal(productId)
+        if (held !== "") { finish(false, false, held); return }
+        var plan = RemoveStockPlan.build({
+            key: OperationKeys.removeStockKey(OperationKeys.restockNonce(Date.now(), Math.random)),
+            productId: productId, productName: current.name, stock: current.stock,
+            batches: StockBatchStore.forProduct(productId), kind: kind, qty: qty, reason: reason })
+        if (!plan.ok) { finish(false, false, RemoveStockPlan.refusalText(plan.reason)); return }
+
+        _removalNames[plan.key] = current.name
+        Gateway.recordOperation("removeStock", plan.ops, plan.key, { awaitServer: true }, function(res) {
+            var outcome = RestockFlow.classify(res)
+            if (outcome === "queued") { finish(true, true); return }
+            _removalSettled[plan.key] = true
+            if (outcome === "applied") {
+                _applyRemoval(plan.key, res.results, res.idempotentReplay === true)
+                finish(true, false)
+                return
+            }
+            finish(false, false, _removalFailureText(plan.key, res))
+        })
+    }
+
+    function _removalFailureText(key, rejection) {
+        var name = _removalNames[key] || ""
+        delete _removalNames[key]
+        // The server saw something this phone did not (stock, batches, product): read it again.
+        syncFromFirebase()
+        StockBatchStore.syncFromFirebase()
+        if (rejection && rejection.discarded === true) return qsTr("The stock removal was discarded. Nothing was removed")
+        return FailureCause.forRemoveStock(rejection, name).text
+    }
+
+    // A replayed answer carries the quantities of the FIRST application, so it re-reads instead of writing them.
+    function _applyRemoval(key, results, replay) {
+        delete _removalNames[key]
+        var out = RemoveStockPlan.reflect(results)
+        if (out.ok) {
+            if (out.activity) ActivityLog.adopt(out.activity)
+            if (!replay) {
+                for (var i = 0; i < out.batches.length; ++i)
+                    StockBatchStore.applyRemoteQty(out.batches[i].batchId, out.batches[i].qtyRemaining)
+                applyRemoteStock(out.productId, out.stock)
+                return
+            }
+        }
+        syncFromFirebase()
+        StockBatchStore.syncFromFirebase()
+    }
+
+    // DataModel routes Gateway.operationApplied / operationRejected for "removeStock" here.
+    function onRemoveStockApplied(requestId, results, replay) {
+        if (_removalSettled[requestId]) { delete _removalSettled[requestId]; return }
+        _applyRemoval(requestId, results, replay === true)
+    }
+    function onRemoveStockRejected(requestId, rejection) {
+        if (_removalSettled[requestId]) { delete _removalSettled[requestId]; return "" }
+        var text = _removalFailureText(requestId, rejection)
+        return (rejection && rejection.discarded === true) ? "" : qsTr("A stock removal was not saved. ") + text
     }
 
     function stockStatus(p) {

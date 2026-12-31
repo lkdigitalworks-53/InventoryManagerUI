@@ -112,6 +112,7 @@ TestCase {
         AuthStore.role = "owner"
         InventoryStore.products = [_product()]
         OrdersStore.orders = [_order("completed")]
+        InventoryStore.products = [Object.assign(_product(), { stock: 0 })]   // P1 F2: stock is cleared first
 
         testLogic.deleteProduct("SKU-1")
 
@@ -122,9 +123,21 @@ TestCase {
 
     // ── product delete: success path ────────────────────────────────────────
 
-    function test_deleteProduct_succeeds_for_owner_with_no_open_orders() {
+    function test_deleteProduct_refused_while_it_has_stock() {
         AuthStore.role = "owner"
         InventoryStore.products = [_product()]
+
+        testLogic.deleteProduct("SKU-1")
+
+        compare(InventoryStore.products.length, 1, "goods must leave by a sale or a named removal first")
+        compare(errorSpy.count, 1)
+        compare(errorSpy.signalArguments[0][1], InventoryStore.stockNotZeroMessage)
+        compare(prodDelSpy.count, 0)
+    }
+
+    function test_deleteProduct_succeeds_for_owner_with_no_open_orders() {
+        AuthStore.role = "owner"
+        InventoryStore.products = [Object.assign(_product(), { stock: 0 })]
 
         testLogic.deleteProduct("SKU-1")
 

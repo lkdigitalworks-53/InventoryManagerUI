@@ -647,7 +647,7 @@ test("W-34 a sale of a product whose order edit is still queued is refused with 
         const ctx = {
             OrdersStore: { getById: () => ({ orderId: "ORD-009", status: "pending", products: [{ productId, name: "N" }] }) },
             InventoryStore: { hasQueuedAdjust: w.inventory.hasQueuedAdjust, hasParkedWrite: () => false, hasUnsyncedEdit: () => false,
-                hasQueuedRestock: () => false, adjustPendingSaleMessage: "WAIT" },
+                hasQueuedRestock: () => false, hasQueuedRemoval: () => false, adjustPendingSaleMessage: "WAIT" },
             _resolveInventory: (l) => ({ productId: l.productId }), _completeAttempt: () => { ctx.attempted = true; },
             _completingOrderIds: {}, stockErrorMsg: ""
         };

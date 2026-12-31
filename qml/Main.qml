@@ -667,6 +667,9 @@ App {
                         onViewProductClicked: function(pid) { editProductDlg.openFor(pid, false) }
                         onEditProductClicked: function(pid) { editProductDlg.openFor(pid, true) }
                         onDeleteProductClicked: function(pid) {
+                            // P1 F2: say why before asking to confirm (DataModel repeats the check).
+                            var blocked = InventoryStore.deleteRefusal(pid)
+                            if (blocked !== "") { Toast.show(blocked); return }
                             var p = InventoryStore.getById(pid)
                             var nm = p ? p.name : pid
                             var stockQty = (typeof StockBatchStore !== "undefined" && StockBatchStore)

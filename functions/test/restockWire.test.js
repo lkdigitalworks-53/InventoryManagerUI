@@ -30,7 +30,7 @@ function sandbox(opts) {
     const ctx = {
         RestockFlow: RF, RestockPlan: RP, FailureCause: FC, console: { warn: (...a) => log.warn.push(a.join(" ")) },
         getById: (id) => o.products.find((p) => p.productId === id) || null,
-        hasParkedWrite: () => state.parked, hasQueuedRestock: () => state.queued,
+        hasParkedWrite: () => state.parked, hasQueuedRestock: () => state.queued, hasQueuedRemoval: () => false, removalPendingMessage: "REMOVING",
         parkedWriteMessage: "PARKED", restockPendingMessage: "PENDING", restockDiscardedMessage: "DISCARDED",
         _restockSettled: {}, _restockNames: {},
         AuthService: { isOnline: o.online },
