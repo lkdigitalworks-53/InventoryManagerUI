@@ -5909,3 +5909,12 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 2. List the legitimate senders of that value first (`grep` the phone code). Here: only the damaged-return `write_off` inside `adjustOrder`, which is exempt by name.
 3. Test each refused door with a request that is legal in every other way, so the refusal can only come from the new rule. A staff `completeOrder` with no order op is refused for a different reason.
 4. A coverage number that contradicts the tests is a measurement fault until shown otherwise: look for a test that recompiles the file.
+
+## Skill 219: A new sheet has two registries, and a text replace must prove its anchors
+
+**Where it came from:** P1 S2e-2c, `RemoveStockDialog`.
+
+**Rules:**
+1. A new dialog in `Main.qml` goes in `_allDialogs()` (Back and workspace change close it) and, if it is an edit form, sets `holdsRefresh` and joins `FORMS` in `refreshWiring.test.js`. Both are guarded in `.github/scripts/__tests__`, so run that folder too, not only `functions`.
+2. A new `SpinBox` joins the list in `pickerS5e3cAudit.test.js` and pins `palette.text`.
+3. When a script replaces the text between two markers, check the end marker comes after the start marker: an empty slice passed to `str.replace` inserts the new text between every character.

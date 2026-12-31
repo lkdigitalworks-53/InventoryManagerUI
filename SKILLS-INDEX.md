@@ -228,3 +228,4 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 218: A "reverse" operation is checked against what the original holds, not only for shape
 - 219: To check on the server what a client sends, test against the client's real builder, and check after compare-and-set
 - 218: One gate for a dangerous ledger kind, on every door, and merge a moving `main` before calling a role rule done
+- 219: A new sheet has two registries, and a text replace must prove its anchors

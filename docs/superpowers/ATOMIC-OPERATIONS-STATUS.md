@@ -296,3 +296,7 @@ grep -rn "ActivityLog.record(" qml --include=*.qml | grep -v ActivityLog.qml | w
 ## P1 S2e-2a (2026-12-31): server `removeStock`
 - Built, tests green in Node, not deployed, no sender in the app: `removeStock` joins the atomic operation types (stock, batches, ledger row, feed row).
 - Slices: 2a server (this) -> 2b client planner -> 2c "Remove stock" sheet -> 2d F2 (refuse deleting a product with stock). Open owner decisions Q1-Q4 in the design spec.
+## P1 S2e-2 (2026-12-31): `removeStock`
+- Server, phone planner, store wiring, sheet and the F2 delete block built in PR #250. Not deployed, not tried on a device.
+- `removeStock` joins the atomic operation types (stock, batches, ledger row, feed row). Deploy functions before the app build.
+- Owner decisions: owner/admin only; online only; button on the product sheet; Edit Product decrease stays `adjustment`.
