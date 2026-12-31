@@ -266,6 +266,6 @@ Scope: the last write gaps of RA2: KNOWN-ISSUES 255 (supplier half), 256, 261, 2
 
 **Added in the diff review (2026-12-31).** A repair batch's inner `batchId` equals its document id, and the id is one of this completion's `BAT-RPR-{orderId}-{epoch}-{line}` ids. Phones key batches on the inner id, so a crafted record could otherwise pose as a real batch.
 
-**Added in the PR #251 review (2026-12-31).** Line `taxable`, `taxPercent`, `discountType`, `discountValue` must have the types the phone's `_normalizeOrder` writes; each sale row's `date` and `orderChannel` equal the order's; the order's `items` equals its units; `adjustments` equals the stored history (KNOWN-ISSUES 306). Not done on purpose: comparing a line's tax rate with the product's (an order keeps the rate it was made with).
+**Added in the PR #251 review (2026-12-31).** Line `taxable`, `taxPercent`, `discountType`, `discountValue` must have the types the phone's `_normalizeOrder` writes; each sale row's `date` and `orderChannel` equal the order's; the order's `items` equals its units; `adjustments` equals the stored history (KNOWN-ISSUES 312). Not done on purpose: comparing a line's tax rate with the product's (an order keeps the rate it was made with).
 
-**Built:** `functions/lib/completionCheck.js`, called from `operationLogic.applyOperation` through `params.verify`; the supplier and stock rules are in `rolePolicy.js`. Skill 218.
+**Built:** `functions/lib/completionCheck.js`, called from `operationLogic.applyOperation` through `params.verify`; the supplier and stock rules are in `rolePolicy.js`. Skill 219.

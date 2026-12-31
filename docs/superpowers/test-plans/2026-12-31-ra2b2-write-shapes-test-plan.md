@@ -44,7 +44,7 @@ A "your account is not allowed to complete it" message in steps 1-11 or 14-18 is
 
 ## Known gaps
 
-KNOWN-ISSUES 302, 304, 305, 307, 308.
+KNOWN-ISSUES 302, 310, 311, 313, 314.
 
 ## Evidence
 

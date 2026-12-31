@@ -1,6 +1,6 @@
 # CHECKPOINT: RA2b-2 (write shapes: supplier, stock, completion contents), started 2026-12-31
 
-**Branch:** `feat/2026-12-31-ra2b2-write-shapes` (base `main` @ `7b942b3`, #247 merged). One PR.
+**Branch:** `feat/2026-12-31-ra2b2-write-shapes` (started on `main` @ `7b942b3`; rebased onto `352b37b`, #248 RV1 merged). One PR.
 **Ask:** next role-access slice: check done / open / next, design, settle open questions with the owner, implement, document out-of-scope findings, push often, done/next at the end. Caveman FULL, ponytail, `/ponytail-review` on the diff, robustness first.
 **Rules (owner):** branch work; push without asking; do not build or run the app; no Qt install (CI runs QML); commit messages carry `lkdwtaher@gmail.com`.
 **Previous checkpoint:** `docs/superpowers/specs/2026-12-31-pr247-merged-prev-CHECKPOINT.md`.
@@ -33,4 +33,7 @@ Server tests 2995/2995. QML, rules, emulator E2E: CI only. App not built or run.
 - [x] R2. Probe suspected holes with node scripts.
 - [x] R3. Fix + tests, docs.
 - [x] R4. Pushed `a201123`; CI green (Functions, QML, Rules, E2E).
-Found and fixed (KNOWN-ISSUES 306); 307, 308 open. Server tests 2998/2998. Deploy functions together with the new app build.
+Found and fixed (KNOWN-ISSUES 312); 313, 314 open. Server tests 2998/2998. Deploy functions together with the new app build.
+
+## Rebase onto #248 (2027-01-01)
+Conflicts: this checkpoint kept (main's RV1 one archived as `docs/superpowers/specs/2026-12-31-pr248-merged-prev-CHECKPOINT.md`); e2e tests, SKILLS, index and KNOWN-ISSUES keep both sides. Mine renumbered: issues 303-308 are now 309-314, Skill 218 is now 219.
