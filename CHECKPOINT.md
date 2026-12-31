@@ -32,5 +32,5 @@ Server tests 2995/2995. QML, rules, emulator E2E: CI only. App not built or run.
 - [x] R1. Lint + read server diff, trace against phone payloads.
 - [x] R2. Probe suspected holes with node scripts.
 - [x] R3. Fix + tests, docs.
-- [ ] R4. Push, read CI.
+- [x] R4. Pushed `a201123`; CI green (Functions, QML, Rules, E2E).
 Found and fixed (KNOWN-ISSUES 306); 307, 308 open. Server tests 2998/2998. Deploy functions together with the new app build.
