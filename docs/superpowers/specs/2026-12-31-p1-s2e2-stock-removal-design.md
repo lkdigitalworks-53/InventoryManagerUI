@@ -30,7 +30,7 @@ CGST Rule 56(2) wants these six events shown in the stock account; 17(5)(h) bloc
 - D7 Role: `manageInventory` (owner, admin), the same people who can lower stock in Edit Product today.
 - D8 The six kinds are refused from anyone without `manageInventory` on every other path (`recordDelta`, other operations). One exception: `adjustOrder` (its `write_off` is the damaged-return pair, gated by `adjustOrders`).
 
-## 5. Decisions for the owner (defaults taken; 2a is dormant, so each is cheap to change)
+## 5. Decisions (owner accepted all four defaults, 2026-12-31; 2b-2d ship in PR #250 too)
 - **Q1 who records?** Default owner/admin. A manager who can write off stock can hide theft. Cost: a manager-run shop cannot log a breakage. Loosening is a few lines.
 - **Q2 offline (needed for 2b)?** Recommend refuse, like add product and order edit. A queued removal carries a batch plan from stale batches; a sale in between makes it a terminal 409 and the record is lost. Cost: no write-off without signal.
 - **Q3 entry point (2c)?** Recommend a "Remove stock" button on the product sheet, beside Restock. Alternative (row swipe) is faster and easier to hit by mistake.

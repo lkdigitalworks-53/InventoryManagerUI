@@ -22,3 +22,11 @@
 - Full Node suite 3000/3000. QML and emulator e2e run only in CI.
 - After 2a merges: deploy functions. Next slice 2b (client planner, not wired). Ask the owner Q1-Q4 (design spec, section 5) before 2c.
 - #248 will conflict in `operationLogic.js` (OP_TYPES and its test pins) and must renumber its KNOWN-ISSUES and Skill entries.
+
+## 2026-12-31, later: owner said keep ALL of S2e-2 in PR #250; Q1-Q4 picks accepted
+Q1 owner/admin only. Q2 refused offline. Q3 "Remove stock" on the product sheet beside Restock. Q4 Edit Product decrease stays `adjustment` + reason, with a hint.
+- [ ] 8. 2b client planner `qml/helper/RemoveStockPlan.js` + FailureCause + DescribeItem + tests
+- [ ] 9. store wiring (online only), rejection handling
+- [ ] 10. 2c sheet, button, hint, feed row
+- [ ] 11. 2d F2: refuse deleting a product with stock
+- [ ] 12. test plan, docs, CI
