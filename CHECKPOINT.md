@@ -11,7 +11,7 @@
 - [x] 4. Handler role tests, emulator e2e cases (CI only).
 - [x] 5. Docs: test plan, KNOWN-ISSUES 303-306, STATUS 32, Skill 218, AGENTS, README.
 - [x] 6. PR #248. CI on `1312a09`: 6802/6802 (QML 3595, Functions 2938, Rules 129, E2E 140).
-- [x] 7. Owner answers applied; `main` (#245-#247) merged in, KI renumbered 303-306, Skill 218. Functions 3003/3003.
+- [x] 7. Owner answers applied; `main` (#245-#247) merged in, KI renumbered 303-306, Skill 218. Functions 3003/3003. CI on `ac9e4da`: 6915/6915 (QML 3636, Functions 3003, Rules 129, E2E 147), PR mergeable.
 
 ## Next
 Owner answered 2026-12-31: Q-RV-1 refuse offline and on conflict; Q-RV-3 typed reason required (server rule added to this PR).

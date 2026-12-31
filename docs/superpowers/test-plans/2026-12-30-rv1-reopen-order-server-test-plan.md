@@ -51,3 +51,4 @@ The app's use of `reopenOrder`, its offline and conflict wording.
 
 ## 8. CI result
 PR #248 @ `1312a09`: all green, 6802/6802 (QML 3595, Functions 2938, Rules 129, E2E 140 including the three new cases).
+After merging `main` (`ac9e4da`): 6915/6915 (QML 3636, Functions 3003, Rules 129, E2E 147).
