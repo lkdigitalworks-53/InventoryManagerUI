@@ -70,10 +70,12 @@ test("S5E3C-07 ratchet: no TextField or TextArea in the app leaves its typed-tex
 
 test("S5E3C-23 the Restock SpinBox pins its typed text through palette.text (a SpinBox has no `color`), and no SpinBox in the app sets `color`", () => {
     const boxes = T.scanColors(ROOT, ["SpinBox"]);
-    assert.deepEqual(boxes.map((b) => b.file + ":" + b.id), ["qml/pages/RestockDialog.qml:qtyField"], "a new SpinBox needs the same pin (KI 142)");
-    assert.equal(boxes[0].colored, false, "`color:` on a SpinBox is a non-existent property (QML error): use palette.text");
-    assert.match(boxes[0].own, /(^|[\s;{])palette\.text\s*:\s*qtyField\.enabled\s*\?\s*Constants\.textPrimary\s*:\s*Constants\.textMuted\s*$/m);
-    assert.match(read("qml/pages/RestockDialog.qml"), /id:\s*qtyField\b[\s\S]*?background:\s*Rectangle\s*\{[\s\S]*?color:\s*Constants\.cardBg/, "the fill is the Constants.cardBg token, readable under textPrimary");
+    assert.deepEqual(boxes.map((x) => x.file + ":" + x.id), ["qml/pages/RemoveStockDialog.qml:qtyField", "qml/pages/RestockDialog.qml:qtyField"], "a new SpinBox needs the same pin (KI 142)");
+    for (const box of boxes) {
+        assert.equal(box.colored, false, "`color:` on a SpinBox is a non-existent property (QML error): use palette.text");
+        assert.match(box.own, /(^|[\s;{])palette\.text\s*:\s*qtyField\.enabled\s*\?\s*Constants\.textPrimary\s*:\s*Constants\.textMuted\s*$/m);
+        assert.match(read(box.file), /id:\s*qtyField\b[\s\S]*?background:\s*Rectangle\s*\{[\s\S]*?color:\s*Constants\.cardBg/, "the fill is the Constants.cardBg token, readable under textPrimary");
+    }
     assert.ok(T.contrast(TOK.textPrimary, TOK.cardBg) >= 4.5);
 });
 
