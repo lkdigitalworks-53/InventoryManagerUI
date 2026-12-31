@@ -151,3 +151,14 @@ function adjustRepairBatchId(nonce, index) {
     if (typeof index !== "number" || !isFinite(index) || index < 0 || Math.floor(index) !== index) return ""
     return "BAT-RPR-ADJ-" + nonce + "-" + index
 }
+
+// ---- remove stock (P1 S2e-2b, design 2026-12-31-p1-s2e2-stock-removal-design.md) ----
+// Same rules as a restock key: made ONCE at the tap, kept with the queued operation, so a resend replays the first
+// result. The server enforces the prefix `removeStock:`.
+function removeStockKey(nonce) {
+    return _validNonce(nonce) ? "removeStock:" + nonce : ""
+}
+
+function isRemoveStockKey(key) {
+    return typeof key === "string" && key.indexOf("removeStock:") === 0 && removeStockKey(key.substring(12)) === key
+}
