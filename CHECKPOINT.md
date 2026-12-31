@@ -7,7 +7,7 @@
 **Skills used:** brainstorming, ponytail, qt-qml, qt-ui-design.
 
 **Merged during the session:** #247 RA2b-1, merged into this branch with both role rules kept.
-**Other open work (do not duplicate):** #248 RV1 `reopenOrder` (edits `operationLogic.js` OP_TYPES, `rolePolicy.js`, `FailureCause.js`; claims KNOWN-ISSUES 289-293 and Skill 214, so it renumbers on merge).
+**Also merged during the session:** #248 RV1 (`reopenOrder`), merged in; my KNOWN-ISSUES are now 309-315 and Skills 219-220.
 
 ## Steps
 - [x] 1. Read status. Next P1 slice = S2e-2 pickers (recommended in PR #246's checkpoint).
@@ -28,6 +28,6 @@ Q1 owner/admin only. Q2 refused offline. Q3 "Remove stock" on the product detail
 
 ## Resume notes (final, S2e-2 complete)
 - Built 2a-2d. Node: functions 3024, CI scripts 1264, all pass. Test plan: `docs/superpowers/test-plans/2026-12-31-p1-s2e2-stock-removal-test-plan.md`.
-- Left: CI on the last commit, owner review, functions deploy, then app build and the device steps.
-- Open for the owner: KNOWN-ISSUES 306 (staff see removal notes) and 308 (delete block is phone only).
-- #248 will conflict in `operationLogic.js` and renumbers its KNOWN-ISSUES and Skill entries.
+- CI green at `f95ac4e` (Functions, QML, Rules, E2E). Left: owner review, functions deploy, then app build and the device steps.
+- Open for the owner: KNOWN-ISSUES 312 (staff see removal notes) and 314 (delete block is phone only).
+- #247 and #248 are merged into this branch. main checkpoint before this: `docs/superpowers/specs/2026-12-31-pr248-merged-prev-CHECKPOINT.md`.
