@@ -94,7 +94,7 @@ test.after(async () => {
     for (const p of createdPaths) await db.doc(p).delete();
     const audits = await db.collection(T + "audit_log").listDocuments();
     for (const ref of audits) {
-        if (ref.id.startsWith("completeOrder:opE2E") || ref.id.startsWith("completeOrder:authE2E") || ref.id.startsWith("bcE2E-") || ref.id.startsWith("cascade~bcE2E-") || ref.id.startsWith("authE2E-")) await ref.delete();
+        if (ref.id.startsWith("completeOrder:opE2E") || ref.id.startsWith("completeOrder:authE2E") || ref.id.startsWith("bcE2E-") || ref.id.startsWith("cascade~bcE2E-") || ref.id.startsWith("authE2E-") || ref.id.startsWith("removeStock:opE2E")) await ref.delete();
     }
     for (const ref of await db.collection(T + "stock_batches").listDocuments()) if (ref.id.startsWith("bcE2E-")) await ref.delete();
     for (const ref of await db.collection(T + "pending_cleanup").listDocuments()) if (ref.id.startsWith("bcE2E-")) await ref.delete();
@@ -1744,4 +1744,41 @@ test("RA2b-2: a staff token cannot create, rename or delete a supplier, and cann
     } finally {
         for (const rel of ["suppliers/opE2E-r2-sup", "stock_batches/opE2E-r2-bat2"]) await db.doc(T + rel).delete().catch(() => {});
     }
+});
+
+// P1 S2e-2a (CI-only, written against the emulator, not run in the sandbox): the removeStock operation on the real endpoint.
+const rmMove = (id, n, kind) => Object.assign(stockDelta(id, -n), { movements: [{ kind: kind || "theft", qty: -n, reason: "e2e missing from shelf" }] });
+const rmOp = (rid, ops) => ({ requestId: rid, opType: "removeStock", clientTimestamp: "2026-12-31T10:00:00.000Z", ops: ops });
+const rmRows = async (id) => (await db.collection(T + "stock_movements").where("productId", "==", id).get()).docs.map((d) => d.data());
+
+test("S2e-2a: removeStock lowers stock and batch, books ONE costed row; a replay adds nothing", async () => {
+    await seed("inventory/opE2E-rm-prd", { productId: "opE2E-rm-prd", name: "RM", stock: 10, price: 30 });
+    await seed("stock_batches/opE2E-rm-bat", { batchId: "opE2E-rm-bat", productId: "opE2E-rm-prd", qtyRemaining: 10, unitCost: 30 });
+    const body = rmOp("removeStock:opE2E-rm1", [batchDelta("opE2E-rm-bat", -3), rmMove("opE2E-rm-prd", 3)]);
+    let r = await post(body);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    r = await post(body);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal((await read("inventory/opE2E-rm-prd")).stock, 7);
+    assert.equal((await read("stock_batches/opE2E-rm-bat")).qtyRemaining, 7);
+    const rows = await rmRows("opE2E-rm-prd");
+    assert.deepEqual(rows.map((x) => [x.kind, x.qty, x.valueAtCost, x.opType]), [["theft", -3, 90, "removeStock"]]);
+    for (const d of (await db.collection(T + "stock_movements").where("productId", "==", "opE2E-rm-prd").get()).docs) await d.ref.delete();
+});
+
+test("S2e-2a: too many units, another product's batch and a staff token change nothing", async () => {
+    await seed("inventory/opE2E-rm-no", { productId: "opE2E-rm-no", name: "RM", stock: 2, price: 30 });
+    await seed("stock_batches/opE2E-rm-other", { batchId: "opE2E-rm-other", productId: "opE2E-rm-else", qtyRemaining: 5, unitCost: 1 });
+    let r = await post(rmOp("removeStock:opE2E-rm2", [rmMove("opE2E-rm-no", 3)]));
+    assert.equal(r.status, 409, JSON.stringify(r.body)); assert.equal(r.body.error, "insufficient-quantity");
+    r = await post(rmOp("removeStock:opE2E-rm3", [batchDelta("opE2E-rm-other", -1), rmMove("opE2E-rm-no", 1)]));
+    assert.equal(r.status, 400, JSON.stringify(r.body)); assert.equal(r.body.error, "invalid-removal");
+    r = await post(rmOp("removeStock:opE2E-rm4", [rmMove("opE2E-rm-no", 1)]), fixture.secondIdToken);
+    assert.equal(r.status, 403, JSON.stringify(r.body)); assert.equal(r.body.error, "role-not-allowed");
+    r = await post({ entity: "inventory", entityId: "opE2E-rm-no", requestId: "opE2E-rm5", deltas: { stock: -1 }, floors: { stock: 0 }, clamps: {},
+        movements: [{ kind: "theft", qty: -1, reason: "e2e side door" }], clientTimestamp: "2026-12-31T10:00:00.000Z" }, fixture.secondIdToken, "/recordDelta");
+    assert.equal(r.status, 403, JSON.stringify(r.body));
+    assert.equal((await read("inventory/opE2E-rm-no")).stock, 2);
+    assert.equal((await read("stock_batches/opE2E-rm-other")).qtyRemaining, 5);
+    assert.deepEqual(await rmRows("opE2E-rm-no"), []);
 });
