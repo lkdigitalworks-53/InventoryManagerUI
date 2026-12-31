@@ -189,6 +189,23 @@ test("CC-05 a repair batch must be empty, free and from no supplier", async () =
     }
 });
 
+test("CC-12 a repair batch cannot pose as another batch, or take an id outside the repair format", async () => {
+    const short = () => world(order([line("P1", 6, 10)]), [product("P1", 6)], [batch("B1", "P1", 2, 4)]);
+    const rid = "BAT-RPR-ORD-001-1-0";
+    let w = short(), plan = w.plan();
+    let ops = JSON.parse(JSON.stringify(plan.ops));
+    ops.find((o) => o.kind === "mutation" && o.entity === "stock_batch").after.batchId = "B1";
+    assert.deepEqual(await send(w.db, plan, ops), { ok: false, reason: "batchShape" }, "inner id of a real batch");
+    assert.equal(w.db.writes.length, 0);
+    // Renamed consistently everywhere (batch, order line, sale row): only the format rule can catch it.
+    for (const other of ["BAT-000500", "BAT-RPR-ORD-001-1-9", "BAT-RPR-ORD-002-1-0"]) {
+        w = short(); plan = w.plan();
+        ops = JSON.parse(JSON.stringify(plan.ops).split(rid).join(other));
+        assert.deepEqual(await send(w.db, plan, ops), { ok: false, reason: "batchShape" }, other);
+        assert.equal(w.db.writes.length, 0, other);
+    }
+});
+
 test("CC-06 a batch of another product cannot stand in", async () => {
     const w = world(order([line("P1", 2, 10)]), [product("P1", 6)], [batch("B1", "P1", 6, 4)]);
     w.db.store[T + "stock_batches/B1"].productId = "P2";

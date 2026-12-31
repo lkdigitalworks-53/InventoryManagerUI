@@ -66,9 +66,11 @@ function completionDenied(ops, batchOf) {
                 if (!num(d) || d >= 0 || op.floors.qtyRemaining !== 0 || Object.keys(op.clamps).length > 0) return "batchShape";
                 add(gotBatch, op.entityId, -d);
             } else {
-                // The drift-repair batch (CompletionPlan): already used up, no cost, no supplier.
+                // The drift-repair batch (CompletionPlan): already used up, no cost, no supplier. Phones key batches on the id
+                // INSIDE the doc, so it must be this doc's own, and one of this completion's repair ids (OperationKeys.repairBatchId).
                 const b = op.after;
-                if (op.action !== "create" || !isObject(b) || b.qtyRemaining !== 0 || b.unitCost !== 0 || b.supplierId !== "") return "batchShape";
+                if (op.action !== "create" || !isObject(b) || b.qtyRemaining !== 0 || b.unitCost !== 0 || b.supplierId !== ""
+                    || b.batchId !== op.entityId || !order.products.some((_, i) => op.entityId === "BAT-RPR-" + orderId + "-" + epoch + "-" + i)) return "batchShape";
                 add(gotBatch, op.entityId, b.qtyReceived);
             }
         } else if (op.entity === "transaction") {
