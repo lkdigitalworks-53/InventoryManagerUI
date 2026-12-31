@@ -718,6 +718,14 @@ async function applyOperation(db, params) {
             }
         }
 
+        // RA2b-2: content rules that need the stored batches (lib/completionCheck.js). After the compare-and-set checks, so a stale
+        // request keeps its retryable 409.
+        if (params.verify) {
+            const reason = params.verify(ops, (id) => (state[tenantRoot + "/stock_batches/" + id] || {}).data);
+            // Only `reason`: the handler answers it through refuseRole, like every role refusal.
+            if (reason) return { ok: false, reason: reason };
+        }
+
         // Every op accepted: now (and only now) write.
         for (const path in state) {
             const entry = state[path];

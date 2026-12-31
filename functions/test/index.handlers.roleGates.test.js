@@ -46,13 +46,14 @@ function expect(res, status, counter, label) {
     assert.equal(calls[counter], status === 200 ? 1 : 0, label + ": the apply step is reached exactly when allowed");
 }
 
-test("HG-01 recordDelta: lowering stock is open to every role (a sale), raising it is owner/admin/manager only", async () => {
+test("HG-01 recordDelta: owner, admin, manager lower and raise; staff reach no write at all (RA2b-2: a staff sale is a completeOrder operation)", async () => {
     for (const entity of ["inventory", "stock_batch"]) {
         const field = entity === "inventory" ? "stock" : "qtyRemaining";
         for (const role of ROLES) {
-            reset(role); expect0(await delta(entity, { [field]: -2 }), 200, "delta", role + " lowers " + entity);
-            reset(role); expect0(await delta(entity, { [field]: 0 }), 200, "delta", role + " zero " + entity);
-            reset(role); expect0(await delta(entity, { [field]: 2 }), role === "staff" ? 403 : 200, "delta", role + " raises " + entity);
+            const want = role === "staff" ? 403 : 200;
+            reset(role); expect0(await delta(entity, { [field]: -2 }), want, "delta", role + " lowers " + entity);
+            reset(role); expect0(await delta(entity, { [field]: 0 }), want, "delta", role + " zero " + entity);
+            reset(role); expect0(await delta(entity, { [field]: 2 }), want, "delta", role + " raises " + entity);
         }
     }
 });
@@ -67,11 +68,11 @@ test("HG-02 recordDelta: a staff token cannot hide a raise next to a lowering; a
     }
 });
 
-test("HG-03 recordMutation stock_batch: staff may create the already-consumed repair batch (qty 0) and lower a batch, never create or raise stock", async () => {
-    reset("staff"); expect(await mutate("stock_batch", "create", null, { batchId: "X1", qtyRemaining: 0, qtyReceived: 3 }), 200, "mutation", "repair batch");
+test("HG-03 recordMutation stock_batch: staff write no batch outside a completion (RA2b-2), a manager may", async () => {
+    reset("staff"); expect(await mutate("stock_batch", "create", null, { batchId: "X1", qtyRemaining: 0, qtyReceived: 3 }), 403, "mutation", "repair batch outside its sale");
     reset("staff"); expect(await mutate("stock_batch", "create", null, { batchId: "X1", qtyRemaining: 999 }), 403, "mutation", "invented stock");
     reset("staff"); expect(await mutate("stock_batch", "update", { qtyRemaining: 5 }, { qtyRemaining: 6 }), 403, "mutation", "raise");
-    reset("staff"); expect(await mutate("stock_batch", "update", { qtyRemaining: 5 }, { qtyRemaining: 4 }), 200, "mutation", "lower");
+    reset("staff"); expect(await mutate("stock_batch", "update", { qtyRemaining: 5 }, { qtyRemaining: 4 }), 403, "mutation", "lower");
     reset("manager"); expect(await mutate("stock_batch", "create", null, { batchId: "X1", qtyRemaining: 999 }), 200, "mutation", "manager receives stock");
 });
 

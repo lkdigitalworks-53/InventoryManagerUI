@@ -81,6 +81,7 @@ function installMocks() {
         lastApplyDeltaParams: null,
         applyMutationsBatchResult: null,
         applyOperationResult: null,
+        lastApplyOperationParams: null,
         acquireLockResult: null,
         acquireLockError: null,
         acquireLockCalls: [],
@@ -379,7 +380,7 @@ function installMocks() {
     require.cache[operationLogicPath] = {
         id: operationLogicPath, filename: operationLogicPath, loaded: true,
         exports: Object.assign({}, realOperationLogic, {
-            applyOperation: async () => mockState.applyOperationResult
+            applyOperation: async (db, params) => { mockState.lastApplyOperationParams = params; return mockState.applyOperationResult; }
         })
     };
     const realLockLogic = require(lockLogicPath);

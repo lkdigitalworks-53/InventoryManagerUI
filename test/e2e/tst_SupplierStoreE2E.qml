@@ -134,7 +134,8 @@ TestCase {
         var plainSupplier = _firestoreFieldsToPlain(doc.fields)
         var secondUserAfter = Object.assign({}, plainSupplier, { contact: "Changed By Second User" })
         var savedToken = AuthStore.idToken
-        AuthStore.idToken = fixture.secondIdToken
+        // RA2b-2: renaming or editing a supplier is owner/admin work, so the other user is the admin, not the staff identity.
+        AuthStore.idToken = fixture.adminIdToken
         Gateway.recordMutation("supplier", id, "update", plainSupplier, secondUserAfter)
         _pollEmulatorDoc(docPath, id, function(d) {
             return d !== null && d.fields.contact.stringValue === "Changed By Second User"

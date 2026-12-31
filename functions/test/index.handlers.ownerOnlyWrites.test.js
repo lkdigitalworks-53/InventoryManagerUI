@@ -107,24 +107,12 @@ test("owner-only writes: the product delete inside an operation or a batch is re
     }
 });
 
-// RA2a: what the LOWEST role may still write on each endpoint, written by hand and independent of lib/rolePolicy.js. Staff do the sales
-// (order create/update, stock and batch decrements, transactions, supplier and stock_batch rows a completion needs); they may not touch
-// staff docs, the tombstone, products, an order delete, anything on the restock operation type, or anything on the import batch endpoint.
-const STAFF_MAY = (endpoint, entity, action) => {
-    if (endpoint === "recordMutationsBatch") return false;                          // the import endpoint is importExport
-    if (endpoint === "recordOperation (restock)") return false;                     // the restock operation type is restock
-    // RA2b-1: a staff completion must carry exactly ONE order op (its own order, completed); these one-op bodies carry none, or a generic one.
-    if (endpoint === "recordOperation (completeOrder)") return false;
-    if (entity === "staff" || entity === "removed_staff" || entity === "inventory") return false;
-    if (entity === "order" && action === "delete") return false;
-    // RA2b-1: these generic bodies are not the caller's own order or a sale row sold by the caller, so the seller binding refuses them.
-    // What staff MAY write there is pinned with real shapes in index.handlers.sellerBinding.test.js.
-    if (entity === "order" || entity === "transaction") return false;
-    return true;
-};
-
-test("RA2a grid: on every endpoint x entity x action the lowest role gets exactly what the hand-written table says (200 reaches the write, 403 role-not-allowed reaches none)", async () => {
-    let allowed = 0, refused = 0;
+// RA2a, RA2b-1, RA2b-2: the LOWEST role may write NONE of these generic bodies: no staff doc, tombstone, product, order delete,
+// restock operation or import; an order or sale row only with its own seller (RA2b-1); stock and batches only inside a real
+// completion and no supplier at all (RA2b-2). What staff MAY write is pinned with real shapes in index.handlers.sellerBinding and
+// index.handlers.writeShapes.
+test("RA2a grid: on every endpoint x entity x action the lowest role reaches no write with a generic body (403 role-not-allowed)", async () => {
+    let refused = 0;
     for (const ep of ENDPOINTS) {
         for (const entity of Object.keys(ENTITY_COLLECTIONS)) {
             for (const action of ["create", "update", "delete"]) {
@@ -134,26 +122,21 @@ test("RA2a grid: on every endpoint x entity x action the lowest role gets exactl
                 const req = ep.make(entity, action);
                 const res = await call(req);
                 const label = ep.label + " " + entity + ":" + action + " as staff -> " + JSON.stringify(jsonBody(res));
-                if (STAFF_MAY(ep.label, entity, action)) {
-                    assert.equal(res.statusCode, 200, label);
-                    assert.equal(calls[req.counter], 1, label);
-                    allowed++;
-                } else {
-                    assert.equal(res.statusCode, 403, label);
-                    assert.equal(jsonBody(res).error, "role-not-allowed", label);
-                    assert.equal(calls[req.counter], 0, label + ": a refused write reaches no apply step");
-                    refused++;
-                }
+                assert.equal(res.statusCode, 403, label);
+                assert.equal(jsonBody(res).error, "role-not-allowed", label);
+                assert.equal(calls[req.counter], 0, label + ": a refused write reaches no apply step");
+                refused++;
             }
         }
     }
-    assert.ok(allowed >= 6 && refused >= 40, "the loop really ran both ways: " + allowed + " allowed, " + refused + " refused");
+    assert.ok(refused >= 46, "the loop really ran: " + refused);
 });
 
-test("RA2a grid: a manager gets what staff get PLUS order delete and the restock operation, and still no staff doc, tombstone or product write on the single endpoints", async () => {
+test("RA2a grid: a manager gets what staff get PLUS order delete and the restock operation, and still no staff doc, tombstone or product write on the single endpoints, and creates suppliers but never renames or deletes one", async () => {
     const MANAGER_MAY = (endpoint, entity, action) => {
         if (entity === "staff" || entity === "removed_staff") return false;
         if (entity === "inventory") return false;   // RA2b-1 (Q-RA2-1): no product write for a manager anywhere, the import included
+        if (entity === "supplier") return action === "create";   // RA2b-2 (Q-RB-6)
         return true;
     };
     for (const ep of ENDPOINTS) {

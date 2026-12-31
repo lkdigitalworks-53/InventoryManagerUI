@@ -73,7 +73,8 @@ test("SRP-08 mutationCapability: staff docs and the tombstone need manageStaff (
         assert.equal(SRV.mutationCapability("staff", action, false), "manageStaff", action);
         assert.equal(SRV.mutationCapability("removed_staff", action, false), "manageStaff", action);
         assert.equal(SRV.mutationCapability("inventory", action, false), "manageInventory", action);
-        for (const entity of ["supplier", "stock_batch", "transaction", "unknown", undefined, null, ""]) assert.equal(SRV.mutationCapability(entity, action, false), null, entity + "/" + action);
+        for (const entity of ["stock_batch", "transaction", "unknown", undefined, null, ""]) assert.equal(SRV.mutationCapability(entity, action, false), null, entity + "/" + action);
+        assert.equal(SRV.mutationCapability("supplier", action, false), action === "create" ? "restock" : "manageInventory", "supplier/" + action);
     }
     assert.equal(SRV.mutationCapability("order", "delete", false), "deleteOrders");
     for (const action of ["create", "update", "opening_balance", "", undefined]) assert.equal(SRV.mutationCapability("order", action, false), null, String(action));
@@ -148,21 +149,24 @@ test("SRP-13 writeDenied (single mutation): the matrix by role, capability named
         // RA2b-1: a bound role's order write needs the order doc (and its own profile); these bare items carry no `after`
         [w("order", "update"), { owner: null, admin: null, manager: null, staff: "orderAfter" }],
         [w("order", "create"), { owner: null, admin: null, manager: null, staff: "orderAfter" }],
-        [w("supplier", "update"), { owner: null, admin: null, manager: null, staff: null }],
+        [w("supplier", "create"), { owner: null, admin: null, manager: null, staff: "restock" }],
+        [w("supplier", "update"), { owner: null, admin: null, manager: "manageInventory", staff: "manageInventory" }],
+        [w("supplier", "delete"), { owner: null, admin: null, manager: "manageInventory", staff: "manageInventory" }],
         [w("transaction", "create"), { owner: null, admin: null, manager: null, staff: "sellerLink" }],
-        [w("stock_batch", "delete"), { owner: null, admin: null, manager: null, staff: null }],
+        [w("stock_batch", "delete"), { owner: null, admin: null, manager: null, staff: "stockOutsideSale" }],
         [w("stock_batch", "create", { before: null, after: { qtyRemaining: 4 } }), { owner: null, admin: null, manager: null, staff: "raiseStock" }],
-        [w("stock_batch", "create", { before: null, after: { qtyRemaining: 0 } }), { owner: null, admin: null, manager: null, staff: null }]
+        [w("stock_batch", "create", { before: null, after: { qtyRemaining: 0 } }), { owner: null, admin: null, manager: null, staff: "stockOutsideSale" }]
     ];
     for (const [item, want] of cases) for (const role of ROLES) assert.equal(SRV.writeDenied(role, item), want[role], role + " " + item.entity + "/" + item.action);
 });
 
-test("SRP-14 writeDenied (delta): staff may lower stock and batches (a sale), never raise them; manager, admin, owner may do both", () => {
+test("SRP-14 writeDenied (delta): staff may lower stock and batches only inside a completion, never raise them; manager, admin, owner may do both", () => {
     const d = (entity, deltas) => ({ kind: "delta", entity: entity, deltas: deltas });
     for (const entity of ["inventory", "stock_batch"]) {
         for (const role of ROLES) {
             const field = entity === "inventory" ? "stock" : "qtyRemaining";
-            assert.equal(SRV.writeDenied(role, d(entity, { [field]: -3 })), null, role + " lowers " + entity);
+            assert.equal(SRV.writeDenied(role, d(entity, { [field]: -3 })), role === "staff" ? "stockOutsideSale" : null, role + " lowers " + entity);
+            assert.equal(SRV.writeDenied(role, d(entity, { [field]: -3 }), { inCompletion: true }), null, role + " lowers " + entity + " in a completion");
             assert.equal(SRV.writeDenied(role, d(entity, { [field]: 3 })), role === "staff" ? "raiseStock" : null, role + " raises " + entity);
         }
     }
@@ -267,12 +271,13 @@ test("SRP-22 batchDenied: a manager's import cannot carry staff docs, tombstones
 test("SRP-23 batchDenied: one bad item among good ones refuses the whole batch; junk items and junk input do not throw", () => {
     const items = [{ entityId: "a", action: "create", before: null, after: {} }, { entityId: "b", action: "delete", before: {}, after: null }];
     assert.equal(SRV.batchDenied("manager", "inventory", items), "manageInventory");
-    assert.equal(SRV.batchDenied("manager", "supplier", items), null);
+    assert.equal(SRV.batchDenied("manager", "supplier", items), "manageInventory", "the delete item");
+    assert.equal(SRV.batchDenied("manager", "supplier", items.slice(0, 1)), null);
     assert.equal(SRV.batchDenied("manager", "supplier", null), null);
     assert.equal(SRV.batchDenied("manager", "supplier", "x"), null);
     for (const junk of [null, undefined, 5, "x", []]) assert.equal(SRV.batchDenied("owner", "supplier", [junk]), "invalid-write", String(junk));
     assert.equal(SRV.batchDenied("manager", "staff", [{ entityId: "a", action: "update" }]), "manageStaff", "the entity of the batch counts for every item");
-    assert.equal(SRV.batchDenied("manager", "supplier", [{ entityId: "a", action: "update", entity: "staff" }]), null, "an item cannot rename the batch's entity");
+    assert.equal(SRV.batchDenied("manager", "supplier", [{ entityId: "a", action: "create", entity: "staff" }]), null, "an item cannot rename the batch's entity");
 });
 
 test("SRP-24 batchDenied: a staff-role caller is refused before items are even read (no iteration over a hostile list)", () => {
@@ -321,7 +326,7 @@ test("SRP-27 GUARD: the gateway holds no role literal helper of its own any more
     assert.equal(/\bctx\.role\s*[!=]==?\s*["']/.test(code), false, "index.js compares ctx.role with a literal");
     assert.equal(/\brole\s*[!=]==?\s*["'](owner|admin|manager|staff)["']/.test(fs.readFileSync(path.join(__dirname, "..", "lib", "photoCleanup.js"), "utf8").replace(/\/\/[^\n]*/g, "")), false, "photoCleanup.js compares a role with a literal");
     assert.match(code, /function refuseRole\(res, ctx, actorUid, endpoint, missing, what\)/);
-    assert.equal(code.split(/(?<!function )refuseRole\(res, ctx, actorUid,/).length - 1, 4, "one call per endpoint");
+    assert.equal(code.split(/(?<!function )refuseRole\(res, ctx, actorUid,/).length - 1, 5, "one call per endpoint, plus the completion content refusal");
     assert.match(code, /logger\.warn\("role refused"/);
 });
 
@@ -372,6 +377,7 @@ function oracle(role, it, bulk) {
         if ((it.entity === "staff" || it.entity === "removed_staff") && !isOA) return "manageStaff";
         if (it.entity === "inventory" && !isOA) return "manageInventory";
         if (it.entity === "order" && it.action === "delete" && !isNS) return "deleteOrders";
+        if (it.entity === "supplier" && !(it.action === "create" ? isNS : isOA)) return it.action === "create" ? "restock" : "manageInventory";   // RA2b-2
         // RA2b-1: no profile ids are passed in this test, so a seller-bound role (everyone but owner, admin, manager) has no "own" order or sale row
         if (!isNS && it.entity === "order" && it.action !== "delete") return it.after && typeof it.after === "object" ? "sellerLink" : "orderAfter";
         if (!isNS && it.entity === "transaction") return "sellerLink";
@@ -386,7 +392,9 @@ function oracle(role, it, bulk) {
             raise = a > (Number.isFinite(b) ? b : 0);
         }
     }
-    return raise && !isNS ? "raiseStock" : null;
+    if (isNS) return null;
+    if (raise) return "raiseStock";
+    return it.entity === "inventory" || it.entity === "stock_batch" ? "stockOutsideSale" : null;   // RA2b-2
 }
 
 test("SRP-28 monkey: 30000 seeded random writes (role x entity x action x kind x numbers) agree with an independent oracle and never throw", () => {

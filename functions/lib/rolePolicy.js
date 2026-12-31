@@ -20,8 +20,10 @@
 // the table, not by the word \"staff\", so moving a capability later moves the rule with it. The caller supplies the profile ids
 // (`ownStaffIds`, read from the staff docs by `appUid`); this module stays pure.
 //
-// Still open (RA2b-2, see the design): supplier write shape, batch cost fields, a stock-LOWERING delta with no order behind it
-// (KNOWN-ISSUES 261), the `appUid` stamp on a staff doc beyond the manageStaff gate.
+// RA2b-2: a role that cannot raise stock (today: staff) writes `inventory` and `stock_batch` only inside a completeOrder
+// operation, whose contents lib/completionCheck.js then judges; supplier writes need a capability.
+//
+// Still open (RA2c): the `appUid` stamp on a staff doc beyond the manageStaff gate.
 
 const ROLES = Object.freeze(["owner", "admin", "manager", "staff"]);
 
@@ -94,6 +96,8 @@ function mutationCapability(entity, action) {
     if (entity === "staff" || entity === "removed_staff") return "manageStaff";
     if (entity === "inventory") return "manageInventory";
     if (entity === "order" && action === "delete") return "deleteOrders";
+    // RA2b-2: the screens' own rule. A restock (manager and up) may name a new supplier; renaming lives in Edit Product.
+    if (entity === "supplier") return action === "create" ? "restock" : "manageInventory";
     return null;
 }
 
@@ -126,7 +130,7 @@ const DELTA_ENTITIES = Object.freeze(Object.keys(DELTA_FIELDS));
 
 // The reasons (besides a capability name, "raiseStock" and "invalid-write") the RA2b-1 rules can answer with. They only reach the
 // log: the client always sees "role-not-allowed".
-const RB_REASONS = Object.freeze(["deltaEntity", "deltaField", "quantityShape", "orderId", "sellerLink", "sellerBinding", "completedOrder", "orderOp", "orderAfter", "orderBefore", "transactionShape"]);
+const RB_REASONS = Object.freeze(["deltaEntity", "deltaField", "quantityShape", "orderId", "sellerLink", "sellerBinding", "completedOrder", "orderOp", "orderAfter", "orderBefore", "transactionShape", "stockOutsideSale"]);
 
 // Roles bound to their own orders (no `reassignSeller`) and roles kept off completed orders (no `adjustOrders`). An unknown role
 // has neither capability, so both apply: fail closed.
@@ -232,6 +236,8 @@ function writeDenied(role, item, opts) {
         }
     }
     if (raisesStock(Object.assign({}, item, { kind: kind })) && !canRaiseStock(role)) return "raiseStock";
+    // RA2b-2 (261, 256): such a role touches stock only as part of a sale.
+    if (has(DELTA_FIELDS, item.entity) && !canRaiseStock(role) && !(opts && opts.inCompletion)) return "stockOutsideSale";
     return null;
 }
 
@@ -252,7 +258,7 @@ function operationDenied(role, opType, ops, ownStaffIds) {
     const via = opType === "completeOrder" || opType === "createOrder" ? opType : "mutation";
     for (const op of list) {
         if (isObject(op) && op.kind === "mint") continue;
-        const denied = writeDenied(role, op, { noSeller: true });   // a non-object entry is "invalid-write": validated ops are objects, so junk is refused, not skipped
+        const denied = writeDenied(role, op, { noSeller: true, inCompletion: opType === "completeOrder" });   // a non-object entry is "invalid-write": validated ops are objects, so junk is refused, not skipped
         if (denied) return denied;
         if (!isObject(op) || op.kind === "delta") continue;
         const orderDenied = orderWriteDenied(role, ownStaffIds, op, via);
