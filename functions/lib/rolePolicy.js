@@ -73,7 +73,8 @@ function canRaiseStock(role) {
 const OP_TYPE_CAPABILITY = Object.freeze({
     addProduct: "manageInventory",
     restock: "restock",
-    adjustOrder: "adjustOrders"
+    adjustOrder: "adjustOrders",
+    reopenOrder: "adjustOrders"
 });
 
 // A quantity as the stored number: a number, or a non-empty numeric string; anything else is NaN (no value is being written).

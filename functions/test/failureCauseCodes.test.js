@@ -34,7 +34,7 @@ test("C-1 the scan finds the codes it should (so a regex that stops matching can
     const codes = serverCodes();
     assert.ok(codes.size >= 30, String(codes.size));
     for (const c of ["not-found", "conflict", "mint-exhausted", "unbound-placeholder", "invalid-movement-qty", "invalid-delta-value", "unsupported-entity",
-                     "invalid-adjustment"])   // PR #225 sweep: the scan must see AO1's code, or C-2 could pass without classifying it
+                     "invalid-adjustment", "invalid-reopen"])   // PR #225 sweep: the scan must see AO1's code, or C-2 could pass without classifying it
         assert.ok(codes.has(c), c);
 });
 

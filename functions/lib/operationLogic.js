@@ -47,7 +47,10 @@ const MAX_OPS = 200;
 // "adjustOrder" (AO1, design 2026-11-29-adjust-order-atomic-operation-design.md D-AO-1..8): a return, exchange, quantity, price or discount
 // change on a COMPLETED order, as ONE transaction: stock and batch deltas, the ledger rows, and the order update. Shape-checked
 // (D-AO-3, checkAdjustOrder): only those entities, one order update that stays `completed` and appends exactly one adjustments[] entry.
-const OP_TYPES = ["completeOrder", "restock", "addProduct", "createOrder", "adjustOrder"];
+// "reopenOrder" (RV1, design 2026-12-30-reopen-order-atomic-operation-design.md): a COMPLETED order back to pending/processing, with
+// the units returned to batches and stock and the reversing ledger rows, as ONE transaction. Shape-checked (checkReopenOrder).
+const OP_TYPES = ["completeOrder", "restock", "addProduct", "createOrder", "adjustOrder", "reopenOrder"];
+const REOPEN_STATUSES = ["pending", "processing"];
 
 // R5b (design 2026-11-12-r5b-activity-in-operation-design.md): the feed row of a restock is written INSIDE the
 // operation. The entity is named here and NOT in gatewayLogic's ENTITY_COLLECTIONS: lockLogic, batchMutationLogic
@@ -93,6 +96,7 @@ function isSafeDocId(id) {
 
 
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const isObject = (x) => Object.prototype.toString.call(x) === "[object Object]";
 
 // ---- placeholders -------------------------------------------------------------------------------
 // {{name}} tokens in an op's entityId and in the string values of its `after` are replaced by the id
@@ -228,6 +232,10 @@ function validateOperationRequest(body) {
         const badAdjust = checkAdjustOrder(ops);
         if (badAdjust) return badAdjust;
     }
+    if (opType === "reopenOrder") {
+        const badReopen = checkReopenOrder(ops);
+        if (badReopen) return badReopen;
+    }
 
     // Write budget: one working doc + one audit entry per op, one marker, and
     // (conservatively) at least one movement row per op on inventory. A mint op is ONE write (its
@@ -279,7 +287,6 @@ function checkCreateOrder(ops) {
 // `ops` = the accepted ops, in order. Runs after every per-op rule, so the older error codes keep their precedence.
 function checkAdjustOrder(ops) {
     const bad = (index) => ({ ok: false, status: 400, error: "invalid-adjustment", opIndex: index });
-    const isObject = (x) => Object.prototype.toString.call(x) === "[object Object]";
     // one delta on ONE named field, never zero (unless zeroOk), never a clamp on it; a decrease needs a floor >= 0. The engine lifts ANY result below a clamp
     // up to it, so on a decrease it hides a refusal and on an increase it stores a quantity nobody planned (PR #225 sweep F1, test B-11).
     const deltaOk = (op, field, zeroOk) => {
@@ -333,6 +340,86 @@ function checkAdjustOrder(ops) {
         if (!isObject(t.after) || t.after.txId !== t.entityId || t.after.orderId !== ord.entityId
             || ["sale", "return", "price_adjust"].indexOf(t.after.kind) < 0) return bad(i);
     }
+    return null;
+}
+
+// Structure of a reopenOrder (RV1). What it guarantees, on top of the order's compare-and-set (`before` = the stored doc, so a second
+// reopen and a reopen of an unconfirmed completion are both 409):
+//   - ONE `order` update, `completed` -> pending/processing; id, completionEpoch (a lower one would make the next completion a
+//     REPLAY that moves no stock) and adjustments[] unchanged; no batch lineage left on any line.
+//   - `return` ledger creates that reverse EXACTLY the units on the `before` lines, per product; reason "reopened", typed reason in `note`.
+//   - `inventory` stock only up, per product at most the order's units (a deleted product is not restocked). The movements are
+//     named and all `sales_return`: without them applyOperation would derive an `adjustment` row (PR #248 review).
+//   - `stock_batch` only up (delta or repair create), all together at most the order's units, and repair creates also per
+//     product (a delta does not name its product here). No clamps, nothing else.
+function checkReopenOrder(ops) {
+    const bad = (index) => ({ ok: false, status: 400, error: "invalid-reopen", opIndex: index });
+    const eps = MovementLogic.EPSILON;
+    const orderAt = ops.findIndex((o) => o.entity === "order");
+    if (orderAt < 0) return bad(0);
+    const ord = ops[orderAt];
+    const b = ord.before, a = ord.after;
+    if (ord.action !== "update" || !isObject(b) || !isObject(a) || b.status !== "completed" || REOPEN_STATUSES.indexOf(a.status) < 0
+        || a.orderId !== ord.entityId) return bad(orderAt);
+    const epoch = typeof b.completionEpoch === "number" ? b.completionEpoch : 0;
+    if (a.completionEpoch !== epoch && !(epoch === 0 && a.completionEpoch === undefined)) return bad(orderAt);
+    const history = (x) => (x.adjustments === undefined ? [] : x.adjustments);
+    if (!Array.isArray(history(a)) || !_deepEqual(history(a), history(b))) return bad(orderAt);
+    if (!Array.isArray(a.products) || !a.products.every((l) => isObject(l)
+        && (l.consumption === undefined || (Array.isArray(l.consumption) && l.consumption.length === 0)))) return bad(orderAt);
+
+    const held = new Map();              // productId ("" = none) -> units on the completed order
+    let total = 0;
+    const lines = b.products === undefined ? [] : b.products;
+    if (!Array.isArray(lines)) return bad(orderAt);
+    for (const l of lines) {
+        if (!isObject(l)) return bad(orderAt);
+        const q = l.quantity !== undefined && l.quantity !== null ? l.quantity : (l.qty || 0);   // DataModel._lineQty
+        if (typeof q !== "number" || !isFinite(q)) return bad(orderAt);
+        if (q <= 0) continue;
+        held.set(l.productId || "", (held.get(l.productId || "") || 0) + q);
+        total += q;
+    }
+
+    // the single positive change of `field`, or 0 when the op is anything else
+    const credit = (o, field) => (o.kind === "delta" && Object.keys(o.deltas).length === 1 && o.deltas[field] > 0
+        && !has(o.clamps, field) ? o.deltas[field] : 0);
+    const returned = new Map(), restocked = new Map(), repaired = new Map();
+    let batched = 0;
+    for (let i = 0; i < ops.length; i++) {
+        const o = ops[i];
+        if (i === orderAt) continue;
+        if (o.entity === "transaction") {
+            const t = o.after;
+            if (o.action !== "create" || o.before !== null || !isObject(t) || t.txId !== o.entityId || t.orderId !== ord.entityId
+                || t.kind !== "return" || typeof t.quantity !== "number" || !(t.quantity < 0)
+                || (t.productId !== undefined && typeof t.productId !== "string")) return bad(i);
+            // Q-RV-3: `reason` stays the marker the history view reads; the person's typed reason is `note`
+            if (t.reason !== "reopened" || typeof t.note !== "string" || t.note.length > MovementLogic.MAX_REASON
+                || MovementLogic.visibleLength(t.note) < MovementLogic.MIN_REASON_LENGTH) return bad(i);
+            returned.set(t.productId || "", (returned.get(t.productId || "") || 0) - t.quantity);
+        } else if (o.entity === "inventory") {
+            const n = credit(o, "stock");
+            // a validated delta always has the array (empty when the client sent none), and `every` on an empty one is true
+            if (!n || o.movements.length === 0 || !o.movements.every((m) => m.kind === "sales_return")) return bad(i);
+            restocked.set(o.entityId, (restocked.get(o.entityId) || 0) + n);
+            if (restocked.get(o.entityId) > (held.get(o.entityId) || 0) + eps) return bad(i);
+        } else if (o.entity === "stock_batch") {
+            let n = credit(o, "qtyRemaining");
+            if (o.kind !== "delta") {
+                const d = o.after;
+                if (o.action !== "create" || o.before !== null || !isObject(d) || d.batchId !== o.entityId || !d.productId
+                    || !held.has(d.productId) || typeof d.qtyRemaining !== "number") return bad(i);
+                n = d.qtyRemaining;
+                repaired.set(d.productId, (repaired.get(d.productId) || 0) + n);
+                if (repaired.get(d.productId) > held.get(d.productId) + eps) return bad(i);
+            }
+            batched += n;
+            if (!(n > 0) || batched > total + eps) return bad(i);
+        } else return bad(i);
+    }
+    if (returned.size !== held.size) return bad(orderAt);
+    for (const [pid, units] of held) if (!(Math.abs((returned.get(pid) || 0) - units) <= eps)) return bad(orderAt);
     return null;
 }
 

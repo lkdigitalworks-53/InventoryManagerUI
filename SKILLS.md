@@ -5875,3 +5875,17 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 1. For a numeric gate, list every request field that can end up in the document (value, bound, field name, value type) and test each with a hostile value.
 2. Allow-list the field names a delta may touch; do not only block the ones you thought of.
 3. For every new server refusal, follow it into the client's rejection handler. A retry or re-plan loop must treat "who" errors as final.
+
+## Skill 218: A "reverse" operation is checked against what the original holds, not only for shape
+
+**Why:** reopening an order is a reversal. A shape check ("stock goes up, a return row exists") would still let a buggy client put back twice the units, or reset a counter that makes the next action a silent replay.
+
+**Rules:**
+1. Take the quantities from the CAS-checked `before` doc: the server proved it equals the stored one, so the client cannot lie about it.
+2. Bound every credit by it (per product, and in total), and require the ledger to reverse it exactly.
+3. Pin every field another idempotency key is built from (`completionEpoch`). A reset key turns the next real action into a replay that changes nothing.
+4. A check that only some callers need (a deleted product is not restocked) is `<=`, not `==`; write down what that leaves unverified.
+5. `[].every(...)` is `true`. The validators turn "no movements sent" into `[]`, so require `length > 0` before `every`.
+6. A refusal test asserts the error code and op index. RV-10 sent `movements: []`, was refused by an older generic rule, and hid that an omitted list was accepted.
+
+**The check:** `cd functions && node --test test/operationLogic.reopenOrder.test.js`.

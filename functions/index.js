@@ -204,7 +204,7 @@ async function loadOwnStaffIds(db, ctx, actorUid, entities) {
 // RA2a: ONE role table for every write. lib/rolePolicy.js holds it (a copy of the phone's qml/helper/RolePolicy.js, pinned equal by
 // test) and the rules that map a request to the capability it needs: staff docs and the removed_staff tombstone (manageStaff),
 // product writes and the product delete cascade (manageInventory), order delete (deleteOrders), anything that RAISES stock
-// (restock, adjust, delete-order roles only), an operation type's own capability (addProduct, restock, adjustOrder), and the import
+// (restock, adjust, delete-order roles only), an operation type's own capability (addProduct, restock, adjustOrder, reopenOrder), and the import
 // batch endpoint (importExport). This replaced isOwnerAdminOnlyWrite (KNOWN-ISSUES 42), isOwnerOrAdmin and canAdjustOrders, which
 // only covered a staff delete, the tombstone, a product delete and one op type. stock_batch deletes stay ungated: the restock and
 // FIFO paths use them for non-owner roles. What is still open (staff sellers, completed orders, suppliers, transactions) is RA2b.

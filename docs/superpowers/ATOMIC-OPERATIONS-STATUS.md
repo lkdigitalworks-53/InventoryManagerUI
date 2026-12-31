@@ -285,3 +285,11 @@ grep -rn "ActivityLog.record(" qml --include=*.qml | grep -v ActivityLog.qml | w
 - **Owner answers 2026-12-29:** Q5 = every entity, after a caller audit (done); 280 = fix, keep the parked merge (done).
 - **Next (arc order):** `_reverseCompletedOrder`, `completeImportedOrder`, step 4 (import chunking). AO4 and AP4 device passes are the owner's. P1 arc: IM1.
 - **PR #243 review (2026-12-30):** fixed KNOWN-ISSUES 283 (refused write froze its record), 284 (overlay showed one of several queued edits), 285 (401 dropped a delta/operation). Open: 286-288.
+
+## 32. Update 2026-12-30 (step 3, RV1: reopening a completed order, server only, dormant)
+- #243 (outbox ordering) merged, deployed, device tested.
+- **Built (branch `feat/2026-12-30-rv1-reopen-order-server-op`):** opType `reopenOrder`, `checkReopenOrder`, `adjustOrders` gate, `invalid-reopen` classified in `FailureCause`. Design `specs/2026-12-30-reopen-order-atomic-operation-design.md`, test plan `test-plans/2026-12-30-rv1-reopen-order-server-test-plan.md`, Skill 218, KNOWN-ISSUES 303-308.
+- **PR #248 review:** fixed 307 (missing movements wrote `adjustment`), repair batches bounded per product, weak tests tightened. Open: 308.
+- **Gap lines:** G1 six op types on the server, five on the client. `_reverseCompletedOrder` still open until RV3.
+- **Next (arc order):** RV2 (pure `ReopenPlan.js`; owner answered 2026-12-31: refuse offline and on conflict, typed reason required, sent as row `note`), RV3 (wire, delete `_reverseCompletedOrder`), RV4 device pass, then `completeImportedOrder`, step 4 (import chunking). AO4 and AP4 device passes are the owner's.
+- **Deploy:** functions can ship any time (dormant); RV3 needs them first.
