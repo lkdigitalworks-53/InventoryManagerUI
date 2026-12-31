@@ -16,7 +16,7 @@
 - [x] 4. Client mirror: `FailureCause.js` code `invalid-removal`.
 - [x] 5. Tests (unit, handler, parity, monkey, mutants, e2e in CI).
 - [x] 6. Docs: test plan, KNOWN-ISSUES, SKILLS, AGENTS, README, ATOMIC-OPERATIONS-STATUS.
-- [ ] 7. Open PR, read CI.
+- [x] 7. PR #250 opened; CI green at `4e437c6` (Functions, QML, Rules, E2E). Waiting for owner review.
 
 ## Resume notes
 - Full Node suite 3000/3000. QML and emulator e2e run only in CI.
