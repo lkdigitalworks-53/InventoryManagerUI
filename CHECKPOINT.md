@@ -17,13 +17,13 @@ Done: RA0, RA1a, RA1b, RA1b-2, RA2a, RA2b-1 (#247). Open: **RA2b-2 (this)**, RA2
 - [x] 5. Server: completion contents (297).
 - [x] 6. Phone: per-line sale money in `buildSaleDocs`.
 - [x] 7. Docs, test plan, KNOWN-ISSUES, Skill.
-- [ ] 8. ponytail-review of the diff, PR, CI.
+- [x] 8. ponytail-review of the diff, PR #251, CI green on `aeb26ac` (Functions, QML, Rules, E2E).
 
 Owner rulings (2026-12-31): Q-RB-6 "match screens", Q-RB-7 "full check".
 Diff review found one hole (repair batch could pose as a real batch): fixed, test CC-12.
 Server tests 2995/2995. QML, rules, emulator E2E: CI only. App not built or run.
 
 ## Next
-1. Finish step 8 (PR, CI).
+1. Nothing open in this slice.
 2. Owner: review, `firebase deploy --only functions`, 15-step device test in the test plan.
 3. Then RA2c, RA3, RA4.
