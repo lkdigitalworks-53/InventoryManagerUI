@@ -19,6 +19,7 @@ trust a "covered" claim:
 
 ## Index, newest first
 
+- [2026-12-31 RA2b-2: server checks on write shapes](2026-12-31-ra2b2-write-shapes-test-plan.md) (stock only by sale, completion contents, supplier writes)
 - [2026-12-30 RA2b-1: staff seller binding and completed-order guard](2026-12-30-ra2b1-seller-binding-test-plan.md) (automated + on-device)
 
 | Date | Document | Branch / feature | What it is |

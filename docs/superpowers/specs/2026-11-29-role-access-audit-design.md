@@ -247,13 +247,13 @@ Scope: the last write gaps of RA2: KNOWN-ISSUES 255 (supplier half), 256, 261, 2
 
 **Rules (keyed by capability, not by the word "staff"):**
 - A role that cannot raise stock (`restock`, `adjustOrders`, `deleteOrders` all false) writes `inventory` or `stock_batch` only inside `completeOrder`: no `recordDelta`, no plain batch write, no delta in any other operation (261, 256). Inside a completion the only batch mutation is a create of a repair batch (`qtyRemaining` 0, `unitCost` 0, no supplier).
-- Supplier create needs `restock` (owner, admin, manager). Supplier update and delete need `manageInventory` (owner, admin). Both match the screens (255). Pending Q-RB-6.
-- Completion contents (297), for a role without `adjustOrders`, checked inside the write transaction after every compare-and-set passed (so a stale phone still gets 409 and re-plans, never a terminal 403). Pending Q-RB-7:
-  - every line has a `productId`, a finite price >= 0 and a whole quantity >= 0;
+- Supplier create needs `restock` (owner, admin, manager). Supplier update and delete need `manageInventory` (owner, admin). Both match the screens (255). Owner ruling Q-RB-6, 2026-12-31: "match screens".
+- Completion contents (297), for a role without `adjustOrders`, checked inside the write transaction after every compare-and-set passed (so a stale phone still gets 409 and re-plans, never a terminal 403). Owner ruling Q-RB-7, 2026-12-31: "full check".
+  - every line has a `productId`, a finite price >= 0 and a whole quantity >= 1;
   - the stock delta of each product equals minus the sum of its line quantities, with a floor or clamp at 0; no other product moves;
   - each line's `consumption` sums to its quantity; the batch ops equal the consumption per batch;
   - each consumption entry matches the stored batch (`productId`, `supplierId`, `unitCost`);
-  - exactly one sale row per line with quantity > 0, id `tx-s-{orderId}-{epoch}-{line}`, with that line's product, quantity, price, net, tax, discount and consumption;
+  - exactly one sale row per line, id `tx-s-{orderId}-{epoch}-{line}`, with that line's product, quantity, price, net, tax, discount and consumption;
   - the order's `subtotal`, `discount`, `tax`, `total` equal what its lines give (`lib/orderMath.allocate`).
 
 | ID | Decision | Trade-off |
@@ -263,3 +263,7 @@ Scope: the last write gaps of RA2: KNOWN-ISSUES 255 (supplier half), 256, 261, 2
 | D-RB-9 | Fix `buildSaleDocs` to take each line's own allocation (it took the last line of the same product). | One phone line; without it the server would refuse an honest sale with two rows of one product. |
 
 **Not closed, by design:** price and discount are the seller's choice (no catalogue price check); FIFO order is not verified (a modified client may skip older batches or book units to a repair batch, which overstates profit).
+
+**Added in the diff review (2026-12-31).** A repair batch's inner `batchId` equals its document id, and the id is one of this completion's `BAT-RPR-{orderId}-{epoch}-{line}` ids. Phones key batches on the inner id, so a crafted record could otherwise pose as a real batch.
+
+**Built:** `functions/lib/completionCheck.js`, called from `operationLogic.applyOperation` through `params.verify`; the supplier and stock rules are in `rolePolicy.js`. Skill 218.

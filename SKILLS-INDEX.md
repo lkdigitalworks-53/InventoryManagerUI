@@ -226,3 +226,4 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 216: A server rule that narrows who may write is a phone change too: list every screen that offers the refused write, and run every test suite before calling a slice green
 - 217: A "may not raise" gate must read every input that shapes the stored number, and a new refusal must be classified on the phone
 - 218: A "reverse" operation is checked against what the original holds, not only for shape
+- 218: To check on the server what a client sends, test against the client's real builder, and check after compare-and-set

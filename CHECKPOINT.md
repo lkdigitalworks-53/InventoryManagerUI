@@ -12,9 +12,18 @@ Done: RA0, RA1a, RA1b, RA1b-2, RA2a, RA2b-1 (#247). Open: **RA2b-2 (this)**, RA2
 ## Steps
 - [x] 1. Read design, code, phone write paths.
 - [x] 2. Design written.
-- [ ] 3. Owner answers on the two open questions.
-- [ ] 4. Server: stock and supplier write shape (255, 256, 261).
-- [ ] 5. Server: completion contents (297).
-- [ ] 6. Phone: per-line sale money in `buildSaleDocs`.
-- [ ] 7. Docs, test plan, KNOWN-ISSUES, Skill.
+- [x] 3. Owner answers on the two open questions.
+- [x] 4. Server: stock and supplier write shape (255, 256, 261).
+- [x] 5. Server: completion contents (297).
+- [x] 6. Phone: per-line sale money in `buildSaleDocs`.
+- [x] 7. Docs, test plan, KNOWN-ISSUES, Skill.
 - [ ] 8. ponytail-review of the diff, PR, CI.
+
+Owner rulings (2026-12-31): Q-RB-6 "match screens", Q-RB-7 "full check".
+Diff review found one hole (repair batch could pose as a real batch): fixed, test CC-12.
+Server tests 2995/2995. QML, rules, emulator E2E: CI only. App not built or run.
+
+## Next
+1. Finish step 8 (PR, CI).
+2. Owner: review, `firebase deploy --only functions`, 15-step device test in the test plan.
+3. Then RA2c, RA3, RA4.
