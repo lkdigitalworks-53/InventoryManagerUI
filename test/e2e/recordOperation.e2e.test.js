@@ -389,7 +389,7 @@ test("owner-only writes: a staff token cannot delete a staff record through reco
     }
 });
 
-test("BC role gate: a staff token cannot delete a product (403), batches and product intact; staff may still delete a stock_batch", async () => {
+test("BC role gate: a staff token cannot delete a product (403), batches and product intact; nor a stock_batch outside a sale (256), an admin may", async () => {
     const { product, batches } = await seedProductWithBatches("bcE2E-p8", 2);
 
     const denied = await mutate(delBody("bcE2E-p8", product, "bcE2E-del-8"), fixture.secondIdToken);
@@ -400,10 +400,14 @@ test("BC role gate: a staff token cannot delete a product (403), batches and pro
     assert.equal(await read("pending_cleanup/bcE2E-p8"), null);
     assert.equal(await read("audit_log/bcE2E-del-8"), null);
 
-    const allowed = await mutate({
-        entity: "stock_batch", entityId: batches[0].batchId, action: "delete", requestId: "bcE2E-sb-8",
+    const dropBatch = (requestId) => ({
+        entity: "stock_batch", entityId: batches[0].batchId, action: "delete", requestId: requestId,
         before: batches[0], after: null, clientTimestamp: "2026-10-05T10:00:00.000Z"
-    }, fixture.secondIdToken);
+    });
+    const staffBatch = await mutate(dropBatch("bcE2E-sb-8s"), fixture.secondIdToken);
+    assert.equal(staffBatch.status, 403, JSON.stringify(staffBatch.body));
+    assert.equal((await batchesOf("bcE2E-p8")).length, 2);
+    const allowed = await mutate(dropBatch("bcE2E-sb-8"), fixture.adminIdToken);
     assert.equal(allowed.status, 200, JSON.stringify(allowed.body));
     assert.deepEqual(await batchesOf("bcE2E-p8"), ["bcE2E-p8-b1"]);
 });
