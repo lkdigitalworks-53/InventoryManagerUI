@@ -28,6 +28,6 @@ Scope: `origin/main...27ae169`. No `.qml` in the diff (one `.js` change), so the
   product; (D) weak asserts (RV-04, RV-10, RV-12), no mint test, no QML case for `invalid-reopen`; (E) e2e wipe leaves docs.
 - [x] R3. Tests first (RV-12, 20, 22 red), fixed A and C, then B, D, E. `node --test` 3006/3006, 6/6 new mutants killed.
 - [x] R4. Docs (design, test plan, Skill 218 rules 5-6, KNOWN-ISSUES 307-308, STATUS, AGENTS), pushed.
-- [ ] R5. CI green on the pushed head.
+- [x] R5. CI green on `665a190`: 6919/6919 tests passed (QML, Functions, Rules, E2E).
 
 Owner decisions open: (1) KNOWN-ISSUES 308, fix before RV3? (2) pin reopened lines to the old lines? Recommended: no.
