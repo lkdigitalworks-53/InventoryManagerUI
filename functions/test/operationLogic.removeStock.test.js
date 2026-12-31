@@ -77,6 +77,7 @@ test("RS-03 the product decrease: increase, zero, tiny, clamp, missing or negati
 test("RS-04 the movement: none, two, a sale, a receipt, an adjustment, or a quantity other than the delta are refused", () => {
     bad([stock(3, { movements: undefined })], 0, "no movement");
     bad([stock(3, { movements: [move("loss", 2), move("theft", 1)] })], 0, "two movements");
+    bad([stock(3, { movements: [move("loss", 3), { kind: "sales_return", qty: 1 }] })], 0, "a second row riding behind a matching first one");
     for (const k of ["sale", "adjustment"]) bad([stock(3, { movements: [move(k, 3)] })], 0, k);
     bad([stock(3, { movements: [move("loss", 2)] })], 0, "quantity differs from the delta");
     refused([stock(3, { movements: [{ kind: "receipt", qty: -3 }] })], "invalid-movement-qty", 0, "older rule first");
