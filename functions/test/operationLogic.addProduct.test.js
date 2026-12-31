@@ -480,8 +480,8 @@ test("G-1 wiring (AP3a replaced the dormancy guard): the addProduct operation is
 test("G-2 source pins: the product counter and the kind table are where the design says", () => {
     const lib = (f) => fs.readFileSync(path.join(__dirname, "..", "lib", f), "utf8");
     assert.match(lib("counterRegistry.js"), /product: \{\s+entity: "inventory",\s+collection: "inventory",\s+counterName: function \(\) \{ return "products"; \},\s+prefix: function \(\) \{ return "PRD-"; \}/);
-    assert.match(lib("operationLogic.js"), /ACTIVITY_KIND_BY_OPTYPE = \{ restock: "product_restocked", addProduct: "product_added" \}/);
-    assert.deepEqual(OL.OPERATION_ONLY_ENTITIES.activity.opTypes, ["restock", "addProduct"]);
+    assert.match(lib("operationLogic.js"), /ACTIVITY_KIND_BY_OPTYPE = \{ restock: "product_restocked", addProduct: "product_added", removeStock: "stock_removed" \}/);
+    assert.deepEqual(OL.OPERATION_ONLY_ENTITIES.activity.opTypes, ["restock", "addProduct", "removeStock"]);
     // the feed is still not reachable through the single-record endpoints
     assert.equal(Object.prototype.hasOwnProperty.call(Gateway.ENTITY_COLLECTIONS, "activity"), false);
 });

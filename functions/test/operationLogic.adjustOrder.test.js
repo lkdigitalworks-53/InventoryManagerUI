@@ -128,7 +128,7 @@ test("V-3 only the five allowed op shapes ride: a mint, a second order, an order
     const act = { kind: "mutation", entity: "activity", entityId: "act-1", action: "create", before: null,
         after: { id: "act-1", kind: "product_restocked", title: "t", subtitle: "", entityId: "PRD-001", read: false, dismissed: false } };
     refused(at(act), "unsupported-entity", 3, "the feed is not available to this op type");
-    assert.deepEqual(OL.OPERATION_ONLY_ENTITIES.activity.opTypes, ["restock", "addProduct"]);
+    assert.deepEqual(OL.OPERATION_ONLY_ENTITIES.activity.opTypes, ["restock", "addProduct", "removeStock"]);
     assert.equal(OL.validateOperationRequest(body(at({ kind: "mutation", entity: "inventory", entityId: "PRD-001", action: "delete", before: { a: 1 }, after: null }))).error,
         "cascade-delete-not-allowed", "a product delete keeps its older code");
 });

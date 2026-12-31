@@ -35,6 +35,8 @@ var _BUG_CODES = {
     "invalid-adjustment": true,
     // RV1: the structure of the reopen operation (operationLogic.js checkReopenOrder)
     "invalid-reopen": true,
+    // P1 S2e-2a: the structure of the stock-removal operation (operationLogic.js checkRemoveStock)
+    "invalid-removal": true,
     // delta / movement / mutation validators (functions/lib/gatewayLogic.js, movementLogic.js): a request
     // the client built wrongly. functions/test/failureCauseCodes.test.js fails when the server gains a
     // code that is neither a person-facing cause below nor listed here.

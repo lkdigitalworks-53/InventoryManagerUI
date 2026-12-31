@@ -49,7 +49,10 @@ const MAX_OPS = 200;
 // (D-AO-3, checkAdjustOrder): only those entities, one order update that stays `completed` and appends exactly one adjustments[] entry.
 // "reopenOrder" (RV1, design 2026-12-30-reopen-order-atomic-operation-design.md): a COMPLETED order back to pending/processing, with
 // the units returned to batches and stock and the reversing ledger rows, as ONE transaction. Shape-checked (checkReopenOrder).
-const OP_TYPES = ["completeOrder", "restock", "addProduct", "createOrder", "adjustOrder", "reopenOrder"];
+// "removeStock" (P1 S2e-2a, design 2026-12-31-p1-s2e2-stock-removal-design.md D1..D8): goods that left without a sale (loss, theft,
+// destroyed, written off, free sample, gift) as ONE transaction: the product's stock, its FIFO batches, the ledger row and one feed row.
+// Shape-checked (checkRemoveStock), and every drained batch must belong to the product (applyOperation).
+const OP_TYPES = ["completeOrder", "restock", "addProduct", "createOrder", "adjustOrder", "reopenOrder", "removeStock"];
 const REOPEN_STATUSES = ["pending", "processing"];
 
 // R5b (design 2026-11-12-r5b-activity-in-operation-design.md): the feed row of a restock is written INSIDE the
@@ -58,7 +61,7 @@ const REOPEN_STATUSES = ["pending", "processing"];
 // (pinned by a guard test). Create-only, opType-restricted, one fixed shape; the server stamps who and when.
 // AP1 D-AP-5: the one kind each operation type may write. The opTypes list below is derived from this table, so an
 // op type cannot be allowed to write the feed without also naming its kind.
-const ACTIVITY_KIND_BY_OPTYPE = { restock: "product_restocked", addProduct: "product_added" };
+const ACTIVITY_KIND_BY_OPTYPE = { restock: "product_restocked", addProduct: "product_added", removeStock: "stock_removed" };
 const OPERATION_ONLY_ENTITIES = {
     activity: { collection: "activity_log", opTypes: Object.keys(ACTIVITY_KIND_BY_OPTYPE) }
 };
@@ -235,6 +238,10 @@ function validateOperationRequest(body) {
     if (opType === "reopenOrder") {
         const badReopen = checkReopenOrder(ops);
         if (badReopen) return badReopen;
+    }
+    if (opType === "removeStock") {
+        const badRemoval = checkRemoveStock(ops);
+        if (badRemoval) return badRemoval;
     }
 
     // Write budget: one working doc + one audit entry per op, one marker, and
@@ -421,6 +428,42 @@ function checkReopenOrder(ops) {
     if (returned.size !== held.size) return bad(orderAt);
     for (const [pid, units] of held) if (!(Math.abs((returned.get(pid) || 0) - units) <= eps)) return bad(orderAt);
     return null;
+}
+
+// Structure of a removeStock (P1 S2e-2a, D1..D6): ONE `inventory` decrease carrying exactly ONE removal movement of the same
+// size, any number of `stock_batch` decreases (each batch once, together no more than the units removed; fewer is legal because
+// older data has batches behind stock), and the activity row (its own rules: checkActivityOp). Every decrease is floored at
+// >= 0 and never clamped, so it is refused rather than silently shortened. A mint op and any other entity are refused.
+function checkRemoveStock(ops) {
+    const bad = (index) => ({ ok: false, status: 400, error: "invalid-removal", opIndex: index });
+    const eps = MovementLogic.EPSILON;
+    // the units `op` takes from its one named field, or 0 when it is not exactly that
+    const taken = (op, field) => {
+        if (op.kind !== "delta") return 0;
+        const keys = Object.keys(op.deltas);
+        const floor = has(op.floors, field) ? op.floors[field] : undefined;
+        if (keys.length !== 1 || keys[0] !== field || !(op.deltas[field] < -eps) || has(op.clamps, field)
+            || typeof floor !== "number" || !isFinite(floor) || floor < 0) return 0;
+        return -op.deltas[field];
+    };
+    let units = 0, fromBatches = 0;
+    const seen = new Set();
+    for (let i = 0; i < ops.length; i++) {
+        const o = ops[i];
+        if (o.entity === "inventory") {
+            const n = taken(o, "stock");
+            const m = o.movements;
+            if (units > 0 || n === 0 || !m || m.length !== 1 || MovementLogic.VALUE_KINDS.indexOf(m[0].kind) < 0
+                || Math.abs(m[0].qty + n) > eps) return bad(i);
+            units = n;
+        } else if (o.entity === "stock_batch") {
+            const n = taken(o, "qtyRemaining");
+            if (n === 0 || seen.has(o.entityId)) return bad(i);
+            seen.add(o.entityId);
+            fromBatches += n;
+        } else if (o.entity !== "activity") return bad(i);
+    }
+    return units === 0 || fromBatches > units + eps ? bad(0) : null;
 }
 
 // Shape rules for the one activity row an operation may create (R5b D-R5b-2/5/6; one row, product and title: PR #197
@@ -648,6 +691,10 @@ async function applyOperation(db, params) {
             await load(tenantRoot + "/" + op.collection + "/" + op.entityId);
         }
 
+        // removeStock D4: the product whose batches may be drained. Checked here because only the transaction sees the batch docs.
+        const removedId = params.opType === "removeStock"
+            ? (ops.find((o) => o.kind === "delta" && o.entity === "inventory") || {}).entityId : undefined;
+
         const audits = [];
         const results = [];
         for (let i = 0; i < ops.length; i++) {
@@ -657,6 +704,8 @@ async function applyOperation(db, params) {
 
             if (op.kind === "delta") {
                 if (!entry.exists) return { ok: false, status: 404, error: "not-found", opIndex: i };
+                if (params.opType === "removeStock" && op.entity === "stock_batch" && entry.data.productId !== removedId)
+                    return { ok: false, status: 400, error: "invalid-removal", opIndex: i };
                 const before = {};
                 const after = {};
                 for (const field in op.deltas) {
