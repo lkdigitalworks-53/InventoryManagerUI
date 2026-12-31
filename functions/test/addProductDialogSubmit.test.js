@@ -38,7 +38,7 @@ function rig(over) {
         categoryCombo: { currentText: "Veg", currentIndex: 0 }, unitCombo: { currentText: "Kg" }, taxableCombo: { currentIndex: 0 },
         priceField: { text: "20" }, sellingPriceField: { text: "30" }, priceRow: { isMarkupSelected: false },
         stockField: { text: "5" }, minStockField: { text: "2" }, taxPercentField: { text: "0" }, addPartyField: { text: "" }, partyCombo: { currentIndex: 0 },
-        errorLabel: { text: "" },
+        errorLabel: { text: "" }, stockKindChoice: { value: "opening" }, advToggle: { open: true },
         AddProductFlow: AF, RestockFlow: RF,
         SupplierStore: { suppliers: [{ supplierId: "SUP-1", name: "Acme Farms" }] },
         CategoryStore: { setLastUsed(c) { log.categories.push(c); } },
@@ -65,7 +65,8 @@ test("SB-1 happy path: busy while waiting, the exact arguments, then toast, last
     assert.equal(r.ctx.busy, true);
     assert.equal(r.log.calls.length, 1);
     assert.deepEqual(r.log.calls[0].slice(0, 14), ["Tomato", "TO-1", "Veg", "Red", 20, "Kg", 5, 2, 30, false, 0, "", 20, ""]);
-    assert.equal(r.log.calls[0].length, 15);
+    assert.equal(r.log.calls[0].length, 16);
+    assert.equal(r.log.calls[0][15], "opening");
     r.answer(true, "PRD-001", undefined, "applied");
     assert.equal(r.ctx.busy, false);
     assert.deepEqual(r.log.toasts, ["Product added"]);
@@ -243,13 +244,13 @@ test("SB-15 the call the dialog makes matches InventoryStore.addProduct's real p
     const store = fs.readFileSync(path.join(ROOT, "qml", "model", "InventoryStore.qml"), "utf8");
     const m = /function addProduct\(([^)]*)\)/.exec(store);
     const params = m[1].split(",").map((p) => p.trim());
-    assert.deepEqual(params, ["name", "sku", "category", "description", "price", "unit", "stock", "minStock", "sellingPrice", "taxable", "taxPercent", "party", "unitCost", "size", "callback"]);
+    assert.deepEqual(params, ["name", "sku", "category", "description", "price", "unit", "stock", "minStock", "sellingPrice", "taxable", "taxPercent", "party", "unitCost", "size", "callback", "stockKind"]);
     const r = rig(); r.tap();
     const a = r.log.calls[0];
     assert.equal(a.length, params.length);
     const named = Object.fromEntries(params.map((p, i) => [p, a[i]]));
     assert.equal(named.name, "Tomato"); assert.equal(named.price, 20); assert.equal(named.sellingPrice, 30); assert.equal(named.stock, 5);
-    assert.equal(named.minStock, 2); assert.equal(named.unitCost, 20); assert.equal(named.size, ""); assert.equal(typeof named.callback, "function");
+    assert.equal(named.minStock, 2); assert.equal(named.unitCost, 20); assert.equal(named.size, ""); assert.equal(typeof named.callback, "function"); assert.equal(named.stockKind, "opening");
 });
 
 test("SB-16 the sheet shows what Save will read: the stock fields take digits only and the reorder hint is the real default", () => {

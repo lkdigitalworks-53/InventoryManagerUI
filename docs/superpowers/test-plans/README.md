@@ -19,9 +19,12 @@ trust a "covered" claim:
 
 ## Index, newest first
 
+- [2026-12-30 RA2b-1: staff seller binding and completed-order guard](2026-12-30-ra2b1-seller-binding-test-plan.md) (automated + on-device)
+
 | Date | Document | Branch / feature | What it is |
 |---|---|---|---|
 | 2026-12-30 | [`2026-12-30-rv1-reopen-order-server-test-plan.md`](2026-12-30-rv1-reopen-order-server-test-plan.md) | `feat/2026-12-30-rv1-reopen-order-server-op` | Standard format (Skill 49). RV1: `reopenOrder` server operation, dormant. Node 2939 RUN, 37/37 mutants, 3 emulator cases (CI), 7 on-device steps. |
+| 2026-12-30 | [`2026-12-30-p1-f4b-stock-kind-question-test-plan.md`](2026-12-30-p1-f4b-stock-kind-question-test-plan.md) | `feat/2026-12-30-p1-f4b-stock-kind-question` | P1 F4b: Add Product and import say what the starting stock is. Unit (QML, CI), functional Node against the real server, 2 e2e; 25 on-device steps (the only render check of the new control). |
 | 2026-12-03 | [`2026-12-03-ra2a-server-role-table-test-plan.md`](2026-12-03-ra2a-server-role-table-test-plan.md) | `feat/2026-12-03-ra2a-server-role-table` | Standard format (Skill 49). RA2a: one server role table (`functions/lib/rolePolicy.js`, pinned equal to the phone's) and every write endpoint asks it: staff docs, products, order delete, stock raises, op types, the import batch. 30 unit + 16 handler cases RUN, endpoint x entity x action grids, 10/10 hand mutants, functions 2789/2789; E2E (CI) with a new admin identity. 19 on-device / curl steps. |
 | 2026-12-02 | [`2026-12-02-ra1b2-unlink-and-role-guard-test-plan.md`](2026-12-02-ra1b2-unlink-and-role-guard-test-plan.md) | `feat/2026-12-02-ra1b2-unlink-and-role-guard` | Automated (Node real-function sandbox, QML in CI) + on-device, standard format (Skill 49). RA1b-2: unlink/relink, no staff login without a profile on a role change (refuse until linked), guarded Add Staff stamp. 48 Node cases, 27/27 mutants. Extends RA1b (`2026-12-01-ra1b-staff-profile-link-test-plan.md`). |
 | 2026-12-01 | [`2026-12-01-ra1b-staff-profile-link-test-plan.md`](2026-12-01-ra1b-staff-profile-link-test-plan.md) | `feat/2026-12-01-ra1b-staff-profile-link` | Automated (Node real-function sandbox, QML in CI) + on-device, standard format (Skill 49). RA1b: a staff invite must name a free staff profile; Team members "Link to profile" for staff logins with none (made by hand). 53 Node cases, 26/26 mutants. Extends RA1a (`2026-11-30-ra1a-role-policy-test-plan.md`). |

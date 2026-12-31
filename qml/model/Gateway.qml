@@ -450,12 +450,15 @@ QtObject {
         var normalized = []
         for (var i = 0; i < items.length; ++i) {
             var it = items[i]
-            normalized.push({
+            var out = {
                 entityId: it.entityId,
                 action: it.action,
                 before: it.before === undefined ? null : it.before,
                 after: it.after === undefined ? null : it.after
-            })
+            }
+            // P1 F4b: what the starting stock of an imported product is. Anything not copied here never reaches the server.
+            if (it.stockKind !== undefined) out.stockKind = it.stockKind
+            normalized.push(out)
         }
 
         var chunks = _chunkItems(normalized, maxBatchSize)

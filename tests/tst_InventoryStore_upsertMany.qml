@@ -526,4 +526,28 @@ TestCase {
 
         compare(InventoryStore.products.length, 0, "the live signal connection must reach the store and roll back")
     }
+
+    // ── P1 F4b: the import's starting-stock kind reaches the queued batch ──
+    function _importWithKind(kind) {
+        var pid = 0
+        InventoryStore._upsertManySync([{ name: "Soap", price: 10, sellingPrice: 15, stock: 4 }, { name: "Empty", price: 1, sellingPrice: 2, stock: 0 }],
+            function() { pid++; return "PRD-90" + pid }, _stubResolveSupplier(), _stubPullBatchId(),
+            { added: 0, updated: 0, skipped: 0, updatedProducts: [] }, kind)
+        return OutboxStore.items.filter(function(i) { return i.entity === "inventory" && i.items })[0].items
+    }
+    function test_F4b_opening_is_on_the_items_with_stock_only() {
+        var items = _importWithKind("opening")
+        compare(items.length, 2)
+        compare(items[0].stockKind, "opening")
+        compare(items[1].stockKind, undefined)
+    }
+    function test_F4b_receipt_is_carried() { compare(_importWithKind("receipt")[0].stockKind, "receipt") }
+    function test_F4b_no_kind_adds_no_field() { compare(_importWithKind(undefined)[0].stockKind, undefined) }
+    function test_F4b_a_bad_kind_imports_nothing() {
+        var got = null
+        InventoryStore.upsertMany([{ name: "Soap", stock: 4 }], function(c) { got = c }, "gift")
+        compare(got.added, 0)
+        compare(InventoryStore.products.length, 0)
+        compare(OutboxStore.items.length, 0)
+    }
 }

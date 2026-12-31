@@ -121,7 +121,7 @@ test("SB-4 AddProduct: validation returns before busy; the store callback drops 
     assert.ok(busyAt > 0 && callAt > busyAt, "busy precedes the store call");
     const before = body.substring(0, busyAt);
     // AP3b: validation moved into AddProductFlow.fromForm; the refusal still returns before busy.
-    assert.match(before, /!form\.ok\) \{ errorLabel\.text = form\.errors\.join\(" · "\); return \}/, "validation refuses before busy");
+    assert.match(before, /!form\.ok\) \{\s*errorLabel\.text = form\.errors\.join\(" · "\)[\s\S]*?return\s*\}/, "validation refuses before busy");
     const cb = body.substring(body.indexOf("function(ok, newId, refusal, status) {", callAt));
     // AP3b: the first statement marks the answer as settled (the catch block must not claim "something went wrong" after an answer);
     // the SECOND drops busy, so still nothing visible happens before the overlay is off.

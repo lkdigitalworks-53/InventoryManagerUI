@@ -9,12 +9,13 @@
 - [x] 2. Design: `docs/superpowers/specs/2026-12-30-reopen-order-atomic-operation-design.md`.
 - [x] 3. Tests first (red 20/21), `checkReopenOrder`, role gate, FailureCause code. Node 2938/2938, 33/33 mutants.
 - [x] 4. Handler role tests, emulator e2e cases (CI only).
-- [x] 5. Docs: test plan, KNOWN-ISSUES 289-293, STATUS 32, Skill 214, AGENTS, README.
+- [x] 5. Docs: test plan, KNOWN-ISSUES 303-306, STATUS 32, Skill 218, AGENTS, README.
 - [x] 6. PR #248. CI on `1312a09`: 6802/6802 (QML 3595, Functions 2938, Rules 129, E2E 140).
+- [x] 7. Owner answers applied; `main` (#245-#247) merged in, KI renumbered 303-306, Skill 218. Functions 3003/3003.
 
 ## Next
 Owner answered 2026-12-31: Q-RV-1 refuse offline and on conflict; Q-RV-3 typed reason required (server rule added to this PR).
 1. Owner: review and merge PR #248, deploy functions, run the test plan's device steps.
 2. **RV2 (not started)** `qml/helper/ReopenPlan.js`, pure and dormant, Node tests against this server code. Input includes the
-   typed reason (row `note`, `reason: "reopened"`). Fixes KNOWN-ISSUES 290-292. Start from `qml/helper/AdjustPlan.js`.
+   typed reason (row `note`, `reason: "reopened"`). Fixes KNOWN-ISSUES 304-306. Start from `qml/helper/AdjustPlan.js`.
 3. RV3 wire: reason field in the dialog, refuse offline, delete `_reverseCompletedOrder`, replace guard RV-18.

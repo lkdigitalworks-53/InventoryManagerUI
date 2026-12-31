@@ -233,3 +233,15 @@ function mergeOrderLines(rawLines) {
     for (var g = 0; g < order.length; ++g) merged.push(byPid[order[g]])
     return { lines: merged, conflict: null }
 }
+
+// P1 F4b: how many preview rows will CREATE a product that starts with stock (new row, or a conflict resolved "rename").
+// Only these have a starting stock to label. Mirrors the batch-id branch of InventoryStore._scanUpsertManyNeeds.
+function countNewStockedRows(rows) {
+    var n = 0
+    for (var i = 0; rows && i < rows.length; ++i) {
+        var r = rows[i]
+        if (!r || (r._conflictWith && r._conflictPolicy !== "rename")) continue
+        if ((parseInt(r.stock) || 0) > 0) n++
+    }
+    return n
+}

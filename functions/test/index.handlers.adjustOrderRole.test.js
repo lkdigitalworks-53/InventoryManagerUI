@@ -24,6 +24,8 @@ function reset(role) {
     applied = 0;
     Object.defineProperty(mockState, "applyOperationResult", { configurable: true, enumerable: true, get() { applied++; return { ok: true, results: [] }; } });
     seedHappyPathAuth(mockState, { uid: UID, tenantId: HOME, role: role });
+    // RA2b-1: the caller's login sits on staff profile S-1 (what the seller binding reads for a staff token).
+    mockState.collections = { ["tenants/" + HOME + "/staff"]: [{ id: "S-1", data: { appUid: UID } }] };
 }
 
 const ORDER = "ORD-001";
@@ -63,7 +65,8 @@ test("R-2 a malformed adjustOrder is refused by the validator BEFORE the role qu
 
 test("R-3 REGRESSION: the staff-role phone's own operations (completion, create order) still pass; restock is now the restock capability (RA2a: staff 403, manager 200)", async () => {
     reset("staff");
-    let res = await call(send("completeOrder", [{ kind: "delta", entity: "inventory", entityId: "p1", deltas: { stock: -1 }, floors: { stock: 0 } }]));
+    let res = await call(send("completeOrder", [{ kind: "delta", entity: "inventory", entityId: "p1", deltas: { stock: -1 }, floors: { stock: 0 } },
+        { kind: "mutation", entity: "order", entityId: ORDER, action: "update", before: { staffId: "S-1", status: "pending" }, after: { staffId: "S-1", status: "completed" } }]));
     assert.equal(res.statusCode, 200, "completeOrder " + JSON.stringify(jsonBody(res)));
     assert.equal(applied, 1, "completeOrder");
     const restock = () => send("restock", [{ kind: "delta", entity: "inventory", entityId: "p1", deltas: { stock: 3 }, floors: { stock: 0 } }]);
@@ -78,7 +81,7 @@ test("R-3 REGRESSION: the staff-role phone's own operations (completion, create 
     assert.equal(applied, 1);
     reset("staff");
     res = await call(send("createOrder", [{ kind: "mint", counter: "order", bind: "o" },
-        { kind: "mutation", entity: "order", entityId: "{{o}}", action: "create", before: null, after: { orderId: "{{o}}", status: "pending" } }]));
+        { kind: "mutation", entity: "order", entityId: "{{o}}", action: "create", before: null, after: { orderId: "{{o}}", status: "pending", staffId: "S-1" } }]));
     assert.equal(res.statusCode, 200, JSON.stringify(jsonBody(res)));
     assert.equal(applied, 1);
 });

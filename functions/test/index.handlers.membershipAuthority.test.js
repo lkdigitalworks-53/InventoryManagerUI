@@ -487,6 +487,7 @@ test("guard: every deriveContext call site in index.js belongs to a handler in H
 test("guard: no handler answers a context failure with a terminal code (write-rejected parks a write for good)", () => {
     const src = fs.readFileSync(path.join(__dirname, "..", "index.js"), "utf8");
     const lines = src.split("\n").filter((l) => l.indexOf("CONTEXT_FAILED)") >= 0 && l.indexOf("deriveContextSafe") < 0);
-    assert.equal(lines.length, HANDLERS.length - 1);
+    // RA2b-1: +2 sites, the staff-profile read in recordMutation and recordOperation (a failed read is a retryable 500 there too).
+    assert.equal(lines.length, HANDLERS.length - 1 + 2);
     for (const l of lines) assert.equal(/REJECTED|write-rejected/.test(l), false, l);
 });

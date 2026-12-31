@@ -1,7 +1,7 @@
 # Test plan: RV1, the `reopenOrder` operation (server only, dormant)
 
 Branch `feat/2026-12-30-rv1-reopen-order-server-op`. Design: `specs/2026-12-30-reopen-order-atomic-operation-design.md`. Standard format (Skill 49).
-Honesty note: no screen and no rule changes. Node tests were RUN in the sandbox (functions 2917 -> 2939, all green; `operationLogic.js` 100% lines and functions). The 3 emulator cases are syntax-checked only; CI is the oracle. Nothing was built or run on a device.
+Honesty note: no screen and no rule changes. Node tests were RUN in the sandbox (functions 2917 -> 2939, all green; after merging `main` with #245-#247: 3003; `operationLogic.js` 100% lines and functions). The 3 emulator cases are syntax-checked only; CI is the oracle. Nothing was built or run on a device.
 
 ## 1. Unit tests (`functions/test/operationLogic.reopenOrder.test.js`)
 - RV-01..03 accepted: op type and namespace; to pending / processing; deleted product; repair batch; duplicate lines; line with no productId; fractions; no lines left; legacy `qty`; order with no epoch or history.
@@ -12,7 +12,7 @@ Honesty note: no screen and no rule changes. Node tests were RUN in the sandbox 
 
 ## 2. Functional (same file, real `applyOperation` on the strict fake DB)
 RV-13 happy path with movement row; RV-14 replay; RV-15 second phone 409, nothing written; RV-16 all-or-nothing (completion still queued, missing batch, taken ledger id, lying movement); RV-17 stale reopen after a re-completion.
-Handler (`index.handlers.reopenOrderRole.test.js`): owner, admin, manager apply; staff 403; malformed 400 for every role.
+Handler (`index.handlers.reopenOrderRole.test.js`): owner, admin, manager apply; staff 403; malformed 400 for every role. RV-R4: a full reopen passes the RA2b-1 order gates for owner, admin, manager, never for staff.
 
 ## 3. Monkey
 RV-12: 3000 seeded corruptions. Never throws; every accepted request is re-checked against independent invariants.

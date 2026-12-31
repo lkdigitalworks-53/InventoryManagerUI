@@ -60,3 +60,16 @@ test("RV-R2 a malformed reopen is 400 invalid-reopen for every role, nothing app
 test("RV-R3 the gate is the table's adjustOrders capability", () => {
     assert.equal(RP.OP_TYPE_CAPABILITY.reopenOrder, "adjustOrders");
 });
+
+// RA2b-1 (PR #247) added order-write gates on top of the capability: a FULL reopen (stock, ledger, order) must still pass them.
+test("RV-R4 a full reopen passes the RA2b-1 order gates for owner, admin and manager, and never for staff", () => {
+    const full = [
+        { kind: "delta", entity: "stock_batch", entityId: "B1", deltas: { qtyRemaining: 1 } },
+        { kind: "delta", entity: "inventory", entityId: "P1", deltas: { stock: 1 } },
+        { kind: "mutation", entity: "transaction", entityId: "tx1", action: "create", before: null,
+          after: { txId: "tx1", kind: "return", orderId: ORDER, staffId: "S9", quantity: -1 } }
+    ].concat(ops());
+    for (const role of ["owner", "admin", "manager"])
+        assert.ok(!RP.operationDenied(role, "reopenOrder", full, []), role + " " + RP.operationDenied(role, "reopenOrder", full, []));
+    for (const own of [[], ["S9"]]) assert.ok(RP.operationDenied("staff", "reopenOrder", full, own), "staff " + own);
+});

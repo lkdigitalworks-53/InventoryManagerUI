@@ -21,9 +21,11 @@ import "../model"
 BottomSheet {
     id: dlg
 
-    sheetTitle: "Edit order " + (orderId.length > 0 ? "#" + orderId : "")
+    // RA2b-1: a completed order is view only for a role without adjustOrders (the server refuses every such write).
+    readonly property bool viewOnly: _orderStatus === "completed" && !AuthStore.canAdjustOrders
+    sheetTitle: (viewOnly ? "Order " : "Edit order ") + (orderId.length > 0 ? "#" + orderId : "")
     holdsRefresh: true   // edit form: the background list refresh waits while it is open
-    primaryAction: "Save changes"
+    primaryAction: viewOnly ? "" : "Save changes"
     secondaryAction: "Close"
 
     signal orderUpdated(string orderId)
@@ -318,11 +320,13 @@ BottomSheet {
         _lockState = "pending"
         _lockHolder = null
         var openedOrderId = id
-        LockManager.acquire("order", id, function(result) {
-            if (dlg.orderId !== openedOrderId) return // dialog moved on to a different order
-            _lockState = FailureCause.lockState(result)
-            _lockHolder = result.holder
-        })
+        if (!viewOnly) {   // a viewer must not lock a manager out of the order
+            LockManager.acquire("order", id, function(result) {
+                if (dlg.orderId !== openedOrderId) return // dialog moved on to a different order
+                _lockState = FailureCause.lockState(result)
+                _lockHolder = result.holder
+            })
+        }
 
         open()
     }
@@ -466,7 +470,7 @@ BottomSheet {
         // defense-in-depth to match those dialogs' own idiom — it should
         // be unreachable in practice since the button it would guard is
         // itself disabled while busy.
-        if (busy) return
+        if (busy || viewOnly) return
         _settleFieldEdit()
         if (_lockState !== "granted") {
             if (_lockState === "denied") {
@@ -651,9 +655,21 @@ BottomSheet {
         }
     }
 
+    Text {
+        Layout.fillWidth: true
+        visible: dlg.viewOnly
+        text: qsTr("This order is completed. Ask a manager to change it.")
+        color: Constants.textSecondary
+        font.pixelSize: sp(Constants.fsSmall)
+        wrapMode: Text.Wrap
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
+    }
+
     ColumnLayout {
         Layout.fillWidth: true
         spacing: dp(Constants.space3)
+        enabled: !dlg.viewOnly
 
         // Customer block
         Text {

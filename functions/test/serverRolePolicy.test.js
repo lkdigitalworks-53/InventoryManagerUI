@@ -79,9 +79,9 @@ test("SRP-08 mutationCapability: staff docs and the tombstone need manageStaff (
     for (const action of ["create", "update", "opening_balance", "", undefined]) assert.equal(SRV.mutationCapability("order", action, false), null, String(action));
 });
 
-test("SRP-09 the import batch (bulk) leaves a product create/update to importExport (KNOWN-ISSUES 188) but a product delete, staff docs and tombstones keep their capability", () => {
-    for (const action of ["create", "update", "opening_balance"]) assert.equal(SRV.mutationCapability("inventory", action, true), null, action);
-    assert.equal(SRV.mutationCapability("inventory", "delete", true), "manageInventory");
+test("SRP-09 the import batch (bulk) has no product exemption any more (Q-RA2-1, 2026-12-09): every product write, bulk or not, needs manageInventory, like staff docs and tombstones need manageStaff", () => {
+    for (const action of ["create", "update", "opening_balance", "delete"]) for (const bulk of [true, false, undefined])
+        assert.equal(SRV.mutationCapability("inventory", action, bulk), "manageInventory", action + " " + bulk);
     assert.equal(SRV.mutationCapability("staff", "update", true), "manageStaff");
     assert.equal(SRV.mutationCapability("removed_staff", "create", true), "manageStaff");
     assert.equal(SRV.mutationCapability("order", "delete", true), "deleteOrders");
@@ -145,10 +145,11 @@ test("SRP-13 writeDenied (single mutation): the matrix by role, capability named
         [w("inventory", "create"), { owner: null, admin: null, manager: "manageInventory", staff: "manageInventory" }],
         [w("inventory", "delete"), { owner: null, admin: null, manager: "manageInventory", staff: "manageInventory" }],
         [w("order", "delete"), { owner: null, admin: null, manager: null, staff: "deleteOrders" }],
-        [w("order", "update"), { owner: null, admin: null, manager: null, staff: null }],
-        [w("order", "create"), { owner: null, admin: null, manager: null, staff: null }],
+        // RA2b-1: a bound role's order write needs the order doc (and its own profile); these bare items carry no `after`
+        [w("order", "update"), { owner: null, admin: null, manager: null, staff: "orderAfter" }],
+        [w("order", "create"), { owner: null, admin: null, manager: null, staff: "orderAfter" }],
         [w("supplier", "update"), { owner: null, admin: null, manager: null, staff: null }],
-        [w("transaction", "create"), { owner: null, admin: null, manager: null, staff: null }],
+        [w("transaction", "create"), { owner: null, admin: null, manager: null, staff: "sellerLink" }],
         [w("stock_batch", "delete"), { owner: null, admin: null, manager: null, staff: null }],
         [w("stock_batch", "create", { before: null, after: { qtyRemaining: 4 } }), { owner: null, admin: null, manager: null, staff: "raiseStock" }],
         [w("stock_batch", "create", { before: null, after: { qtyRemaining: 0 } }), { owner: null, admin: null, manager: null, staff: null }]
@@ -160,11 +161,13 @@ test("SRP-14 writeDenied (delta): staff may lower stock and batches (a sale), ne
     const d = (entity, deltas) => ({ kind: "delta", entity: entity, deltas: deltas });
     for (const entity of ["inventory", "stock_batch"]) {
         for (const role of ROLES) {
-            assert.equal(SRV.writeDenied(role, d(entity, { stock: -3, qtyRemaining: -3 })), null, role + " lowers " + entity);
-            assert.equal(SRV.writeDenied(role, d(entity, { stock: 3 })), role === "staff" ? "raiseStock" : null, role + " raises " + entity);
+            const field = entity === "inventory" ? "stock" : "qtyRemaining";
+            assert.equal(SRV.writeDenied(role, d(entity, { [field]: -3 })), null, role + " lowers " + entity);
+            assert.equal(SRV.writeDenied(role, d(entity, { [field]: 3 })), role === "staff" ? "raiseStock" : null, role + " raises " + entity);
         }
     }
-    for (const role of ROLES) assert.equal(SRV.writeDenied(role, d("order", { total: 5 })), null, "other entities carry no stock rule");
+    // RA2b-1 (KNOWN-ISSUES 260): a delta names stock or a batch and nothing else, for every role
+    for (const role of ROLES) for (const entity of ["order", "transaction", "staff", "supplier", "x"]) assert.equal(SRV.writeDenied(role, d(entity, { total: 5 })), "deltaEntity", role + " " + entity);
 });
 
 test("SRP-15 writeDenied treats a missing kind as a mutation (single endpoint and batch items carry none) and refuses junk without throwing", () => {
@@ -184,14 +187,14 @@ test("SRP-16 writeDenied for an unknown role is denied wherever a rule exists (f
 
 // ---- operationDenied ----
 
-test("SRP-17 the operation types: addProduct needs manageInventory, restock needs restock, adjustOrder and reopenOrder need adjustOrders; completeOrder and createOrder have no type rule", () => {
+test("SRP-17 the operation types: addProduct needs manageInventory, restock needs restock, adjustOrder and reopenOrder need adjustOrders; completeOrder and createOrder have no capability (a bound role's completeOrder is judged by its ops)", () => {
     assert.deepEqual(plain(SRV.OP_TYPE_CAPABILITY), { addProduct: "manageInventory", restock: "restock", adjustOrder: "adjustOrders", reopenOrder: "adjustOrders" });
     const none = [];
     for (const role of ROLES) {
         assert.equal(SRV.operationDenied(role, "addProduct", none), role === "owner" || role === "admin" ? null : "manageInventory", role);
         assert.equal(SRV.operationDenied(role, "restock", none), role === "staff" ? "restock" : null, role);
-        assert.equal(SRV.operationDenied(role, "adjustOrder", none), role === "staff" ? "adjustOrders" : null, role);
-        assert.equal(SRV.operationDenied(role, "completeOrder", none), null, role);
+        assert.equal(SRV.operationDenied(role, "adjustOrder", "reopenOrder", none), role === "staff" ? "adjustOrders" : null, role);
+        assert.equal(SRV.operationDenied(role, "completeOrder", none), role === "staff" ? "orderOp" : null, role);   // RA2b-1: a staff completion carries exactly one order op
         assert.equal(SRV.operationDenied(role, "createOrder", none), null, role);
     }
 });
@@ -206,28 +209,33 @@ test("SRP-19 operationDenied checks every op: one raise or one staff write among
         { kind: "delta", entity: "stock_batch", entityId: "b1", deltas: { qtyRemaining: -2 } },
         { kind: "mutation", entity: "stock_batch", entityId: "r1", action: "create", before: null, after: { qtyRemaining: 0 } },
         { kind: "delta", entity: "inventory", entityId: "p1", deltas: { stock: -2 } },
-        { kind: "mutation", entity: "order", entityId: "o1", action: "update", before: {}, after: {} },
-        { kind: "mutation", entity: "transaction", entityId: "t1", action: "create", before: null, after: {} }
+        { kind: "mutation", entity: "order", entityId: "o1", action: "update", before: { staffId: "s1", status: "pending" }, after: { staffId: "s1", status: "completed" } },
+        { kind: "mutation", entity: "transaction", entityId: "t1", action: "create", before: null, after: { kind: "sale", staffId: "s1", orderId: "o1" } }
     ];
-    assert.equal(SRV.operationDenied("staff", "completeOrder", sale), null, "the real shape of a staff completion passes");
+    const OWN = ["s1"];
+    assert.equal(SRV.operationDenied("staff", "completeOrder", sale, OWN), null, "the real shape of a staff completion passes");
     const withRaise = sale.concat([{ kind: "delta", entity: "inventory", entityId: "p2", deltas: { stock: 1 } }]);
-    assert.equal(SRV.operationDenied("staff", "completeOrder", withRaise), "raiseStock");
+    assert.equal(SRV.operationDenied("staff", "completeOrder", withRaise, OWN), "raiseStock");
     assert.equal(SRV.operationDenied("manager", "completeOrder", withRaise), null);
     const withStaffDoc = [{ kind: "mutation", entity: "staff", entityId: "s1", action: "update", before: {}, after: {} }].concat(sale);
-    assert.equal(SRV.operationDenied("staff", "completeOrder", withStaffDoc), "manageStaff");
+    assert.equal(SRV.operationDenied("staff", "completeOrder", withStaffDoc, OWN), "manageStaff");
     assert.equal(SRV.operationDenied("manager", "completeOrder", withStaffDoc), "manageStaff");
     assert.equal(SRV.operationDenied("admin", "completeOrder", withStaffDoc), null);
     assert.equal(SRV.operationDenied("staff", "createOrder", [{ kind: "mint", counter: "order", bind: "o" }]), null);
     for (const junk of [null, undefined, 5, "x", []]) assert.equal(SRV.operationDenied("owner", "createOrder", [{ kind: "mint", bind: "o" }, junk]), "invalid-write", String(junk));
-    assert.equal(SRV.operationDenied("staff", "completeOrder", null), null);
-    assert.equal(SRV.operationDenied("staff", "completeOrder", "x"), null);
+    assert.equal(SRV.operationDenied("staff", "completeOrder", null, OWN), "orderOp", "no ops is no completion for a bound role");
+    assert.equal(SRV.operationDenied("staff", "completeOrder", "x", OWN), "orderOp");
+    assert.equal(SRV.operationDenied("manager", "completeOrder", null), null);
+    assert.equal(SRV.operationDenied("manager", "completeOrder", "x"), null);
 });
 
 test("SRP-20 the op type is judged before the ops: a staff restock is 'restock', not whatever its first op is", () => {
     const ops = [{ kind: "delta", entity: "inventory", entityId: "p1", deltas: { stock: 3 } }];
     assert.equal(SRV.operationDenied("staff", "restock", ops), "restock");
     assert.equal(SRV.operationDenied("manager", "restock", ops), null);
-    assert.equal(SRV.operationDenied("staff", "completeOrder", ops), "raiseStock", "the same op inside a sale is a raise");
+    const ownOrder = { kind: "mutation", entity: "order", entityId: "o1", action: "update", before: { staffId: "s1", status: "pending" }, after: { staffId: "s1", status: "completed" } };
+    assert.equal(SRV.operationDenied("staff", "completeOrder", ops.concat([ownOrder]), ["s1"]), "raiseStock", "the same op inside a sale is a raise");
+    assert.equal(SRV.operationDenied("staff", "completeOrder", ops, ["s1"]), "orderOp", "a staff completion with no order op is refused before its deltas");
 });
 
 // ---- batchDenied ----
@@ -235,7 +243,8 @@ test("SRP-20 the op type is judged before the ops: a staff restock is 'restock',
 test("SRP-21 batchDenied: the import endpoint is importExport (staff never), then each item as a bulk write", () => {
     const inv = [{ entityId: "p1", action: "create", before: null, after: { name: "x" } }, { entityId: "p2", action: "update", before: {}, after: { name: "y" } }];
     for (const role of ROLES) {
-        assert.equal(SRV.batchDenied(role, "inventory", inv), role === "staff" ? "importExport" : null, role);
+        // Q-RA2-1: a manager's product import is refused on the capability of the first product write
+        assert.equal(SRV.batchDenied(role, "inventory", inv), role === "staff" ? "importExport" : role === "manager" ? "manageInventory" : null, role);
         assert.equal(SRV.batchDenied(role, "order", [{ entityId: "o1", action: "create", before: null, after: {} }]), role === "staff" ? "importExport" : null, role);
     }
     assert.equal(SRV.batchDenied("staff", "inventory", []), "importExport", "even an empty batch is refused to staff");
@@ -353,14 +362,22 @@ function oracle(role, it, bulk) {
     const OA = ["owner", "admin"], NS = ["owner", "admin", "manager"];
     const isOA = OA.includes(role), isNS = NS.includes(role);
     const kind = it.kind === "delta" ? "delta" : "mutation";
+    if (kind === "delta" && it.entity !== "inventory" && it.entity !== "stock_batch") return "deltaEntity";   // RA2b-1, every role
+    if (kind === "delta") {
+        const only = it.entity === "inventory" ? "stock" : "qtyRemaining";
+        if (Object.keys(it.deltas || {}).some((f) => f !== only)) return "deltaField";
+    }
     if (kind === "mutation") {
         if ((it.entity === "staff" || it.entity === "removed_staff") && !isOA) return "manageStaff";
-        if (it.entity === "inventory" && !(bulk && it.action !== "delete") && !isOA) return "manageInventory";
+        if (it.entity === "inventory" && !isOA) return "manageInventory";
         if (it.entity === "order" && it.action === "delete" && !isNS) return "deleteOrders";
+        // RA2b-1: no profile ids are passed in this test, so a seller-bound role (everyone but owner, admin, manager) has no "own" order or sale row
+        if (!isNS && it.entity === "order" && it.action !== "delete") return it.after && typeof it.after === "object" ? "sellerLink" : "orderAfter";
+        if (!isNS && it.entity === "transaction") return "sellerLink";
     }
     let raise = false;
     if (it.entity === "inventory" || it.entity === "stock_batch") {
-        if (kind === "delta") raise = Object.values(it.deltas || {}).some((v) => v > 0);
+        if (kind === "delta") raise = Object.entries(it.deltas || {}).some(([f, v]) => v > 0 || Number((it.clamps || {})[f]) > 0);
         else if (it.entity === "stock_batch" && it.action !== "delete") {
             const asNum = (v) => (typeof v === "number" ? v : (typeof v === "string" && v.trim() !== "" ? Number(v) : NaN));
             const a = it.after && typeof it.after === "object" ? asNum(it.after.qtyRemaining) : NaN;
@@ -384,10 +401,12 @@ test("SRP-28 monkey: 30000 seeded random writes (role x entity x action x kind x
         const bulk = rnd() < 0.3;
         const delta = rnd() < 0.4;
         const item = delta
-            ? { kind: "delta", entity: pick(entities), deltas: { stock: pick(nums), qtyRemaining: pick(nums) } }
+            ? { kind: "delta", entity: pick(entities), deltas: rnd() < 0.2 ? { stock: pick(nums), qtyRemaining: pick(nums) } : { stock: pick(nums) },
+                clamps: rnd() < 0.3 ? { stock: pick([0, -1, 4]), qtyRemaining: pick([0, 4]) } : {} }
             : { kind: "mutation", entity: pick(entities), action: pick(actions),
                 before: rnd() < 0.3 ? null : { qtyRemaining: pick(nums) }, after: rnd() < 0.2 ? null : { qtyRemaining: pick(nums) } };
         if (delta) for (const k of Object.keys(item.deltas)) if (typeof item.deltas[k] !== "number") delete item.deltas[k];
+        if (delta && item.entity === "stock_batch" && "stock" in item.deltas) { item.deltas = { qtyRemaining: item.deltas.stock }; }
         const role = pick(roles);
         const got = SRV.writeDenied(role, item, { bulk: bulk });
         const want = oracle(role, item, bulk);
@@ -420,6 +439,6 @@ test("SRP-30 every name writeDenied can return is a capability in the table, 'ra
             const r = SRV.writeDenied(role, Object.assign({ kind: "mutation", entity: entity, action: action }, extra));
             if (r) seen.add(r);
         }
-    for (const name of seen) assert.ok(SRV.capabilities().includes(name) || name === "raiseStock", name);
+    for (const name of seen) assert.ok(SRV.capabilities().includes(name) || name === "raiseStock" || SRV.RB_REASONS.includes(name), name);
     for (const must of NAMES) assert.ok(seen.has(must), must + " was reachable");
 });

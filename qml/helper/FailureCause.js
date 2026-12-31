@@ -26,7 +26,7 @@ var _BUG_CODES = {
     "unsupported-kind": true, "invalid-entity-id": true, "cascade-delete-not-allowed": true,
     "too-many-mints": true, "unknown-counter": true, "invalid-bind-name": true, "duplicate-bind-name": true,
     "unused-mint": true, "unbound-placeholder": true, "placeholder-not-allowed": true,
-    "placeholder-entity-mismatch": true, "movement-qty-mismatch": true,
+    "placeholder-entity-mismatch": true, "movement-qty-mismatch": true, "invalid-delta-bound": true,
     // R5b: the activity row of a restock (operationLogic.js checkActivityOp)
     "invalid-activity": true, "activity-stock-missing": true,
     // NO1: the structure of the new-order operation (operationLogic.js checkCreateOrder)

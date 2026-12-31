@@ -39,6 +39,8 @@ QtObject {
     readonly property bool canDeleteOrders: RolePolicy.can(role, "deleteOrders")
     readonly property bool canApproveAll: RolePolicy.can(role, "approveAll")
     readonly property bool canReassignSeller: RolePolicy.can(role, "reassignSeller")
+    // Change a completed order in any way (adjust, reopen, correct its details). Without it the order is view only.
+    readonly property bool canAdjustOrders: RolePolicy.can(role, "adjustOrders")
     // Approving PENDING orders. Includes staff so they can clear their own
     // backlog when auto-approve is off, but the Orders page scopes the action
     // to each role's visible order set, so staff only ever approve their own.
@@ -48,6 +50,9 @@ QtObject {
     readonly property bool canInviteMembers: RolePolicy.can(role, "inviteMembers")
     // Spreadsheet import and export of any data (owner decision 2026-11-30, KNOWN-ISSUES 188): never staff.
     readonly property bool canImportExport: RolePolicy.can(role, "importExport")
+    // Importing PRODUCTS adds and updates products, which is owner/admin work like every other product write (owner decision
+    // 2026-12-09, Q-RA2-1, KNOWN-ISSUES 188): a manager may export products but not import them. Orders import is unchanged.
+    readonly property bool canImportProducts: canImportExport && RolePolicy.can(role, "manageInventory")
 
     // ── Staff-role restriction flags ─────────────────────────────────────
     // Fail closed: an empty or unknown role (signed out, profile still loading) gets none of these, where they used to

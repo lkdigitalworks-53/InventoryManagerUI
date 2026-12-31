@@ -220,7 +220,7 @@ test("two devices completing at the same moment: Firestore serialises them, exac
 
     const both = await Promise.all([
         postWithRetryOn5xx(op("completeOrder:opE2E-c1:1", [batchDelta("opE2E-bq1", -2), stockDelta("opE2E-q1", -2)])),
-        postWithRetryOn5xx(op("completeOrder:opE2E-c2:1", [batchDelta("opE2E-bq1", -2), stockDelta("opE2E-q1", -2)]), fixture.secondIdToken)
+        postWithRetryOn5xx(op("completeOrder:opE2E-c2:1", [batchDelta("opE2E-bq1", -2), stockDelta("opE2E-q1", -2)]), fixture.adminIdToken)   // RA2b-1: the second device is an admin; a staff completion must carry its own order
     ]);
 
     const statuses = both.map((r) => r.status).sort();
@@ -1030,6 +1030,29 @@ function createOrderOp(requestId) {
                    updatedAt: "2026-11-21T10:00:00.000Z", adjustments: [], products: [] } }
     ] };
 }
+test("RA2b-1: a staff token creates its own order only through createOrder; the same create, or an own sale row, through recordMutation is 403 and writes nothing", async () => {
+    await rbSeedProfile();
+    const before = await read(ORDER_COUNTER);
+    let r = null;
+    try {
+        const mineOnly = { orderId: "opE2E-rb-own", staffId: RB_PROF, status: "pending" };
+        let m = await rbMutate("order", "opE2E-rb-own", "create", null, mineOnly, "opE2E-rb-m10");
+        assert.equal(m.status, 403, "own create outside createOrder: " + JSON.stringify(m.body));
+        assert.equal(await read("orders/opE2E-rb-own"), null);
+        m = await rbMutate("transaction", "opE2E-rb-tx3", "create", null, { txId: "opE2E-rb-tx3", kind: "sale", staffId: RB_PROF, orderId: "opE2E-rb-own" }, "opE2E-rb-m11");
+        assert.equal(m.status, 403, "own sale row with no completion: " + JSON.stringify(m.body));
+        assert.equal(await read("transactions/opE2E-rb-tx3"), null);
+
+        const body = createOrderOp("createOrder:opE2E-rb-co1");
+        body.ops[1].after.staffId = RB_PROF;
+        r = await post(body, fixture.secondIdToken);
+        assert.equal(r.status, 200, "own createOrder: " + JSON.stringify(r.body));
+    } finally {
+        await wipeCreateOrder(r, before);
+        await db.doc(T + "staff/" + RB_PROF).delete().catch(() => {});
+    }
+});
+
 async function wipeCreateOrder(res, counterBefore) {
     if (res && res.body && Array.isArray(res.body.results)) {
         for (const e of res.body.results) if (e && e.kind === "mint" && e.counter === "order") await db.doc(T + "orders/" + e.id).delete();
@@ -1326,6 +1349,46 @@ test("F4a: a bad stock kind is 400 invalid-stock-kind with nothing written; a cl
     } finally { await f4Wipe(); }
 });
 
+// ── P1 F4b (CI-only, written against the emulator, not run in the sandbox): the two shapes the app now sends ──
+test("F4b: an addProduct operation that says opening derives ONE opening row; a replay adds none", async () => {
+    const productBefore = await read(PRODUCT_COUNTER);
+    const batchBefore = await counterSnapshot();
+    const key = "addProduct:opE2E-f4b";
+    let r = null;
+    try {
+        const body = addProductOp(key);
+        body.ops[2].stockKind = "opening";
+        r = await post(body);
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        const row = await read("stock_movements/" + key + "~2~m0");
+        assert.deepEqual([row.kind, row.qty, row.productId, row.derived], ["opening", 4, r.body.results[0].id, true]);
+        const again = await post(body);
+        assert.equal(again.body.idempotentReplay, true);
+        assert.equal(await read("stock_movements/" + key + "~2~m1"), null);
+    } finally {
+        await db.doc(T + "stock_movements/" + key + "~2~m0").delete();
+        await wipeAddProduct(r, productBefore, batchBefore);
+    }
+});
+
+test("F4b: an import batch books each create by its stockKind (opening, receipt)", async () => {
+    const req = "req-opE2E-f4b-batch";
+    const item = (id, stockKind) => ({ entityId: id, action: "create", before: null, after: { productId: id, name: id, stock: 6 }, stockKind: stockKind });
+    const ids = ["opE2E-f4b-open", "opE2E-f4b-bought"];
+    try {
+        const r = await post({ entity: "inventory", requestId: req, items: [item(ids[0], "opening"), item(ids[1], "receipt")] }, undefined, "/recordMutationsBatch");
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        assert.equal((await read("stock_movements/" + req + ":" + ids[0] + "~m0")).kind, "opening");
+        assert.equal((await read("stock_movements/" + req + ":" + ids[1] + "~m0")).kind, "receipt");
+    } finally {
+        for (const id of ids) {
+            await db.doc(T + "inventory/" + id).delete();
+            await db.doc(T + "stock_movements/" + req + ":" + id + "~m0").delete();
+            await db.doc(T + "audit_log/" + req + ":" + id).delete();
+        }
+    }
+});
+
 // RA2a (CI-only, written against the emulator, not run in the sandbox): the server role table on the real endpoints. fixture.secondIdToken is
 // the seeded STAFF member, fixture.adminIdToken the seeded ADMIN. A refusal is 403 role-not-allowed with the document untouched and no audit row.
 test("RA2a: a staff token cannot raise stock (recordDelta, a restock operation, a stock_batch create above zero); it can still lower stock in a sale", async () => {
@@ -1352,9 +1415,15 @@ test("RA2a: a staff token cannot raise stock (recordDelta, a restock operation, 
     assert.equal(batch.status, 403, JSON.stringify(batch.body));
     assert.equal(await read("stock_batches/opE2E-ra-b1"), null, "no invented batch");
 
-    const sale = await post(op("completeOrder:opE2E-ra-s2", [stockDelta("opE2E-ra-prd", -4)]), fixture.secondIdToken);
+    // RA2b-1: a staff sale is the real shape: the caller's own pending order completed, stock lowered, a sale row of that order
+    await rbSeedProfile();
+    await seed("orders/opE2E-ra-ord-s2", rbOrder("opE2E-ra-ord-s2", RB_PROF, "pending"));
+    createdPaths.add(T + "transactions/opE2E-ra-tx-s2");
+    const sale = await post(op("completeOrder:opE2E-ra-s2", [stockDelta("opE2E-ra-prd", -4), rbCompleteOp("opE2E-ra-ord-s2"), rbSaleOp("opE2E-ra-tx-s2", "opE2E-ra-ord-s2")]), fixture.secondIdToken);
     assert.equal(sale.status, 200, "staff sales still work: " + JSON.stringify(sale.body));
     assert.equal(await stockOf(), 6);
+    assert.equal((await read("orders/opE2E-ra-ord-s2")).status, "completed");
+    await db.doc(T + "staff/" + RB_PROF).delete();
 
     const admin = await post({ requestId: "restock:opE2E-ra-r2", opType: "restock", clientTimestamp: "2026-12-03T10:00:00.000Z", ops: [stockDelta("opE2E-ra-prd", 5)] }, fixture.adminIdToken);
     assert.equal(admin.status, 200, "admin restock: " + JSON.stringify(admin.body));
@@ -1406,6 +1475,107 @@ test("OB1: a bad token on recordDelta is 401 ok:false (the client must keep the 
         "not-a-token", "/recordDelta");
     assert.equal(r.status, 401, JSON.stringify(r.body));
     assert.deepEqual(r.body, { ok: false, error: "invalid-token" });
+});
+
+// ---- RA2b-1 (CI-only, written against the emulator, not run in the sandbox): seller binding and the completed-order guard ----
+// fixture.secondIdToken is the seeded STAFF member (uid fixture.secondUid). The seeded fixture has NO staff profile for it, so each case
+// links one (staff/opE2E-rb-prof, appUid = that uid) and removes it again. Refusals are 403 role-not-allowed with the docs untouched.
+const RB_PROF = "opE2E-rb-prof";
+async function rbSeedProfile() { await seed("staff/" + RB_PROF, { staffId: RB_PROF, name: "RB Staff", appUid: fixture.secondUid }); }
+const rbOrder = (id, staffId, status) => ({ orderId: id, staffId: staffId, status: status });
+const rbCompleteOp = (id) => ({ kind: "mutation", entity: "order", entityId: id, action: "update", before: rbOrder(id, RB_PROF, "pending"), after: rbOrder(id, RB_PROF, "completed") });
+const rbSaleOp = (txId, orderId) => ({ kind: "mutation", entity: "transaction", entityId: txId, action: "create", before: null, after: { txId: txId, kind: "sale", staffId: RB_PROF, orderId: orderId } });
+const rbMutate = (entity, id, action, before, after, rid, token) => post({ entity: entity, entityId: id, action: action, requestId: rid, before: before, after: after, clientTimestamp: "2026-12-09T10:00:00.000Z" }, token || fixture.secondIdToken, "/recordMutation");
+
+test("RA2b-1: a staff token edits its OWN pending order and completes it; a colleague's order, a completed order, a reassignment and a plain-update completion are 403 with the order untouched", async () => {
+    await rbSeedProfile();
+    await seed("inventory/opE2E-rb-prd", { productId: "opE2E-rb-prd", name: "RB", stock: 10 });
+    const mine = rbOrder("opE2E-rb-o1", RB_PROF, "pending"), theirs = rbOrder("opE2E-rb-o2", "opE2E-rb-other", "pending"), done = rbOrder("opE2E-rb-o3", RB_PROF, "completed");
+    await seed("orders/opE2E-rb-o1", mine); await seed("orders/opE2E-rb-o2", theirs); await seed("orders/opE2E-rb-o3", done);
+    createdPaths.add(T + "transactions/opE2E-rb-tx1");
+    try {
+        let r = await rbMutate("order", "opE2E-rb-o1", "update", mine, Object.assign({}, mine, { notes: "n" }), "opE2E-rb-m1");
+        assert.equal(r.status, 200, "own edit: " + JSON.stringify(r.body));
+        const mineNow = await read("orders/opE2E-rb-o1");
+
+        r = await rbMutate("order", "opE2E-rb-o2", "update", theirs, Object.assign({}, theirs, { notes: "x" }), "opE2E-rb-m2");
+        assert.equal(r.status, 403, "a colleague's order: " + JSON.stringify(r.body)); assert.equal(r.body.error, "role-not-allowed");
+        assert.deepEqual(await read("orders/opE2E-rb-o2"), theirs, "colleague's order untouched");
+        r = await rbMutate("order", "opE2E-rb-o1", "update", mineNow, Object.assign({}, mineNow, { staffId: "opE2E-rb-other" }), "opE2E-rb-m3");
+        assert.equal(r.status, 403, "handing the order over: " + JSON.stringify(r.body));
+        r = await rbMutate("order", "opE2E-rb-o3", "update", done, Object.assign({}, done, { notes: "x" }), "opE2E-rb-m4");
+        assert.equal(r.status, 403, "a completed order: " + JSON.stringify(r.body));
+        assert.deepEqual(await read("orders/opE2E-rb-o3"), done, "completed order untouched");
+        r = await rbMutate("order", "opE2E-rb-o1", "update", mineNow, Object.assign({}, mineNow, { status: "completed" }), "opE2E-rb-m5");
+        assert.equal(r.status, 403, "completing by a plain update: " + JSON.stringify(r.body));
+        assert.equal((await read("orders/opE2E-rb-o1")).status, "pending");
+
+        const colleagueSale = await post(op("completeOrder:opE2E-rb-s0", [stockDelta("opE2E-rb-prd", -1),
+            Object.assign(rbCompleteOp("opE2E-rb-o2"), { before: theirs, after: Object.assign({}, theirs, { status: "completed" }) })]), fixture.secondIdToken);
+        assert.equal(colleagueSale.status, 403, "completing a colleague's order: " + JSON.stringify(colleagueSale.body));
+        assert.equal((await read("inventory/opE2E-rb-prd")).stock, 10, "no stock moved");
+
+        const sale = await post(op("completeOrder:opE2E-rb-s1", [stockDelta("opE2E-rb-prd", -2), Object.assign(rbCompleteOp("opE2E-rb-o1"), { before: mineNow, after: Object.assign({}, mineNow, { status: "completed" }) }), rbSaleOp("opE2E-rb-tx1", "opE2E-rb-o1")]), fixture.secondIdToken);
+        assert.equal(sale.status, 200, "own completion: " + JSON.stringify(sale.body));
+        assert.equal((await read("inventory/opE2E-rb-prd")).stock, 8);
+        assert.equal((await read("orders/opE2E-rb-o1")).status, "completed");
+        assert.equal((await read("transactions/opE2E-rb-tx1")).staffId, RB_PROF);
+    } finally {
+        for (const rel of ["staff/" + RB_PROF, "orders/opE2E-rb-o1", "orders/opE2E-rb-o2", "orders/opE2E-rb-o3", "inventory/opE2E-rb-prd", "transactions/opE2E-rb-tx1",
+                           "audit_log/opE2E-rb-m1", "audit_log/completeOrder:opE2E-rb-s1", "audit_log/completeOrder:opE2E-rb-s1~0", "audit_log/completeOrder:opE2E-rb-s1~1", "audit_log/completeOrder:opE2E-rb-s1~2"])
+            await db.doc(T + rel).delete().catch(() => {});
+    }
+});
+
+test("RA2b-1: a staff login with no linked profile, and one on two profiles, is refused on an order write; a sale row sold by a colleague or a return row is refused", async () => {
+    const o = rbOrder("opE2E-rb-o4", RB_PROF, "pending");
+    await seed("orders/opE2E-rb-o4", o);
+    try {
+        let r = await rbMutate("order", "opE2E-rb-o4", "update", o, Object.assign({}, o, { notes: "x" }), "opE2E-rb-m6");
+        assert.equal(r.status, 403, "no profile linked: " + JSON.stringify(r.body));
+        await rbSeedProfile();
+        await seed("staff/opE2E-rb-prof2", { staffId: "opE2E-rb-prof2", name: "RB Staff 2", appUid: fixture.secondUid });
+        r = await rbMutate("order", "opE2E-rb-o4", "update", o, Object.assign({}, o, { notes: "x" }), "opE2E-rb-m7");
+        assert.equal(r.status, 403, "one login on two profiles: " + JSON.stringify(r.body));
+        assert.deepEqual(await read("orders/opE2E-rb-o4"), o, "order untouched");
+        await db.doc(T + "staff/opE2E-rb-prof2").delete();
+        r = await rbMutate("transaction", "opE2E-rb-tx2", "create", null, { txId: "opE2E-rb-tx2", kind: "return", staffId: RB_PROF, orderId: "opE2E-rb-o4" }, "opE2E-rb-m8");
+        assert.equal(r.status, 403, "a return row: " + JSON.stringify(r.body));
+        r = await rbMutate("transaction", "opE2E-rb-tx2", "create", null, { txId: "opE2E-rb-tx2", kind: "sale", staffId: "opE2E-rb-other", orderId: "opE2E-rb-o4" }, "opE2E-rb-m9");
+        assert.equal(r.status, 403, "a colleague's sale row: " + JSON.stringify(r.body));
+        assert.equal(await read("transactions/opE2E-rb-tx2"), null, "no ledger row written");
+    } finally {
+        for (const rel of ["staff/" + RB_PROF, "staff/opE2E-rb-prof2", "orders/opE2E-rb-o4"]) await db.doc(T + rel).delete().catch(() => {});
+    }
+});
+
+test("RA2b-1: recordDelta on an order is refused for every role (the owner included), and no number is invented on the order", async () => {
+    await seed("orders/opE2E-rb-o5", rbOrder("opE2E-rb-o5", RB_PROF, "pending"));
+    try {
+        for (const [i, token] of [fixture.idToken, fixture.adminIdToken, fixture.secondIdToken].entries()) {
+            const r = await post({ entity: "order", entityId: "opE2E-rb-o5", requestId: "opE2E-rb-d" + i, deltas: { total: 5 }, floors: {}, clamps: {}, clientTimestamp: "2026-12-09T10:00:00.000Z" }, token, "/recordDelta");
+            assert.equal(r.status, 403, JSON.stringify(r.body)); assert.equal(r.body.error, "role-not-allowed");
+        }
+        assert.equal((await read("orders/opE2E-rb-o5")).total, undefined, "no number invented on the order");
+    } finally { await db.doc(T + "orders/opE2E-rb-o5").delete().catch(() => {}); }
+});
+
+test("PR #247 review: recordDelta on the emulator: a staff raising clamp, a text bound and a price delta change nothing; the clamped sale of 0 still lands", async () => {
+    await seed("inventory/opE2E-rb-clamp", { productId: "opE2E-rb-clamp", name: "RB", stock: 5, price: 10 });
+    const send = (rid, deltas, clamps) => post({ entity: "inventory", entityId: "opE2E-rb-clamp", requestId: rid, deltas: deltas, floors: {}, clamps: clamps, clientTimestamp: "2026-12-09T10:00:00.000Z" }, fixture.secondIdToken, "/recordDelta");
+    try {
+        let r = await send("opE2E-rb-c1", { stock: -1 }, { stock: 1000 });
+        assert.equal(r.status, 403, JSON.stringify(r.body));
+        r = await send("opE2E-rb-c2", { stock: -1 }, { stock: "1000" });
+        assert.equal(r.status, 400, JSON.stringify(r.body)); assert.equal(r.body.error, "invalid-delta-bound");
+        r = await send("opE2E-rb-c3", { price: -9 }, {});
+        assert.equal(r.status, 403, JSON.stringify(r.body));
+        let doc = await read("inventory/opE2E-rb-clamp");
+        assert.deepEqual([doc.stock, doc.price], [5, 10], "nothing changed");
+        r = await send("opE2E-rb-c4", { stock: -9 }, { stock: 0 });
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        assert.equal((await read("inventory/opE2E-rb-clamp")).stock, 0);
+    } finally { await db.doc(T + "inventory/opE2E-rb-clamp").delete().catch(() => {}); }
 });
 
 // ---- RV1: reopening a completed order as ONE operation, against real Firestore (design 2026-12-30-reopen-order-atomic-operation-design.md) ----

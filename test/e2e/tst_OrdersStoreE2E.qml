@@ -322,9 +322,10 @@ TestCase {
                                           "order doc never appeared before the conflict test")
         var serverUpdatedAt = orderDoc.fields.updatedAt.stringValue
 
-        // Staff (fixture.secondIdToken) writes to the SAME order -- a real
+        // The admin (fixture.adminIdToken) writes to the SAME order -- a real
         // second identity's write actually landing on the server, not a
-        // simulated one.
+        // simulated one. RA2b-1: it cannot be staff, who may only change
+        // orders sold by their own linked profile.
         //
         // 6th debugging round (2026-08-23): rerouted through
         // Gateway.recordMutation (temporarily swapping AuthStore.idToken)
@@ -346,13 +347,13 @@ TestCase {
         // on. Also just more realistic: a real second user's app would use
         // the same Gateway path too, not a hand-built REST call.
         var plainOrder = _firestoreFieldsToPlain(orderDoc.fields)
-        var staffAfter = Object.assign({}, plainOrder, {
-            customer: "Changed By Staff",
+        var otherAfter = Object.assign({}, plainOrder, {
+            customer: "Changed By Admin",
             updatedAt: new Date().toISOString()
         })
         var savedOwnerToken = AuthStore.idToken
-        AuthStore.idToken = fixture.secondIdToken
-        Gateway.recordMutation("order", orderId, "update", plainOrder, staffAfter)
+        AuthStore.idToken = fixture.adminIdToken
+        Gateway.recordMutation("order", orderId, "update", plainOrder, otherAfter)
         // What matters for this test is only that the SERVER'S current
         // updatedAt actually changed underneath the owner, proving a real
         // second-identity write landed -- confirmed by polling, same as
@@ -360,7 +361,7 @@ TestCase {
         // no completion callback to await directly).
         _pollEmulatorDoc(orderDocPath, orderId, function(d) {
             return d !== null && d.fields.updatedAt.stringValue !== serverUpdatedAt
-        }, 5000, "staff's write never actually changed the server's updatedAt — conflict setup failed")
+        }, 5000, "the admin's write never actually changed the server's updatedAt — conflict setup failed")
         AuthStore.idToken = savedOwnerToken
 
         // Owner (still fixture.idToken, the QML client under test) now
