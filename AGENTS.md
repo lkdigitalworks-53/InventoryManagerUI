@@ -1124,3 +1124,6 @@ env.
 ## Reopen order operation (RV1, 2026-12-30, server only, dormant)
 - `recordOperation` accepts `reopenOrder` (`checkReopenOrder` in `operationLogic.js`): one order update `completed` -> `pending`/`processing` (same `completionEpoch` and `adjustments[]`, no line consumption), `return` rows (`reason: "reopened"`, typed reason in `note`, 3+ visible characters) reversing exactly the units per product, stock and batches only up and never above the order's units (repair batches also per product); every stock credit names `sales_return` movements. Gate `adjustOrders`.
 - Nothing in `qml/` sends it until RV3 (test RV-18 guards that; replace it with a wiring guard then). `DataModel._reverseCompletedOrder` is still the live path.
+## Stock removal operation (P1 S2e-2a, 2026-12-31)
+- `removeStock` is a server-only operation type (nothing in `qml/` sends it until S2e-2c): one product decrease with exactly one of `loss`, `theft`, `destroyed`, `write_off`, `free_sample`, `gift`, FIFO batch decreases, one `stock_removed` feed row. Owner and admin only.
+- Those six kinds are refused without `manageInventory` on every write path except `adjustOrder` (damaged-return `write_off`). Design: `docs/superpowers/specs/2026-12-31-p1-s2e2-stock-removal-design.md`, Skill 218.

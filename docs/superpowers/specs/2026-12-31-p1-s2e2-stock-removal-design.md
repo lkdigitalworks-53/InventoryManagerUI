@@ -1,6 +1,6 @@
 # P1 S2e-2: recording loss, theft, destroyed, write-off, free sample and gift
 
-Status: **2a in build** (server). 2b to 2d designed, not built. Parent: `2026-11-13-p1-s2e1-reason-policy-and-cost-design.md`, `../CA-QUESTIONS.md` (F2, F5).
+Status: **2a built** (server, not deployed). 2b to 2d designed, not built. Parent: `2026-11-13-p1-s2e1-reason-policy-and-cost-design.md`, `../CA-QUESTIONS.md` (F2, F5).
 
 ## 1. Problem
 CGST Rule 56(2) wants these six events shown in the stock account; 17(5)(h) blocks their ITC. The server has known the kinds since S2e-1, but no screen can record one. Today a theft is typed as a lower stock in Edit Product and lands as `adjustment`.
@@ -15,7 +15,7 @@ CGST Rule 56(2) wants these six events shown in the stock account; 17(5)(h) bloc
 ## 3. Slices
 | Slice | Content | State |
 |---|---|---|
-| **2a** | Server `removeStock`, role gate, `invalid-removal` | this branch, dormant |
+| **2a** | Server `removeStock`, role gate, `invalid-removal` | built, not deployed |
 | 2b | Pure client planner (`RemoveStockPlan.js`: FIFO allocation, op list, key, reflect), `FailureCause.forRemoveStock`, `DescribeItem` label | next |
 | 2c | "Remove stock" sheet, wiring, F5 helper text, feed icon for `stock_removed` | after 2b |
 | 2d | F2: refuse deleting a product that still has stock | after 2c (needs 2c so the person has a way out) |
