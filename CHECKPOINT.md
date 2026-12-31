@@ -19,3 +19,12 @@ Owner answered 2026-12-31: Q-RV-1 refuse offline and on conflict; Q-RV-3 typed r
 2. **RV2 (not started)** `qml/helper/ReopenPlan.js`, pure and dormant, Node tests against this server code. Input includes the
    typed reason (row `note`, `reason: "reopened"`). Fixes KNOWN-ISSUES 304-306. Start from `qml/helper/AdjustPlan.js`.
 3. RV3 wire: reason field in the dialog, refuse offline, delete `_reverseCompletedOrder`, replace guard RV-18.
+
+## PR #248 deep review (2026-12-31)
+Scope: `origin/main...27ae169`. No `.qml` in the diff (one `.js` change), so the QML lint has no input. Same branch, no parallel agents.
+- [x] R1. Read diff and connected code. `node --test` 3003/3003 before any change.
+- [x] R2. Findings: (A) inventory delta WITHOUT `movements` accepted, ledger gets `adjustment` (reproduced on the fake DB);
+  (B) SRP-17 passes "reopenOrder" as the ops argument, so it asserts nothing about reopen; (C) repair batches not bounded per
+  product; (D) weak asserts (RV-04, RV-10, RV-12), no mint test, no QML case for `invalid-reopen`; (E) e2e wipe leaves docs.
+- [ ] R3. Tests first (red), then fix A and C, then B, D, E.
+- [ ] R4. Docs (design, test plan, Skill, KNOWN-ISSUES), push, read CI.
