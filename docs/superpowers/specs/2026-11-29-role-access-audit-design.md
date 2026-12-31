@@ -239,3 +239,27 @@ Scope: the order half of RA2b, writes only. Test plan `test-plans/2026-12-30-ra2
 **Owner calls:** Q-RA2-1 (2026-12-09): manager products import refused. Q-RB-5 (2026-12-30): completed order is **view only** for staff (rejected: a contact-details allow-list on the server, more rules, and staff could rewrite who a past sale was to).
 
 **Not closed** (KNOWN-ISSUES 297, 255, 256, 261, 262): what a completion contains (amounts, row count, whether stock moves) is still the client's word.
+
+## RA2b-2 design (2026-12-31)
+Scope: the last write gaps of RA2: KNOWN-ISSUES 255 (supplier half), 256, 261, 297. Writes only; reads stay open (Q-RA-6).
+
+**What the phone sends (read from source).** Staff lower stock only inside a `completeOrder` operation (stock delta, batch delta, sometimes an already-consumed repair batch, the order update, sale rows). The plain `recordDelta` sale paths (`deductStock`, `consumeFifo`) are reached only by a completed-order import and a product stock edit, both closed to staff already. Suppliers are created by restock, Add Product and import; renamed only in Edit Product edit mode (owner, admin).
+
+**Rules (keyed by capability, not by the word "staff"):**
+- A role that cannot raise stock (`restock`, `adjustOrders`, `deleteOrders` all false) writes `inventory` or `stock_batch` only inside `completeOrder`: no `recordDelta`, no plain batch write, no delta in any other operation (261, 256). Inside a completion the only batch mutation is a create of a repair batch (`qtyRemaining` 0, `unitCost` 0, no supplier).
+- Supplier create needs `restock` (owner, admin, manager). Supplier update and delete need `manageInventory` (owner, admin). Both match the screens (255). Pending Q-RB-6.
+- Completion contents (297), for a role without `adjustOrders`, checked inside the write transaction after every compare-and-set passed (so a stale phone still gets 409 and re-plans, never a terminal 403). Pending Q-RB-7:
+  - every line has a `productId`, a finite price >= 0 and a whole quantity >= 0;
+  - the stock delta of each product equals minus the sum of its line quantities, with a floor or clamp at 0; no other product moves;
+  - each line's `consumption` sums to its quantity; the batch ops equal the consumption per batch;
+  - each consumption entry matches the stored batch (`productId`, `supplierId`, `unitCost`);
+  - exactly one sale row per line with quantity > 0, id `tx-s-{orderId}-{epoch}-{line}`, with that line's product, quantity, price, net, tax, discount and consumption;
+  - the order's `subtotal`, `discount`, `tax`, `total` equal what its lines give (`lib/orderMath.allocate`).
+
+| ID | Decision | Trade-off |
+|---|---|---|
+| D-RB-7 | No "lines unchanged between before and after" check. | The seller may already edit price and discount on a pending order, so it adds no safety and could refuse legacy documents that the phone re-normalises. |
+| D-RB-8 | The content check runs inside the transaction. | Batch cost facts need the stored batch, and running after compare-and-set keeps conflicts retryable. |
+| D-RB-9 | Fix `buildSaleDocs` to take each line's own allocation (it took the last line of the same product). | One phone line; without it the server would refuse an honest sale with two rows of one product. |
+
+**Not closed, by design:** price and discount are the seller's choice (no catalogue price check); FIFO order is not verified (a modified client may skip older batches or book units to a repair batch, which overstates profit).
