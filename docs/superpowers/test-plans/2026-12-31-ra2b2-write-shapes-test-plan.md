@@ -9,7 +9,7 @@ Before testing: `firebase deploy --only functions`, then install a new app build
 | Layer | Covers | Where |
 |---|---|---|
 | Unit | role table: supplier capability, stock only inside a completion | `functions/test/serverRolePolicy.test.js`, `rolePolicy.sellerBinding.test.js` |
-| Contract and monkey | real phone builders against the server check; 600 seeded honest sales; 37 tampers; repair-batch id | `functions/test/completionCheck.test.js` |
+| Contract and monkey | real phone builders against the server check; 600 seeded honest sales; 50 tampers; repair-batch id; reopened order keeps its history | `functions/test/completionCheck.test.js` |
 | Functional (handlers) | every write endpoint per role; check runs for staff completions only | `functions/test/index.handlers*.test.js` |
 | E2E (emulator, CI) | honest staff sale applied; clamp and tamper refused | `test/e2e/recordOperation.e2e.test.js`, `tst_SupplierStoreE2E.qml` |
 | Rules | unchanged (no rules edit) | CI |
@@ -36,13 +36,16 @@ Use two logins: owner, and staff linked to a profile. Have one product with two 
 | 13 | owner | Rename a supplier in Edit Product | Saved |
 | 14 | staff | Double-tap Approve | One sale, one stock change |
 | 15 | staff | Kill the app during approval, reopen | One sale, no duplicate |
+| 16 | owner then staff | Complete an order, owner returns one unit (edit), owner reopens it, staff approves again | Completed; earlier return still in the order history |
+| 17 | staff | Order with a sales channel, dated yesterday | Completed; report counts it yesterday, under that channel |
+| 18 | staff | Order made before this build (still pending), approve | Completed |
 
-A "your account is not allowed to complete it" message in steps 1-11, 14 or 15 is a failure. Note the order id and check the `role refused` log line: its `needs` value names the rule.
+A "your account is not allowed to complete it" message in steps 1-11 or 14-18 is a failure. Note the order id and check the `role refused` log line: its `needs` value names the rule.
 
 ## Known gaps
 
-KNOWN-ISSUES 302, 304, 305.
+KNOWN-ISSUES 302, 304, 305, 307, 308.
 
 ## Evidence
 
-`cd functions && npm test`: 2995/2995. `node --test .github/scripts/__tests__/*.test.js`: 1264/1264. QML, rules and emulator E2E run in CI only.
+`cd functions && npm test`: 2998/2998 (`completionCheck.js` 100% lines and branches). `node --test .github/scripts/__tests__/*.test.js`: 1264/1264. QML, rules and emulator E2E run in CI only.

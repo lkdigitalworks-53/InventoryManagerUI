@@ -27,3 +27,10 @@ Server tests 2995/2995. QML, rules, emulator E2E: CI only. App not built or run.
 1. Nothing open in this slice.
 2. Owner: review, `firebase deploy --only functions`, 15-step device test in the test plan.
 3. Then RA2c, RA3, RA4.
+
+## Review sweep of #251 (2026-12-31, second session)
+- [x] R1. Lint + read server diff, trace against phone payloads.
+- [x] R2. Probe suspected holes with node scripts.
+- [x] R3. Fix + tests, docs.
+- [ ] R4. Push, read CI.
+Found and fixed (KNOWN-ISSUES 306); 307, 308 open. Server tests 2998/2998. Deploy functions together with the new app build.

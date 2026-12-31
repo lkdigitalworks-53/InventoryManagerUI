@@ -3,7 +3,7 @@
 // RA2b-2 (KNOWN-ISSUES 297): lib/completionCheck.js against the phone's REAL completion code. Each request is built by
 // qml/helper/CompletionPlan.js with the real OrdersStore order builder and TransactionStore sale builder (extracted from the QML),
 // sent through the real validator and applied by the real engine on a strict fake db. So "an honest staff sale is never refused"
-// is tested on the bytes the phone would send, and every tampered copy must be refused with zero writes. Cases CC-01..CC-14.
+// is tested on the bytes the phone would send, and every tampered copy must be refused with zero writes. Cases CC-01..CC-15.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
@@ -163,6 +163,19 @@ const TAMPER = [
     ["negative price", "lineShape", (ops) => { orderDoc(ops).products[1].price = -1; }],
     ["line without a product", "lineShape", (ops) => { orderDoc(ops).products[1].productId = ""; }],
     ["null line", "lineShape", (ops) => { orderDoc(ops).products.push(null); }],
+    ["tax rate as text", "lineShape", (ops) => { orderDoc(ops).products[0].taxPercent = "18"; }],
+    ["taxable as text", "lineShape", (ops) => { orderDoc(ops).products[0].taxable = "true"; }],
+    ["unknown discount type", "lineShape", (ops) => { orderDoc(ops).products[0].discountType = "Percent"; }],
+    ["discount as an object", "lineShape", (ops) => { orderDoc(ops).products[0].discountValue = { toString: 1, valueOf: 1 }; }],
+    ["batch cost as an object", "batchFacts", (ops) => { orderDoc(ops).products[0].consumption[0].unitCost = { toString: 1, valueOf: 1 }; }],
+    ["sale batch cost as an object", "saleRows", (ops) => { find(ops, "transaction").after.consumption[0].unitCost = { toString: 1, valueOf: 1 }; }],
+    ["sale backdated", "saleRows", (ops) => { find(ops, "transaction").after.date = "2020-01-01"; }],
+    ["sale under another channel", "saleRows", (ops) => { find(ops, "transaction").after.orderChannel = "x"; }],
+    ["wrong item count", "orderTotals", (ops) => { orderDoc(ops).items = 999; }],
+    ["invented adjustment history", "adjustments", (ops) => { orderDoc(ops).adjustments = [{ reason: "refunded" }]; }],
+    ["empty consumption entry", "consumption", (ops) => { orderDoc(ops).products[0].consumption[0].qtyConsumed = 0; }],
+    ["sale consumption entry not an object", "saleRows", (ops) => { find(ops, "transaction").after.consumption = [1]; }],
+    ["stock written as a whole document", "stockShape", (ops) => { const i = ops.indexOf(find(ops, "inventory")); ops[i] = { kind: "mutation", entity: "inventory", entityId: "P1", action: "update", before: product("P1", 20), after: product("P1", 15), stockReason: "count" }; }],
     ["no lines", "orderShape", (ops) => { orderDoc(ops).products = []; }],
     ["no completion epoch", "orderShape", (ops) => { delete orderDoc(ops).completionEpoch; }],
     ["order id inside the doc differs", "orderShape", (ops) => { orderDoc(ops).orderId = "ORD-002"; }]
@@ -245,6 +258,37 @@ test("CC-10 without verify (a role that may adjust orders) the engine applies as
     const ops = JSON.parse(JSON.stringify(plan.ops));
     orderDoc(ops).total += 5;
     assert.equal((await send(w.db, plan, ops, null)).ok, true);
+});
+
+test("CC-13 a reopened order completes with its adjustment history and channel intact; dropping the history is refused", async () => {
+    const past = Object.assign(order(LINES()), { orderChannel: "Shop", adjustments: [{ adjustmentId: "adj-1", reason: "return" }] });
+    let w = world(past, PRODUCTS(), BATCHES());
+    await accepted(w, w.plan());
+    w = world(past, PRODUCTS(), BATCHES());
+    const plan = w.plan();
+    const ops = JSON.parse(JSON.stringify(plan.ops));
+    orderDoc(ops).adjustments = [];
+    assert.deepEqual(await send(w.db, plan, ops), { ok: false, reason: "adjustments" });
+});
+
+test("CC-14 a repair batch quantity that is not a number is refused, not thrown on", async () => {
+    const w = world(order([line("P1", 6, 10)]), [product("P1", 6)], [batch("B1", "P1", 2, 4)]);
+    const plan = w.plan();
+    const ops = JSON.parse(JSON.stringify(plan.ops));
+    ops.find((o) => o.kind === "mutation" && o.entity === "stock_batch").after.qtyReceived = { toString: 1, valueOf: 1 };
+    assert.deepEqual(await send(w.db, plan, ops), { ok: false, reason: "batchShape" });
+});
+
+test("CC-15 an honest sale from a batch with no supplier, and an order stored without an adjustments field, pass the check", () => {
+    const b = batch("B1", "P1", 6, 4);
+    delete b.supplierId;
+    const w = world(order([line("P1", 2, 10)]), [product("P1", 6)], [b]);
+    const ops = JSON.parse(JSON.stringify(w.plan().ops));
+    const o = ops.find((x) => x.entity === "order");
+    delete o.before.adjustments;
+    assert.equal(CC.completionDenied(ops, () => b), null);
+    delete o.before;
+    assert.equal(CC.completionDenied(ops, () => b), null, "a missing before reads as no history; the engine has already compared it");
 });
 
 test("CC-11 junk never throws", () => {

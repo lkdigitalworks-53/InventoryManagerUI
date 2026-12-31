@@ -1676,7 +1676,7 @@ test("RV1: shape on the real endpoint: a changed epoch, a short ledger, a blank 
 // unless `stored` (the order as the server holds it now) is given.
 async function rbHonestSale(orderId, productId, batchId, qty, stored) {
     const line = { productId: productId, name: "RB", quantity: qty, price: 10, taxable: false, taxPercent: 0, discountType: "flat", discountValue: 0, consumption: [] };
-    const before = Object.assign({}, stored || rbOrder(orderId, RB_PROF, "pending"), { products: [line], subtotal: qty * 10, discount: 0, tax: 0, total: qty * 10 });
+    const before = Object.assign({}, stored || rbOrder(orderId, RB_PROF, "pending"), { products: [line], items: qty, subtotal: qty * 10, discount: 0, tax: 0, total: qty * 10 });
     await seed("orders/" + orderId, before);
     await seed("stock_batches/" + batchId, { batchId: batchId, productId: productId, supplierId: "", qtyReceived: 50, qtyRemaining: 50, unitCost: 4 });
     const used = [{ batchId: batchId, supplierId: "", qtyConsumed: qty, unitCost: 4 }];

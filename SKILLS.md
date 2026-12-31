@@ -5899,3 +5899,4 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 2. Run the content check after every compare-and-set and floor has passed. A stale phone must keep its retryable 409, not get a final 403.
 3. Check the ids written inside a document, not only the document id. Clients key on the inner one.
 4. Tamper one field per case, and assert the refusal reason and zero writes.
+5. Type-check every field you feed your own arithmetic. If the reader converts (`Number(x)`) and the checker does not, the two can disagree about the same stored bytes (PR #251 review, 306).
