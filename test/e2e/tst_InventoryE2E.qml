@@ -335,6 +335,45 @@ TestCase {
         compare(lastConflict, null)
     }
 
+    // P1 S2e-2: the real store sends ONE removeStock operation; the real function lowers the product and its opening batch.
+    function test_removeStock_lowers_product_and_batch_on_the_emulator() {
+        var id = _createProduct("E2E Widget Removal", "SKU-E2E-RM", 10)
+        var docPath = "tenants/" + fixture.tenantId + "/inventory/" + id
+        _pollEmulatorDoc(docPath, id, function(d) { return d !== null }, 5000, "product doc never appeared before the removal")
+        var batches = StockBatchStore.forProduct(id)
+        compare(batches.length, 1, "adding a product with stock creates its opening batch")
+        var batchId = batches[0].batchId
+
+        var done = false, okResult = false, refusalText = ""
+        var wasOnline = AuthService.isOnline, wasRole = AuthStore.role
+        var savedAuth = { idToken: AuthStore.idToken, uid: AuthStore.uid, tenantId: AuthStore.tenantId }
+        AuthService.isOnline = true          // same wipe-and-restore as _createProduct
+        AuthStore.idToken = savedAuth.idToken
+        AuthStore.uid = savedAuth.uid
+        AuthStore.tenantId = savedAuth.tenantId
+        AuthStore.role = "owner"
+        StockBatchStore.loadingMore = false
+        StockBatchStore.hasMore = false      // this file never pages the collection; the one batch is already local
+        try {
+            InventoryStore.removeStock(id, "theft", 3, "e2e missing", function(ok, queued, refusal) {
+                done = true; okResult = ok && !queued; refusalText = refusal || ""
+            })
+            tryVerify(function() { return done }, 8000, "removeStock callback never fired")
+        } finally {
+            AuthService.isOnline = wasOnline
+            AuthStore.role = wasRole
+        }
+        verify(okResult, "removeStock was refused or left pending: " + refusalText)
+        compare(InventoryStore.getById(id).stock, 7)
+
+        var doc = _pollEmulatorDoc(docPath, id, function(d) { return d !== null && Number(d.fields.stock.integerValue) === 7 },
+                                   8000, "removed stock never reached the emulator")
+        compare(Number(doc.fields.stock.integerValue), 7)
+        _pollEmulatorDoc("tenants/" + fixture.tenantId + "/stock_batches/" + batchId, batchId, function(d) {
+            return d !== null && Number(d.fields.qtyRemaining.integerValue) === 7
+        }, 8000, "the opening batch was not drained")
+    }
+
     function test_deleteProduct_removes_from_emulator() {
         var id = _createProduct("E2E Widget Delete", "SKU-E2E-3", 3)
         var docPath = "tenants/" + fixture.tenantId + "/inventory/" + id
