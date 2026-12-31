@@ -1,39 +1,18 @@
-# CHECKPOINT: RA2b-2 (write shapes: supplier, stock, completion contents), started 2026-12-31
+# CHECKPOINT: P1 S2e-2a (server `removeStock` operation), session of 2026-12-31
 
-**Branch:** `feat/2026-12-31-ra2b2-write-shapes` (started on `main` @ `7b942b3`; rebased onto `352b37b`, #248 RV1 merged). One PR.
-**Ask:** next role-access slice: check done / open / next, design, settle open questions with the owner, implement, document out-of-scope findings, push often, done/next at the end. Caveman FULL, ponytail, `/ponytail-review` on the diff, robustness first.
-**Rules (owner):** branch work; push without asking; do not build or run the app; no Qt install (CI runs QML); commit messages carry `lkdwtaher@gmail.com`.
-**Previous checkpoint:** `docs/superpowers/specs/2026-12-31-pr247-merged-prev-CHECKPOINT.md`.
-**Resume:** clone, check out the branch, read this file and "RA2b-2 design" in `docs/superpowers/specs/2026-11-29-role-access-audit-design.md`. Do the first unchecked step.
+**Branch:** `feat/2026-12-31-p1-s2e2a-remove-stock-server-op` (base `main` @ `1a69645`, PR #246 merged).
+**Rules (owner):** branch work; push without asking; no build/run; no Qt install (CI runs QML); every commit message ends `(committer taher.lkdw@gmail.com)`.
+**Previous checkpoint:** `docs/superpowers/specs/2026-12-31-pr246-merged-prev-CHECKPOINT.md`.
+**Design:** `docs/superpowers/specs/2026-12-31-p1-s2e2-stock-removal-design.md`.
+**Skills used:** brainstorming, ponytail, qt-qml, qt-ui-design.
 
-## Status of the arc
-Done: RA0, RA1a, RA1b, RA1b-2, RA2a, RA2b-1 (#247). Open: **RA2b-2 (this)**, RA2c (`provisionMember` takes `staffId`: 229, 231, 233; read scope), RA3 (role logins), RA4 (button pass, two-device plan).
+**Other open work (do not duplicate):** #247 RA2b-1 (edits `rolePolicy.js`), #248 RV1 `reopenOrder` (edits `operationLogic.js` OP_TYPES, `rolePolicy.js`, `FailureCause.js`; claims KNOWN-ISSUES 289-293 and Skill 214, so it renumbers on merge).
 
 ## Steps
-- [x] 1. Read design, code, phone write paths.
-- [x] 2. Design written.
-- [x] 3. Owner answers on the two open questions.
-- [x] 4. Server: stock and supplier write shape (255, 256, 261).
-- [x] 5. Server: completion contents (297).
-- [x] 6. Phone: per-line sale money in `buildSaleDocs`.
-- [x] 7. Docs, test plan, KNOWN-ISSUES, Skill.
-- [x] 8. ponytail-review of the diff, PR #251, CI green on `aeb26ac` (Functions, QML, Rules, E2E).
-
-Owner rulings (2026-12-31): Q-RB-6 "match screens", Q-RB-7 "full check".
-Diff review found one hole (repair batch could pose as a real batch): fixed, test CC-12.
-Server tests 2995/2995. QML, rules, emulator E2E: CI only. App not built or run.
-
-## Next
-1. Nothing open in this slice.
-2. Owner: review, `firebase deploy --only functions`, 15-step device test in the test plan.
-3. Then RA2c, RA3, RA4.
-
-## Review sweep of #251 (2026-12-31, second session)
-- [x] R1. Lint + read server diff, trace against phone payloads.
-- [x] R2. Probe suspected holes with node scripts.
-- [x] R3. Fix + tests, docs.
-- [x] R4. Pushed `a201123`; CI green (Functions, QML, Rules, E2E).
-Found and fixed (KNOWN-ISSUES 312); 313, 314 open. Server tests 2998/2998. Deploy functions together with the new app build.
-
-## Rebase onto #248 (2027-01-01)
-Conflicts: this checkpoint kept (main's RV1 one archived as `docs/superpowers/specs/2026-12-31-pr248-merged-prev-CHECKPOINT.md`); e2e tests, SKILLS, index and KNOWN-ISSUES keep both sides. Mine renumbered: issues 303-308 are now 309-314, Skill 218 is now 219.
+- [x] 1. Read status. Next P1 slice = S2e-2 pickers (recommended in PR #246's checkpoint).
+- [x] 2. Design S2e-2, slice into 2a server / 2b client pure / 2c UI / 2d F2.
+- [ ] 3. Server: op type, shape check, batch ownership check, role gate, loss-kind doors closed.
+- [ ] 4. Client mirror: `FailureCause.js` code `invalid-removal`.
+- [ ] 5. Tests (unit, handler, parity, monkey, mutants, e2e in CI).
+- [ ] 6. Docs: test plan, KNOWN-ISSUES, SKILLS, AGENTS, README, ATOMIC-OPERATIONS-STATUS.
+- [ ] 7. Open PR, read CI.
