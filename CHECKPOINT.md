@@ -13,5 +13,8 @@
 - [x] 6. PR #248. CI on `1312a09`: 6802/6802 (QML 3595, Functions 2938, Rules 129, E2E 140).
 
 ## Next
-1. Owner: review the PR; answer Q-RV-1 (offline/conflict) and Q-RV-3 (reason on reopen), design section 6.
-2. RV2 `ReopenPlan.js` (pure, Node tests against this server code; fixes KNOWN-ISSUES 290-292). Then RV3 wire.
+Owner answered 2026-12-31: Q-RV-1 refuse offline and on conflict; Q-RV-3 typed reason required (server rule added to this PR).
+1. Owner: review and merge PR #248, deploy functions, run the test plan's device steps.
+2. **RV2 (not started)** `qml/helper/ReopenPlan.js`, pure and dormant, Node tests against this server code. Input includes the
+   typed reason (row `note`, `reason: "reopened"`). Fixes KNOWN-ISSUES 290-292. Start from `qml/helper/AdjustPlan.js`.
+3. RV3 wire: reason field in the dialog, refuse offline, delete `_reverseCompletedOrder`, replace guard RV-18.

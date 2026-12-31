@@ -1428,7 +1428,8 @@ function reopenOp(requestId, txId) {
         { kind: "delta", entity: "inventory", entityId: "opE2E-rv-prd", deltas: { stock: 2 }, floors: {}, clamps: {},
           movements: [{ kind: "sales_return", qty: 2, reason: "Order reopened - order " + RV_ORDER }] },
         { kind: "mutation", entity: "transaction", entityId: txId, action: "create", before: null,
-          after: { txId: txId, kind: "return", orderId: RV_ORDER, productId: "opE2E-rv-prd", quantity: -2, total: -100 } },
+          after: { txId: txId, kind: "return", orderId: RV_ORDER, productId: "opE2E-rv-prd", quantity: -2, total: -100,
+            reason: "reopened", note: "Completed by mistake" } },
         { kind: "mutation", entity: "order", entityId: RV_ORDER, action: "update", before: rvOrderDoc(), after: after }
     ] };
 }
@@ -1470,14 +1471,16 @@ test("RV1: a second phone reopening the same order is 409 conflict and writes no
     } finally { await wipeReopen(); }
 });
 
-test("RV1: shape on the real endpoint: a changed epoch and a short ledger are 400 invalid-reopen; staff is 403; nothing written", async () => {
+test("RV1: shape on the real endpoint: a changed epoch, a short ledger and a blank reason are 400 invalid-reopen; staff is 403; nothing written", async () => {
     try {
         await seedReopen();
         const epoch = reopenOp("reopenOrder:opE2E-rv4", "opE2E-rv-tx1");
         epoch.ops[3].after.completionEpoch = 0;
         const short = reopenOp("reopenOrder:opE2E-rv5", "opE2E-rv-tx1");
         short.ops[2].after.quantity = -1;
-        for (const [body, index] of [[epoch, 3], [short, 3]]) {
+        const noReason = reopenOp("reopenOrder:opE2E-rv7", "opE2E-rv-tx1");
+        noReason.ops[2].after.note = "  ";
+        for (const [body, index] of [[epoch, 3], [short, 3], [noReason, 2]]) {
             const r = await post(body);
             assert.equal(r.status, 400, JSON.stringify(r.body));
             assert.deepEqual([r.body.error, r.body.opIndex], ["invalid-reopen", index]);

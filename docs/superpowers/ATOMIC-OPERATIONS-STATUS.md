@@ -290,5 +290,5 @@ grep -rn "ActivityLog.record(" qml --include=*.qml | grep -v ActivityLog.qml | w
 - #243 (outbox ordering) merged, deployed, device tested.
 - **Built (branch `feat/2026-12-30-rv1-reopen-order-server-op`):** opType `reopenOrder`, `checkReopenOrder`, `adjustOrders` gate, `invalid-reopen` classified in `FailureCause`. Design `specs/2026-12-30-reopen-order-atomic-operation-design.md`, test plan `test-plans/2026-12-30-rv1-reopen-order-server-test-plan.md`, Skill 214, KNOWN-ISSUES 289-293.
 - **Gap lines:** G1 six op types on the server, five on the client. `_reverseCompletedOrder` still open until RV3.
-- **Next (arc order):** RV2 (pure `ReopenPlan.js`; owner answers Q-RV-1 and Q-RV-3 first), RV3 (wire, delete `_reverseCompletedOrder`), RV4 device pass, then `completeImportedOrder`, step 4 (import chunking). AO4 and AP4 device passes are the owner's.
+- **Next (arc order):** RV2 (pure `ReopenPlan.js`; owner answered 2026-12-31: refuse offline and on conflict, typed reason required, sent as row `note`), RV3 (wire, delete `_reverseCompletedOrder`), RV4 device pass, then `completeImportedOrder`, step 4 (import chunking). AO4 and AP4 device passes are the owner's.
 - **Deploy:** functions can ship any time (dormant); RV3 needs them first.

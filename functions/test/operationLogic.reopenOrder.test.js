@@ -29,7 +29,8 @@ const stockDelta = (id, n, over) => Object.assign({ kind: "delta", entity: "inve
 const repair = (id, after) => ({ kind: "mutation", entity: "stock_batch", entityId: id, action: "create", before: null,
     after: Object.assign({ batchId: id, productId: "PRD-001", qtyReceived: 1, qtyRemaining: 1, unitCost: 0 }, after || {}) });
 const tx = (id, qty, over) => ({ kind: "mutation", entity: "transaction", entityId: id, action: "create", before: null,
-    after: Object.assign({ txId: id, kind: "return", orderId: ORDER, productId: "PRD-001", quantity: -qty, total: -50 * qty }, over || {}) });
+    after: Object.assign({ txId: id, kind: "return", orderId: ORDER, productId: "PRD-001", quantity: -qty, total: -50 * qty,
+        reason: "reopened", note: "Completed by mistake" }, over || {}) });
 const orderOp = (before, after, over) => Object.assign({ kind: "mutation", entity: "order", entityId: ORDER, action: "update",
     before: before || orderBefore(), after: after || orderAfter(before || orderBefore()) }, over || {});
 const reopenOps = () => [batchDelta("BAT-1", 2), stockDelta("PRD-001", 2), tx("tx-r1", 2), orderOp()];
@@ -214,9 +215,21 @@ test("RV-12 MONKEY: 3000 corrupted requests never throw, and whatever is accepte
         const held = (order[0].before.products || []).reduce((s, l) => s + Math.max(0, l.quantity !== undefined && l.quantity !== null ? l.quantity : (l.qty || 0)), 0);
         const back = v.ops.filter((o) => o.entity === "transaction").reduce((s, o) => s - o.after.quantity, 0);
         assert.ok(Math.abs(held - back) < 1e-6, "case " + i + " ledger " + held + " " + back);
+        for (const o of v.ops) if (o.entity === "transaction") assert.ok(o.after.reason === "reopened" && o.after.note.trim().length >= 3, "case " + i);
         for (const o of v.ops) if (o.kind === "delta") assert.ok(Object.values(o.deltas).every((n) => n > 0 && n <= held), "case " + i);
     }
     assert.ok(ok > 30, "the harness accepts some harmless corruptions: " + ok);
+});
+
+test("RV-19 every return row is marked \"reopened\" (the history label) and carries the typed reason in note (Q-RV-3)", () => {
+    const rows = (over) => [tx("tx-r1", 2, over), orderOp()];
+    for (const note of [undefined, null, "", "   ", "ab", " a b ", "\u200b\u200b\u200b\u200b", 12345, ["typed"], "x".repeat(501)])
+        refused(rows({ note }), 0, "note " + JSON.stringify(note));
+    for (const reason of [undefined, "", "Reopened", "return", "Completed by mistake"])
+        refused(rows({ reason }), 0, "reason " + reason);
+    for (const note of ["abc", "गलती से", "x".repeat(500)])
+        accepted(rows({ note }), "note length " + note.length);
+    refused([tx("a", 1), tx("b", 1, { note: "" }), orderOp()], 1, "the second row too");
 });
 
 // ------------------------------------------------------------------ apply: one transaction

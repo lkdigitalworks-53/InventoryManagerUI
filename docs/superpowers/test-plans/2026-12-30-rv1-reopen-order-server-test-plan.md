@@ -1,12 +1,14 @@
 # Test plan: RV1, the `reopenOrder` operation (server only, dormant)
 
 Branch `feat/2026-12-30-rv1-reopen-order-server-op`. Design: `specs/2026-12-30-reopen-order-atomic-operation-design.md`. Standard format (Skill 49).
-Honesty note: no screen and no rule changes. Node tests were RUN in the sandbox (functions 2917 -> 2938, all green; `operationLogic.js` 100% lines and functions). The 3 emulator cases are syntax-checked only; CI is the oracle. Nothing was built or run on a device.
+Honesty note: no screen and no rule changes. Node tests were RUN in the sandbox (functions 2917 -> 2939, all green; `operationLogic.js` 100% lines and functions). The 3 emulator cases are syntax-checked only; CI is the oracle. Nothing was built or run on a device.
 
 ## 1. Unit tests (`functions/test/operationLogic.reopenOrder.test.js`)
 - RV-01..03 accepted: op type and namespace; to pending / processing; deleted product; repair batch; duplicate lines; line with no productId; fractions; no lines left; legacy `qty`; order with no epoch or history.
 - RV-04..11 refused: foreign ops; status, id, epoch, history; lineage left; bad order op and unreadable lines; ledger short, long, doubled or foreign; wrong ledger shape; stock down, zero, over, clamped, wrong movement kind, split over the limit; batch down, over, clamped; bad repair batch.
-- 33 hand mutants of `checkReopenOrder`, all killed (the first round left 3 alive: 2 became tests, 1 was dead code and was deleted).
+- 37 hand mutants of `checkReopenOrder`, all killed (the first round left 3 alive: 2 became tests, 1 was dead code and was deleted).
+
+- RV-19 (Q-RV-3): row `reason` must be `reopened`; `note` required, 3 to 500 visible characters, invisible text refused.
 
 ## 2. Functional (same file, real `applyOperation` on the strict fake DB)
 RV-13 happy path with movement row; RV-14 replay; RV-15 second phone 409, nothing written; RV-16 all-or-nothing (completion still queued, missing batch, taken ledger id, lying movement); RV-17 stale reopen after a re-completion.
@@ -22,7 +24,7 @@ RV-18 dormancy guard; updated pins (`OP_TYPES`, `OP_TYPE_CAPABILITY`, failure-co
 Unchanged (the Admin SDK write skips them).
 
 ## 6. E2E (`test/e2e/recordOperation.e2e.test.js`, CI only)
-+3: happy path with replay; second phone 409 and nothing written; changed epoch and short ledger 400, staff 403.
++3: happy path with replay; second phone 409 and nothing written; changed epoch, short ledger and blank reason 400, staff 403.
 
 ## 7. On-device (after merge; functions deploy only, NO app build)
 Prerequisites: P1 owner signed in on the dev tenant. P2 Firestore console open on `tenants/<t>`.

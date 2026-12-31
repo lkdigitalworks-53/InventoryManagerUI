@@ -27,7 +27,8 @@ Allowed ops, nothing else (no mint, no feed row, no delete):
 - exactly one `order` **update**: `before.status == "completed"`, `after.status` in `pending`, `processing`; `after.orderId` = id;
   `completionEpoch` unchanged (else a re-completion reuses `completeOrder:<id>:<epoch>`, is answered as a replay and moves
   no stock); `adjustments[]` unchanged; `after.products` an array whose lines carry no `consumption`.
-- `transaction` creates, kind `return`, `quantity < 0`, naming this order and itself. **Per product, the returned units
+- `transaction` creates, kind `return`, `quantity < 0`, naming this order and itself, with `reason == "reopened"` (the
+  history view shows "Reversed" from it) and the typed reason in `note` (3 to 500 visible characters, Q-RV-3). **Per product, the returned units
   equal the units on the `before` lines**, so the reports net to zero. Lines with no productId count under `""`.
 - `inventory` deltas: `stock > 0`, movements all `sales_return`, per product at most the units on the order
   (less is legal: a deleted product is not restocked).
@@ -49,8 +50,13 @@ write endpoints refuse the same transition (RA2b, KNOWN-ISSUES 183).
   repair batch for units `consumption` does not cover. Must run in Node against this server code.
 - **RV3** wire `onUpdateOrder`, `OperationKeys.reopenOrderKey`, hold guards, delete `_reverseCompletedOrder`, QML tests.
 
-## 6. Owner questions (needed before RV2 / RV3, RV1 does not depend on them)
-- Q-RV-1 offline / conflict: recommend same as adjust (refuse offline, refuse on conflict).
-- ~~Q-RV-2~~ closed by reading the code: `OrderDetailDialog` already refuses line edits saved together with a status change
-  on a completed order (`_detailsKey` includes the status). RV2 keeps that: the plan is built from the stored lines.
-- Q-RV-3 require a typed reason for reopen: today none. Recommend yes, on every return row (audit trail).
+## 6. Owner answers (2026-12-31)
+- **Q-RV-1: refuse both.** No reopen offline; a conflict is refused, never re-planned behind the user's back (RV3).
+- **Q-RV-3: typed reason required.** Server enforces it on every return row (above). RV2 takes it as planner input,
+  RV3 adds the field to the dialog.
+- ~~Q-RV-2~~ closed by reading the code: `OrderDetailDialog` already refuses line edits saved together with a status
+  change on a completed order (`_detailsKey` includes the status). RV2 builds the plan from the stored lines.
+
+**Limit:** a completed order with no units left (everything returned) has no return row, so its reopen stores no typed
+reason. Nothing financial is reversed there. An order-level field was not added: a field the client's normaliser drops
+would make every later compare-and-set on that order fail.

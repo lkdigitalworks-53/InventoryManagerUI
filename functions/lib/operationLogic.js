@@ -347,7 +347,7 @@ function checkAdjustOrder(ops) {
 // reopen and a reopen of an unconfirmed completion are both 409):
 //   - ONE `order` update, `completed` -> pending/processing; id, completionEpoch (a lower one would make the next completion a
 //     REPLAY that moves no stock) and adjustments[] unchanged; no batch lineage left on any line.
-//   - `return` ledger creates that reverse EXACTLY the units on the `before` lines, per product.
+//   - `return` ledger creates that reverse EXACTLY the units on the `before` lines, per product; reason "reopened", typed reason in `note`.
 //   - `inventory` stock only up, by `sales_return`, per product at most the order's units (a deleted product is not restocked).
 //   - `stock_batch` only up (delta or repair create), all together at most the order's units. No clamps, nothing else.
 function checkReopenOrder(ops) {
@@ -392,6 +392,9 @@ function checkReopenOrder(ops) {
             if (o.action !== "create" || o.before !== null || !isObject(t) || t.txId !== o.entityId || t.orderId !== ord.entityId
                 || t.kind !== "return" || typeof t.quantity !== "number" || !(t.quantity < 0)
                 || (t.productId !== undefined && typeof t.productId !== "string")) return bad(i);
+            // Q-RV-3: `reason` stays the marker the history view reads; the person's typed reason is `note`
+            if (t.reason !== "reopened" || typeof t.note !== "string" || t.note.length > MovementLogic.MAX_REASON
+                || MovementLogic.visibleLength(t.note) < MovementLogic.MIN_REASON_LENGTH) return bad(i);
             returned.set(t.productId || "", (returned.get(t.productId || "") || 0) - t.quantity);
         } else if (o.entity === "inventory") {
             const n = credit(o, "stock");
