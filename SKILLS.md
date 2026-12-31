@@ -5885,5 +5885,7 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 2. Bound every credit by it (per product, and in total), and require the ledger to reverse it exactly.
 3. Pin every field another idempotency key is built from (`completionEpoch`). A reset key turns the next real action into a replay that changes nothing.
 4. A check that only some callers need (a deleted product is not restocked) is `<=`, not `==`; write down what that leaves unverified.
+5. `[].every(...)` is `true`. The validators turn "no movements sent" into `[]`, so require `length > 0` before `every`.
+6. A refusal test asserts the error code and op index. RV-10 sent `movements: []`, was refused by an older generic rule, and hid that an omitted list was accepted.
 
 **The check:** `cd functions && node --test test/operationLogic.reopenOrder.test.js`.

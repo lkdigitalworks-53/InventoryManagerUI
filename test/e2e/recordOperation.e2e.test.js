@@ -1604,7 +1604,8 @@ function reopenOp(requestId, txId) {
     ] };
 }
 async function wipeReopen() {
-    for (const id of ["opE2E-rv-tx1", "opE2E-rv-tx2"]) await db.doc(T + "transactions/" + id).delete();
+    for (const id of ["transactions/opE2E-rv-tx1", "transactions/opE2E-rv-tx2", "orders/" + RV_ORDER,
+                      "inventory/opE2E-rv-prd", "stock_batches/opE2E-rv-bat"]) await db.doc(T + id).delete();
     for (const coll of ["audit_log", "stock_movements"])
         for (const ref of await db.collection(T + coll).listDocuments()) if (ref.id.startsWith("reopenOrder:opE2E")) await ref.delete();
 }
@@ -1641,7 +1642,7 @@ test("RV1: a second phone reopening the same order is 409 conflict and writes no
     } finally { await wipeReopen(); }
 });
 
-test("RV1: shape on the real endpoint: a changed epoch, a short ledger and a blank reason are 400 invalid-reopen; staff is 403; nothing written", async () => {
+test("RV1: shape on the real endpoint: a changed epoch, a short ledger, a blank reason and a missing movement are 400 invalid-reopen; staff is 403; nothing written", async () => {
     try {
         await seedReopen();
         const epoch = reopenOp("reopenOrder:opE2E-rv4", "opE2E-rv-tx1");
@@ -1650,7 +1651,9 @@ test("RV1: shape on the real endpoint: a changed epoch, a short ledger and a bla
         short.ops[2].after.quantity = -1;
         const noReason = reopenOp("reopenOrder:opE2E-rv7", "opE2E-rv-tx1");
         noReason.ops[2].after.note = "  ";
-        for (const [body, index] of [[epoch, 3], [short, 3], [noReason, 2]]) {
+        const noMovement = reopenOp("reopenOrder:opE2E-rv8", "opE2E-rv-tx1");
+        delete noMovement.ops[1].movements;
+        for (const [body, index] of [[epoch, 3], [short, 3], [noReason, 2], [noMovement, 1]]) {
             const r = await post(body);
             assert.equal(r.status, 400, JSON.stringify(r.body));
             assert.deepEqual([r.body.error, r.body.opIndex], ["invalid-reopen", index]);

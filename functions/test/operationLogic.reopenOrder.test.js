@@ -85,12 +85,10 @@ test("RV-04 only order, ledger, stock and batch: no second order, mint, supplier
     refused([stockDelta("PRD-001", 2), tx("tx-r1", 2)], 0, "no order");
     for (const [what, op] of [["supplier", { kind: "mutation", entity: "supplier", entityId: "SUP-1", action: "create", before: null, after: { id: "SUP-1" } }],
                               ["staff", { kind: "mutation", entity: "staff", entityId: "S1", action: "delete", before: {}, after: null }],
-                              ["whole inventory", { kind: "mutation", entity: "inventory", entityId: "PRD-001", action: "update", before: {}, after: { stock: 99 } }]]) {
-        const v = check(reopenOps().concat([op]));
-        assert.equal(v.ok, false, what);
-    }
+                              ["whole inventory", { kind: "mutation", entity: "inventory", entityId: "PRD-001", action: "update", before: {}, after: { stock: 99 } }]])
+        refused(reopenOps().concat([op]), 4, what);
     const act = { kind: "mutation", entity: "activity", entityId: "act-1", action: "create", before: null, after: {} };
-    assert.equal(check(reopenOps().concat([act])).ok, false, "feed row");
+    refused(reopenOps().concat([act]), 4, "feed row", "unsupported-entity");
 });
 
 test("RV-05 the order goes completed -> pending or processing and keeps its id, epoch and adjustment history", () => {
@@ -147,23 +145,21 @@ test("RV-09 a ledger row is an append of a return naming this order and itself",
 
 test("RV-10 stock only goes UP, by sales_return, never above what the order held", () => {
     const rows = [tx("tx-r1", 2), orderOp()];
-    for (const [what, op] of [
-        ["down", stockDelta("PRD-001", -1, { floors: { stock: 0 } })],
-        ["zero", stockDelta("PRD-001", 0, { movements: [{ kind: "sales_return", qty: 1, reason: "r" }, { kind: "sales_return", qty: -1, reason: "r" }] })],
+    const noRows = (n, over) => { const op = stockDelta("PRD-001", n, over); delete op.movements; return op; };
+    const mv = (...list) => ({ movements: list.map(([kind, qty]) => ({ kind, qty, reason: "because" })) });
+    for (const [what, op, code] of [
+        ["down", stockDelta("PRD-001", -1, Object.assign({ floors: { stock: 0 } }, mv(["sale", -1])))],
+        ["zero", stockDelta("PRD-001", 0, mv(["sales_return", 1], ["adjustment", -1]))],
         ["over", stockDelta("PRD-001", 3)],
         ["product not on the order", stockDelta("PRD-002", 1)],
-        ["no movements", stockDelta("PRD-001", 2, { movements: [] })],
-        ["other field", { kind: "delta", entity: "inventory", entityId: "PRD-001", deltas: { price: 1 }, floors: {}, clamps: {} }],
+        ["empty movements", stockDelta("PRD-001", 2, { movements: [] }), "invalid-movements"],
+        ["other field", noRows(1, { deltas: { price: 1 } })],
         ["two fields", stockDelta("PRD-001", 2, { deltas: { stock: 2, price: 1 } })],
-        ["clamp", stockDelta("PRD-001", 2, { clamps: { stock: 500 } })]]) {
-        const v = check([op].concat(rows));
-        assert.equal(v.ok, false, what);
-        assert.equal(v.opIndex, 0, what + " " + JSON.stringify(v));
-    }
-    for (const kind of ["adjustment", "receipt", "write_off"]) {
-        const v = check([stockDelta("PRD-001", 2, { movements: [{ kind, qty: 2, reason: "because" }] })].concat(rows));
-        assert.equal(v.ok, false, kind);
-    }
+        ["clamp", stockDelta("PRD-001", 2, { clamps: { stock: 500 } })],
+        ["adjustment row", stockDelta("PRD-001", 2, mv(["adjustment", 2]))],
+        ["receipt row", stockDelta("PRD-001", 2, mv(["receipt", 2]))],
+        ["write_off mixed in", stockDelta("PRD-001", 2, mv(["sales_return", 3], ["write_off", -1]))]])
+        refused([op].concat(rows), 0, what, code);
     refused([stockDelta("PRD-001", 1), stockDelta("PRD-001", 1), stockDelta("PRD-001", 1)].concat(rows), 2, "split ops cannot exceed the order");
 });
 
@@ -217,6 +213,8 @@ test("RV-12 MONKEY: 3000 corrupted requests never throw, and whatever is accepte
         assert.ok(Math.abs(held - back) < 1e-6, "case " + i + " ledger " + held + " " + back);
         for (const o of v.ops) if (o.entity === "transaction") assert.ok(o.after.reason === "reopened" && o.after.note.trim().length >= 3, "case " + i);
         for (const o of v.ops) if (o.kind === "delta") assert.ok(Object.values(o.deltas).every((n) => n > 0 && n <= held), "case " + i);
+        for (const o of v.ops) if (o.entity === "inventory")
+            assert.ok(o.movements.length > 0 && o.movements.every((m) => m.kind === "sales_return"), "case " + i + " movements " + JSON.stringify(o.movements));
     }
     assert.ok(ok > 30, "the harness accepts some harmless corruptions: " + ok);
 });
@@ -230,6 +228,34 @@ test("RV-19 every return row is marked \"reopened\" (the history label) and carr
     for (const note of ["abc", "गलती से", "x".repeat(500)])
         accepted(rows({ note }), "note length " + note.length);
     refused([tx("a", 1), tx("b", 1, { note: "" }), orderOp()], 1, "the second row too");
+});
+
+// PR #248 review: without `movements` the engine derives the ledger row itself, and for this op type that row is `adjustment`
+test("RV-20 a stock credit must name its sales_return movement: omitted, null or undefined is refused", () => {
+    for (const movements of [undefined, null]) {
+        const op = stockDelta("PRD-001", 2, { movements });
+        refused([op, tx("tx-r1", 2), orderOp()], 0, "movements " + movements);
+    }
+    const omitted = stockDelta("PRD-001", 2);
+    delete omitted.movements;
+    refused([batchDelta("BAT-1", 2), omitted, tx("tx-r1", 2), orderOp()], 1, "omitted");
+});
+
+test("RV-21 no mint of any counter rides along", () => {
+    for (const counter of ["order", "product", "supplier", "stock_batch"]) {
+        const mint = { kind: "mint", counter, bind: "x" };
+        refused([mint, tx("tx-r1", 2, { note: "because {{x}}" }), orderOp()], 0, counter);
+    }
+});
+
+test("RV-22 repair batches are bounded per product, not only in total", () => {
+    const two = orderBefore({ products: [line(), line({ productId: "PRD-002", quantity: 3 })] });
+    const rows = [tx("a", 2), tx("b", 3, { productId: "PRD-002" }), orderOp(two)];
+    accepted([repair("R1", { qtyRemaining: 2 }), repair("R2", { productId: "PRD-002", qtyRemaining: 3 })].concat(rows), "each at its own units");
+    refused([repair("R1", { qtyRemaining: 3 })].concat(rows), 0, "one repair over its product");
+    refused([repair("R1", { qtyRemaining: 2 }), repair("R2", { qtyRemaining: 1 })].concat(rows), 1, "two repairs of one product");
+    const frac = orderBefore({ products: [line({ quantity: 0.3 })] });   // 0.1 + 0.2 is a hair ABOVE 0.3
+    accepted([repair("R1", { qtyRemaining: 0.1 }), repair("R2", { qtyRemaining: 0.2 }), tx("a", 0.3), orderOp(frac)], "float noise");
 });
 
 // ------------------------------------------------------------------ apply: one transaction

@@ -348,8 +348,10 @@ function checkAdjustOrder(ops) {
 //   - ONE `order` update, `completed` -> pending/processing; id, completionEpoch (a lower one would make the next completion a
 //     REPLAY that moves no stock) and adjustments[] unchanged; no batch lineage left on any line.
 //   - `return` ledger creates that reverse EXACTLY the units on the `before` lines, per product; reason "reopened", typed reason in `note`.
-//   - `inventory` stock only up, by `sales_return`, per product at most the order's units (a deleted product is not restocked).
-//   - `stock_batch` only up (delta or repair create), all together at most the order's units. No clamps, nothing else.
+//   - `inventory` stock only up, per product at most the order's units (a deleted product is not restocked). The movements are
+//     named and all `sales_return`: without them applyOperation would derive an `adjustment` row (PR #248 review).
+//   - `stock_batch` only up (delta or repair create), all together at most the order's units, and repair creates also per
+//     product (a delta does not name its product here). No clamps, nothing else.
 function checkReopenOrder(ops) {
     const bad = (index) => ({ ok: false, status: 400, error: "invalid-reopen", opIndex: index });
     const eps = MovementLogic.EPSILON;
@@ -382,7 +384,7 @@ function checkReopenOrder(ops) {
     // the single positive change of `field`, or 0 when the op is anything else
     const credit = (o, field) => (o.kind === "delta" && Object.keys(o.deltas).length === 1 && o.deltas[field] > 0
         && !has(o.clamps, field) ? o.deltas[field] : 0);
-    const returned = new Map(), restocked = new Map();
+    const returned = new Map(), restocked = new Map(), repaired = new Map();
     let batched = 0;
     for (let i = 0; i < ops.length; i++) {
         const o = ops[i];
@@ -398,7 +400,8 @@ function checkReopenOrder(ops) {
             returned.set(t.productId || "", (returned.get(t.productId || "") || 0) - t.quantity);
         } else if (o.entity === "inventory") {
             const n = credit(o, "stock");
-            if (!n || !Array.isArray(o.movements) || !o.movements.every((m) => m.kind === "sales_return")) return bad(i);
+            // a validated delta always has the array (empty when the client sent none), and `every` on an empty one is true
+            if (!n || o.movements.length === 0 || !o.movements.every((m) => m.kind === "sales_return")) return bad(i);
             restocked.set(o.entityId, (restocked.get(o.entityId) || 0) + n);
             if (restocked.get(o.entityId) > (held.get(o.entityId) || 0) + eps) return bad(i);
         } else if (o.entity === "stock_batch") {
@@ -408,6 +411,8 @@ function checkReopenOrder(ops) {
                 if (o.action !== "create" || o.before !== null || !isObject(d) || d.batchId !== o.entityId || !d.productId
                     || !held.has(d.productId) || typeof d.qtyRemaining !== "number") return bad(i);
                 n = d.qtyRemaining;
+                repaired.set(d.productId, (repaired.get(d.productId) || 0) + n);
+                if (repaired.get(d.productId) > held.get(d.productId) + eps) return bad(i);
             }
             batched += n;
             if (!(n > 0) || batched > total + eps) return bad(i);

@@ -294,7 +294,8 @@ TestCase {
                      "invalid-movement-reason", "movement-reason-required", "movements-not-supported", "movements-require-inventory",
                      "movements-require-stock-delta",
                      "invalid-kind-hint", "kind-hint-with-movements", "kind-hint-not-supported",
-                     "invalid-adjustment"]   // AO1 shape check (PR #225 sweep)
+                     "invalid-adjustment",   // AO1 shape check (PR #225 sweep)
+                     "invalid-reopen"]       // RV1 shape check (PR #248 review)
         return codes.map(function(c) { return { tag: c, code: c } })
     }
 

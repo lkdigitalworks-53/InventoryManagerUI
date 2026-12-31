@@ -193,7 +193,8 @@ test("SRP-17 the operation types: addProduct needs manageInventory, restock need
     for (const role of ROLES) {
         assert.equal(SRV.operationDenied(role, "addProduct", none), role === "owner" || role === "admin" ? null : "manageInventory", role);
         assert.equal(SRV.operationDenied(role, "restock", none), role === "staff" ? "restock" : null, role);
-        assert.equal(SRV.operationDenied(role, "adjustOrder", "reopenOrder", none), role === "staff" ? "adjustOrders" : null, role);
+        assert.equal(SRV.operationDenied(role, "adjustOrder", none), role === "staff" ? "adjustOrders" : null, role);
+        assert.equal(SRV.operationDenied(role, "reopenOrder", none), role === "staff" ? "adjustOrders" : null, role);
         assert.equal(SRV.operationDenied(role, "completeOrder", none), role === "staff" ? "orderOp" : null, role);   // RA2b-1: a staff completion carries exactly one order op
         assert.equal(SRV.operationDenied(role, "createOrder", none), null, role);
     }

@@ -8,6 +8,9 @@ Honesty note: no screen and no rule changes. Node tests were RUN in the sandbox 
 - RV-04..11 refused: foreign ops; status, id, epoch, history; lineage left; bad order op and unreadable lines; ledger short, long, doubled or foreign; wrong ledger shape; stock down, zero, over, clamped, wrong movement kind, split over the limit; batch down, over, clamped; bad repair batch.
 - 37 hand mutants of `checkReopenOrder`, all killed (the first round left 3 alive: 2 became tests, 1 was dead code and was deleted).
 
+- RV-20..22 (PR #248 review): a stock credit without movements (omitted, null, undefined) refused; no mint of any counter; repair batches bounded per product, float noise accepted.
+- RV-04 and RV-10 now assert the exact error code and op index; RV-12 also checks movement kinds; SRP-17 now really asserts `reopenOrder`; `tst_FailureCause` has `invalid-reopen` (CI).
+- 6 hand mutants of the review fixes, all killed.
 - RV-19 (Q-RV-3): row `reason` must be `reopened`; `note` required, 3 to 500 visible characters, invisible text refused.
 
 ## 2. Functional (same file, real `applyOperation` on the strict fake DB)
@@ -24,7 +27,7 @@ RV-18 dormancy guard; updated pins (`OP_TYPES`, `OP_TYPE_CAPABILITY`, failure-co
 Unchanged (the Admin SDK write skips them).
 
 ## 6. E2E (`test/e2e/recordOperation.e2e.test.js`, CI only)
-+3: happy path with replay; second phone 409 and nothing written; changed epoch, short ledger and blank reason 400, staff 403.
++3: happy path with replay; second phone 409 and nothing written; changed epoch, short ledger, blank reason and missing movement 400, staff 403. Cleanup now removes the seeded order, product and batch.
 
 ## 7. On-device (after merge; functions deploy only, NO app build)
 Prerequisites: P1 owner signed in on the dev tenant. P2 Firestore console open on `tenants/<t>`.
@@ -52,3 +55,4 @@ The app's use of `reopenOrder`, its offline and conflict wording.
 ## 8. CI result
 PR #248 @ `1312a09`: all green, 6802/6802 (QML 3595, Functions 2938, Rules 129, E2E 140 including the three new cases).
 After merging `main` (`ac9e4da`): 6915/6915 (QML 3636, Functions 3003, Rules 129, E2E 147).
+After the review fixes: Functions 3006/3006 run in the sandbox (`node --test`, Node 22; CI uses its own version). QML and emulator results: see the PR checks.

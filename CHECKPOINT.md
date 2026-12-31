@@ -26,5 +26,8 @@ Scope: `origin/main...27ae169`. No `.qml` in the diff (one `.js` change), so the
 - [x] R2. Findings: (A) inventory delta WITHOUT `movements` accepted, ledger gets `adjustment` (reproduced on the fake DB);
   (B) SRP-17 passes "reopenOrder" as the ops argument, so it asserts nothing about reopen; (C) repair batches not bounded per
   product; (D) weak asserts (RV-04, RV-10, RV-12), no mint test, no QML case for `invalid-reopen`; (E) e2e wipe leaves docs.
-- [ ] R3. Tests first (red), then fix A and C, then B, D, E.
-- [ ] R4. Docs (design, test plan, Skill, KNOWN-ISSUES), push, read CI.
+- [x] R3. Tests first (RV-12, 20, 22 red), fixed A and C, then B, D, E. `node --test` 3006/3006, 6/6 new mutants killed.
+- [x] R4. Docs (design, test plan, Skill 218 rules 5-6, KNOWN-ISSUES 307-308, STATUS, AGENTS), pushed.
+- [ ] R5. CI green on the pushed head.
+
+Owner decisions open: (1) KNOWN-ISSUES 308, fix before RV3? (2) pin reopened lines to the old lines? Recommended: no.

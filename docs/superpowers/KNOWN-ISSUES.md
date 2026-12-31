@@ -1528,3 +1528,6 @@ Parity kept on purpose (design section 7): 204 (refund rate from the newest sale
 306. **OPEN, MEDIUM: reopen credits stock only for a product in the local cache.** `creditStockNoBatch` returns silently otherwise, while the `return` row is still written. RV2 must refuse a half-loaded store.
 
 Also open for reopen: the single-record endpoints still accept `completed` -> `pending` with no reversal from owner, admin and manager (RA2b-1, PR #247, blocks it for staff only), and `reopenOrder` does not verify money or that stock is credited (same class as 181).
+
+307. **FIXED in the PR #248 review. Was: `reopenOrder` accepted a stock credit with no `movements`**, and the server then wrote an `adjustment` ledger row instead of `sales_return` (reproduced on the fake DB). Never reachable from the app (dormant). Also tightened: repair batches are bounded per product.
+308. **OPEN, LOW: a `stock_batch` delta is not tied to a product.** `reopenOrder` and `adjustOrder` bound the units but do not check that the batch belongs to a product on the order. A buggy or modified owner / admin / manager client could credit another product's batch (they can already do so with `recordDelta`). Fix: check the stored batch's `productId` in `applyOperation`.

@@ -30,10 +30,10 @@ Allowed ops, nothing else (no mint, no feed row, no delete):
 - `transaction` creates, kind `return`, `quantity < 0`, naming this order and itself, with `reason == "reopened"` (the
   history view shows "Reversed" from it) and the typed reason in `note` (3 to 500 visible characters, Q-RV-3). **Per product, the returned units
   equal the units on the `before` lines**, so the reports net to zero. Lines with no productId count under `""`.
-- `inventory` deltas: `stock > 0`, movements all `sales_return`, per product at most the units on the order
+- `inventory` deltas: `stock > 0`, at least one movement and all `sales_return` (none named = the engine would derive `adjustment`), per product at most the units on the order
   (less is legal: a deleted product is not restocked).
 - `stock_batch`: `qtyRemaining > 0` delta, or a repair-batch create with `qtyRemaining > 0` for a product on the order.
-  All batch credit together at most the units on the order.
+  All batch credit together at most the units on the order; repair creates also at most that product's units.
 - no clamps.
 
 Gate: `adjustOrders` (owner, admin, manager), same as today's client check. New code `invalid-reopen` = app bug.
@@ -41,7 +41,7 @@ Compare-and-set on the order gives: second reopen 409; reopen of an order whose 
 Quantities in `before` can be trusted because `before` must equal the stored doc.
 
 ## 4. Not verified by the server
-Money on the return rows (same limit as adjustments, KNOWN-ISSUES 181). Which batch gets which units. That stock is
+Money on the return rows (same limit as adjustments, KNOWN-ISSUES 181). Which batch a batch DELTA goes to (KNOWN-ISSUES 308). That stock is
 credited at all (a deleted product is legal, and the validator cannot tell it from a forgotten op). That the other
 write endpoints refuse the same transition (RA2b, KNOWN-ISSUES 183).
 
