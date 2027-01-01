@@ -302,6 +302,7 @@ grep -rn "ActivityLog.record(" qml --include=*.qml | grep -v ActivityLog.qml | w
 ## 33. Update 2027-01-01 (step 3, RV2: the reopen planner, pure and dormant)
 - #248 (RV1) merged, deployed, device tested. #251 (RA2b-2) merged.
 - **Built (branch `feat/2027-01-01-rv2-reopen-plan`, PR #252):** `qml/helper/ReopenPlan.js` (`build`, `reflect`), reopen key and ids. Return-row money is negated from the ledger, per product, with a `ledger-mismatch` refusal (design section 7.3). Test plan `test-plans/2027-01-01-rv2-reopen-plan-test-plan.md`, Skill 223, KNOWN-ISSUES 324-327.
+- PR #252 review: rebased on #250; return rows now take channel and staff from the sale row; KNOWN-ISSUES 328-330 added (328 needs an owner decision before RV3).
 - KNOWN-ISSUES 304-306 are handled in the planner; they stay open for users until RV3 wires it.
 - **Next (arc order):** RV3 (wire: reason field, refuse offline, refusal texts, delete `_reverseCompletedOrder`, notes in design 7.6), RV4 device pass, then `completeImportedOrder`, step 4 (import chunking). AO4 and AP4 device passes are the owner's.
 - **Deploy:** nothing to deploy for RV2. RV3 needs the RV1 functions (deployed).

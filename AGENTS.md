@@ -1124,6 +1124,7 @@ env.
 ## Reopen planner (RV2, 2027-01-01, pure, dormant)
 - `qml/helper/ReopenPlan.js`: `build(input)` -> `{ ok, ops, orderAfter, txDocs, notRestocked, legacyMoney, predicted }` | `{ ok: false, reason }`; `reflect(results)` reads the server's answer. Design section 7 (7.6 = RV3 notes). Nothing imports it (guard RV-18).
 - Return-row money = negated ledger sums per product (Skill 223), NOT a recompute of the lines. Do not "simplify" it back.
+- Return rows take channel and staff from the newest sale row, not the order (H-9, H-10).
 - Shares `AdjustPlan.readResults`, `_stampedCategory`, `_writeBudget`, `_hasBraces`, and `StockMovements.visibleLength`. A change there changes reopen too.
 
 ## Reopen order operation (RV1, 2026-12-30, server only, dormant)

@@ -75,7 +75,9 @@ reads the server's answer. No screen or `DataModel` change.
 - **Batches:** one delta per known batch; a repair batch for a missing batch or units no lineage covers.
 - **Stock:** one delta per product, movement `sales_return`.
 - **Deleted product** (complete stores, not in inventory) **and name-only line:** no batch, no stock; name in `notRestocked`.
-- **Return rows:** one per line, `reason "reopened"`, typed reason in `note`, `consumption` = the negated lineage.
+- **Return rows:** one per line, `reason "reopened"`, typed reason in `note`, `consumption` = the negated lineage. Channel and
+  staff come from the product's newest sale row (both can be edited on a completed order); with no sale row, from the order.
+  Mixed channels under one product stay a limit (KNOWN-ISSUES 330).
 - **Order:** new status, header `changes`, consumption cleared, totals recomputed from the lines (a pending order has no
   "booked" ledger totals), `updatedAt`. `completionEpoch` and `adjustments[]` untouched.
 
@@ -110,6 +112,9 @@ remaining lines, so the order still nets to zero. If no line holds units, there 
 - Every refusal in 7.4 needs a plain message (`FailureCause.forReopenOrder`), and `notRestocked` names shown.
 - `stockComplete` = `InventoryStore.listComplete && !StockBatchStore.hasMore`; `ledgerComplete` = `!TransactionStore.hasMore`.
 - Add the reason field, refuse offline (Q-RV-1), delete `_reverseCompletedOrder`, turn guard RV-18 into a wiring guard.
+- A queued reopen must join every hold (SKILLS Skill 222): order edit, complete, delete, product delete and edit, and the
+  feed and pickers if they draw its result. `removeStock` landed after RV2 was written: decide both directions.
+- Decide KNOWN-ISSUES 328 (older orders that `ledger-mismatch` for ever) before deleting the old path.
 
 ### 7.7 Owner decisions (2027-01-01)
 - **Q-RV2-1:** return-row money comes from the ledger (7.3 option B, as built).

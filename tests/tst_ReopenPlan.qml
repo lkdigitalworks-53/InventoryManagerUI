@@ -83,6 +83,17 @@ TestCase {
         compare(p.txDocs[0].tax, -4.5)
     }
 
+    function test_returnRowsFollowTheSale() {
+        var ledger = _ledger()
+        for (var i = 0; i < ledger.length; ++i) { ledger[i].orderChannel = "Shop"; ledger[i].staffId = "S-9" }
+        var p = RP.build(_input({ ledger: ledger }))     // the order itself now says Online / S-1
+        compare(p.txDocs[0].orderChannel, "Shop")
+        compare(p.txDocs[1].staffId, "S-9")
+        var legacy = RP.build(_input({ ledger: [] }))
+        compare(legacy.txDocs[0].orderChannel, "Online")
+        compare(legacy.txDocs[0].staffId, "S-1")
+    }
+
     function test_missingBatchAndDeletedProduct() {
         var input = _input()
         input.batches["PRD-001"] = [{ batchId: "B1", qtyRemaining: 4 }]

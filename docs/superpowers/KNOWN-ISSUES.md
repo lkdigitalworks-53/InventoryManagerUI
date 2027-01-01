@@ -1562,3 +1562,9 @@ Also open for reopen: the single-record endpoints still accept `completed` -> `p
 326. **OPEN, LOW (RV2 review): a repair batch is created with `unitCost` 0 although the lineage knows the cost.** `AdjustPlan` and `ReopenPlan`. Units restored this way show too much profit when sold again.
 
 327. **OPEN, unassessed (seen on push, 2027-01-01): GitHub Dependabot reports 22 vulnerabilities on the default branch (3 critical, 10 high).** Needs its own slice.
+
+328. **OPEN, MEDIUM, owner decision before RV3 (RV2 review, reproduced): an order with no `sale` rows (older data) that was later exchanged or had units added cannot be reopened by `ReopenPlan`.** The added units have a sale row, the original ones do not, so the unit check answers `ledger-mismatch` for ever. The old path can reopen it. Refusing writes nothing wrong, but RV3 deletes the old path.
+
+329. **OPEN, LOW (older than RV2, reproduced): returning EVERY unit of an order through the edit can leave money on the ledger.** `AdjustPlan` prices a return from the line's stored tax rate, but exchanged units were sold at the product's current rate. Probe: 5 % line, 2 units added at 18 %, all returned: 5.20 tax stays. A later reopen writes no row (no units left), and the next completion's edits add it to the order total. Fix in `AdjustPlan` returns (negate the ledger, as `ReopenPlan` does).
+
+330. **OPEN, LOW (older than RV2, RV2 review): channel and staff edited on a completed order split the reports.** `AdjustPlan` and `_reverseCompletedOrder` stamp return rows with the order's CURRENT channel and staff, so the return lands in another channel or person than the sale. `ReopenPlan` reads the newest sale row (fixed in the PR #252 review). It still cannot split one product whose rows sit under two channels (edit the channel, then add units), and `price_adjust` rows keep the channel they were written under.
