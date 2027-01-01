@@ -2,7 +2,7 @@
 
 **Branch:** `fix/2027-01-01-s2e2-review-fixes` (PR #254). **Previous checkpoint:** `docs/superpowers/specs/2027-01-01-pr252-merged-prev-CHECKPOINT.md`.
 **Resume:** clone, checkout the branch, read this file, do the first unchecked step.
-**Rules (owner):** branch work; push without asking; commits carry allibaas52@gmail.com; no app build, no Qt install.
+**Rules (owner):** branch work; push without asking; commits carry taher.lkdw@gmail.com; no app build, no Qt install.
 
 - [x] 1. Review of `origin/main...8ff0910`, inline, no parallel agents.
 - [x] 2. Findings: (E) Edit Product kept the stock it opened with, so a Save after a removal (or sale, restock) landed put the
@@ -23,4 +23,4 @@ Owner: review and merge #254, then deploy functions, then the app build. Later: 
 - [x] 10. Replayed onto `main`; merge commit flattened (old tip `7f6a36a`). Commits by taher.lkdw@gmail.com.
 - [x] 11. `main` took KNOWN-ISSUES 331-337 and Skills 224-225: this PR is now 338-344 and Skills 226-227.
 - [x] 12. `main`'s #253 checkpoint kept at `docs/superpowers/specs/2027-01-01-pr253-merged-prev-CHECKPOINT.md`.
-- [ ] 13. CI on the rebased head.
+- [x] 13. CI green on `5cd1eaf` (QML, Functions, Rules, E2E); PR mergeable clean.
