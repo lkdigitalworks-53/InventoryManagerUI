@@ -109,4 +109,35 @@ TestCase {
         StaffStore.hasMore = true
         compare(StaffStore.unlinkAppUid("S-1", "uid-1").ok, true)
     }
+
+    // ── RA2c: atomic Change, server-stamped link ──
+    function test_relink_queues_one_staffLink_operation_for_both_profiles() {
+        StaffStore.staff = [_member({ appUid: "uid-1" }), _member({ staffId: "S-2", name: "Bea" })]
+        const r = StaffStore.relinkAppUid("uid-1", "S-2")
+        compare(r.ok, true)
+        compare(StaffStore.findByAppUid("uid-1"), "S-2")
+        compare("appUid" in StaffStore.staff[0], false)
+        compare(OutboxStore.items.length, 1)
+        compare(OutboxStore.items[0].opType, "staffLink")
+        compare(OutboxStore.items[0].ops.length, 2)
+        compare(OutboxStore.items[0].ops[0].before.appUid, "uid-1")
+        compare(OutboxStore.items[0].ops[1].after.appUid, "uid-1")
+        verify(OutboxStore.hasPendingForEntity("staff", "S-1") && OutboxStore.hasPendingForEntity("staff", "S-2"))
+    }
+
+    function test_relink_refusal_or_same_profile_queues_nothing() {
+        StaffStore.staff = [_member({ appUid: "uid-1" }), _member({ staffId: "S-2", name: "Bea", appUid: "uid-2" })]
+        compare(StaffStore.relinkAppUid("uid-1", "S-2").reason, "profile-taken")
+        compare(StaffStore.relinkAppUid("uid-9", "S-2").reason, "not-linked")
+        compare(StaffStore.relinkAppUid("uid-1", "S-1").already, true)
+        compare(OutboxStore.items.length, 0)
+    }
+
+    function test_adopt_sets_the_link_without_a_write() {
+        StaffStore.staff = [_member()]
+        StaffStore.adoptAppUid("S-404", "uid-1")
+        StaffStore.adoptAppUid("S-1", "uid-1")
+        compare(StaffStore.findByAppUid("uid-1"), "S-1")
+        compare(OutboxStore.items.length, 0)
+    }
 }

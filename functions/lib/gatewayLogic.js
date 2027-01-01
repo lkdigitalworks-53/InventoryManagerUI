@@ -8,6 +8,7 @@
 // Extracted from functions/index.js's exports.recordMutation (behavior-
 // preserving refactor — see docs/superpowers/plans/2026-07-11-p0-gateway-fast-follow.md).
 
+const StaffLinkRule = require("./staffLinkRule");
 const { isCascadeEntityDelete, buildMarker, isReservedAuditId } = require("./photoCleanup");
 
 // P0 scope. `entity` -> collection name under the tenant root.
@@ -251,6 +252,14 @@ async function applyMutation(db, params) {
         if (!_deepEqual(current, params.before)) {
             console.log("[gatewayLogic]: applyMutation conflict, before: ", JSON.stringify(params.before));
             console.log("[gatewayLogic]: applyMutation conflict, current: ", JSON.stringify(current));
+            return { ok: false, status: 409, conflict: true, current: current };
+        }
+
+        // RA2c: one login per profile. Answered as the ordinary conflict (D-RC-2): every shipped phone already reconciles it.
+        if (params.entity === "staff" && await StaffLinkRule.linkViolation(
+                [{ staffId: params.entityId, before: current, after: params.action === "delete" ? null : params.after }],
+                StaffLinkRule.holdersIn(db, txn, params.tenantId)) !== null) {
+            console.log("[gatewayLogic]: applyMutation refused, staff link taken:", params.entityId);
             return { ok: false, status: 409, conflict: true, current: current };
         }
 

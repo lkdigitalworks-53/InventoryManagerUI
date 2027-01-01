@@ -714,6 +714,11 @@ Item {
                 if (removalFailure.length > 0 && dispatcher && typeof dispatcher.errorOccurred === "function")
                     dispatcher.errorOccurred("inventory", removalFailure)
             }
+            else if (opType === "staffLink") {
+                var linkFailure = StaffStore.onStaffLinkRejected(rejection)
+                if (linkFailure.length > 0 && dispatcher && typeof dispatcher.errorOccurred === "function")
+                    dispatcher.errorOccurred("staff", linkFailure)
+            }
             else if (opType === "adjustOrder") {
                 var adjustFailure = dataModel._onAdjustRejected(requestId, rejection)
                 if (adjustFailure.length > 0 && dispatcher && typeof dispatcher.errorOccurred === "function")

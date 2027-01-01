@@ -94,7 +94,7 @@ test.after(async () => {
     for (const p of createdPaths) await db.doc(p).delete();
     const audits = await db.collection(T + "audit_log").listDocuments();
     for (const ref of audits) {
-        if (ref.id.startsWith("completeOrder:opE2E") || ref.id.startsWith("completeOrder:authE2E") || ref.id.startsWith("bcE2E-") || ref.id.startsWith("cascade~bcE2E-") || ref.id.startsWith("authE2E-") || ref.id.startsWith("removeStock:opE2E")) await ref.delete();
+        if (ref.id.startsWith("completeOrder:opE2E") || ref.id.startsWith("staffLink:opE2E") || ref.id.startsWith("opE2E-sl") || ref.id.startsWith("provision~") || ref.id.startsWith("completeOrder:authE2E") || ref.id.startsWith("bcE2E-") || ref.id.startsWith("cascade~bcE2E-") || ref.id.startsWith("authE2E-") || ref.id.startsWith("removeStock:opE2E")) await ref.delete();
     }
     for (const ref of await db.collection(T + "stock_batches").listDocuments()) if (ref.id.startsWith("bcE2E-")) await ref.delete();
     for (const ref of await db.collection(T + "pending_cleanup").listDocuments()) if (ref.id.startsWith("bcE2E-")) await ref.delete();
@@ -489,7 +489,8 @@ test("S2f-7 the owner naming their own uid cannot re-role themselves -> 409, own
 
 test("S2f-7 a SUSPENDED member is not re-activated by an invite -> 409, status stays suspended", async () => {
     await withMemberDoc((ref, original) => ref.set(Object.assign({}, original, { status: "suspended" })), async () => {
-        const res = await provision({ uid: fixture.secondUid, role: "staff" });
+        // RA2c: staff needs a profile. The member refusal comes first, so the profile is never looked at.
+        const res = await provision({ uid: fixture.secondUid, role: "staff", staffId: "opE2E-none" });
         assert.equal(res.status, 409, JSON.stringify(res.body));
         assert.equal((await read(MEMBER_REL(fixture.secondUid))).status, "suspended");
     });
@@ -499,8 +500,10 @@ test("S2f-7 a brand-new Auth account is added; an exact repeat answers 200 and k
     const email = "prov-e2e-" + Date.now() + "@example.com";
     const auth = getAuth(app);
     let uid = null;
+    await seed("staff/opE2E-prov", { staffId: "opE2E-prov", name: "Prov E2E" });
+    const invite = { email: email, password: "s3cret-pass", displayName: "Prov E2E", role: "staff", staffId: "opE2E-prov" };
     try {
-        const first = await provision({ email: email, password: "s3cret-pass", displayName: "Prov E2E", role: "staff" });
+        const first = await provision(invite);
         assert.equal(first.status, 200, JSON.stringify(first.body));
         assert.equal(first.body.created, true);
         uid = first.body.uid;
@@ -510,8 +513,9 @@ test("S2f-7 a brand-new Auth account is added; an exact repeat answers 200 and k
         assert.equal(stored.role, "staff");
         assert.equal(stored.status, "active");
         assert.equal(stored.invitedBy, fixture.uid);
+        assert.equal((await read("staff/opE2E-prov")).appUid, uid, "RA2c: stamped in the member's own transaction");
 
-        const again = await provision({ email: email, password: "s3cret-pass", displayName: "Prov E2E", role: "staff" });
+        const again = await provision(invite);
         assert.equal(again.status, 200, JSON.stringify(again.body));
         assert.equal(again.body.created, false);
         assert.deepEqual(await read(MEMBER_REL(uid)), stored, "the repeat must not rewrite the member doc");
@@ -1828,4 +1832,30 @@ test("RA2b-2: a staff token cannot create, rename or delete a supplier, and cann
     } finally {
         for (const rel of ["suppliers/opE2E-r2-sup", "stock_batches/opE2E-r2-bat2"]) await db.doc(T + rel).delete().catch(() => {});
     }
+});
+
+// RA2c: one login on one staff profile, on real Firestore (the holder lookup is a query inside the transaction).
+test("staffLink moves a login atomically, and no write path can put it on a second profile", async () => {
+    const prof = (id, appUid) => Object.assign({ staffId: id, name: id }, appUid ? { appUid: appUid } : {});
+    const linkOp = (id, before, after) => ({ kind: "mutation", entity: "staff", entityId: id, action: "update", before: before, after: after });
+    const link = (key, ops) => post({ requestId: "staffLink:opE2E-" + key, opType: "staffLink", ops: ops, clientTimestamp: "2027-01-01T00:00:00.000Z" });
+    await seed("staff/opE2E-s1", prof("opE2E-s1", "opE2E-login"));
+    await seed("staff/opE2E-s2", prof("opE2E-s2"));
+    await seed("staff/opE2E-s3", prof("opE2E-s3"));
+
+    const moved = await link("move", [linkOp("opE2E-s1", prof("opE2E-s1", "opE2E-login"), prof("opE2E-s1")),
+        linkOp("opE2E-s2", prof("opE2E-s2"), prof("opE2E-s2", "opE2E-login"))]);
+    assert.equal(moved.status, 200, JSON.stringify(moved.body));
+    assert.equal((await read("staff/opE2E-s1")).appUid, undefined);
+    assert.equal((await read("staff/opE2E-s2")).appUid, "opE2E-login");
+
+    const second = await link("second", [linkOp("opE2E-s3", prof("opE2E-s3"), prof("opE2E-s3", "opE2E-login"))]);
+    assert.equal(second.status, 409);
+    assert.equal(second.body.error, "staff-link-taken");
+
+    const single = await post({ requestId: "opE2E-sl-single", entity: "staff", entityId: "opE2E-s3", action: "update",
+        before: prof("opE2E-s3"), after: prof("opE2E-s3", "opE2E-login"), clientTimestamp: "2027-01-01T00:00:00.000Z" }, null, "/recordMutation");
+    assert.equal(single.status, 409);
+    assert.equal(single.body.conflict, true);
+    assert.equal((await read("staff/opE2E-s3")).appUid, undefined);
 });

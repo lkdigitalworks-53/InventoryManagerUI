@@ -168,6 +168,7 @@ test("RB-13 every reason the new rules answer with is listed in RB_REASONS (the 
     seen.add(RP.orderWriteDenied("staff", own, { entity: "order", action: "update", before: Object.assign(ord("S-1", "pending"), { orderId: "A" }), after: Object.assign(ord("S-1", "pending"), { orderId: "B" }) }, "mutation"));
     seen.add(RP.operationDenied("staff", "completeOrder", [], own));
     seen.add(RP.writeDenied("staff", { kind: "delta", entity: "inventory", deltas: { stock: -1 } }));
+    seen.add(RP.batchDenied("owner", "staff", [{ before: {}, after: { appUid: "u1" } }]));
     for (const name of seen) assert.ok(RP.RB_REASONS.includes(name), name);
     for (const name of RP.RB_REASONS) assert.ok(seen.has(name), name + " is reachable");
 });

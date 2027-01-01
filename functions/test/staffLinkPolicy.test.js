@@ -187,7 +187,7 @@ function inviteCtx(over) {
         AuthStore: Object.assign({ isAuthenticated: true, uid: "owner-uid", canInviteMembers: true, tenantId: "t1", role: "owner" }, over && over.auth),
         StaffStore: Object.assign({
             staff: ROSTER(), listComplete: true,
-            linkAppUid: (sid, uid) => { calls.link.push([sid, uid]); return { ok: true }; }
+            adoptAppUid: (sid, uid) => { calls.link.push([sid, uid]); }
         }, over && over.store),
         StaffLinkPolicy: P,
         Gateway: { provisionMember: (body, cb) => { calls.provision.push(body); ctx._cb = cb; if (over && over.reply) cb(over.reply.ok, over.reply.data); } },
@@ -225,12 +225,13 @@ test("INV-03 a staff invite while the staff list is still loading is refused", (
     assert.equal(c.calls.provision.length, 0);
 });
 
-test("INV-04 a staff invite with a free profile provisions once, then links that profile to that uid", () => {
+test("INV-04 a staff invite names the profile in the request, then mirrors the server's link locally", () => {
     const c = inviteCtx({ reply: { ok: true, data: { ok: true } } });
     c.inviteMemberToCurrentTenant("u1", "a@b.c", "Asha", "staff", "STF-001");
     assert.equal(c.calls.provision.length, 1);
     assert.equal(c.calls.provision[0].role, "staff");
     assert.equal(c.calls.provision[0].uid, "u1");
+    assert.equal(c.calls.provision[0].staffId, "STF-001");
     assert.deepEqual(plain(c.calls.link), [["STF-001", "u1"]]);
     assert.deepEqual(plain(c.calls.ok), ["Member invited"]);
     assert.equal(c.calls.failed.length, 0);
@@ -243,20 +244,17 @@ test("INV-05 a manager or admin invite needs no profile and never links", () => 
         c.inviteMemberToCurrentTenant("u1", "", "", role, "");
         assert.equal(c.calls.provision.length, 1, role);
         assert.equal(c.calls.link.length, 0, role);
+        assert.equal(c.calls.provision[0].staffId, "", role);
         assert.deepEqual(plain(c.calls.ok), ["Member invited"], role);
     }
 });
 
-test("INV-06 if the link is refused after the member exists, say so and do not claim success", () => {
-    const c = inviteCtx({
-        reply: { ok: true, data: { ok: true } },
-        store: { linkAppUid: () => ({ ok: false, reason: "profile-taken", message: P.MESSAGES["profile-taken"] }) }
-    });
+test("INV-06 a server refusal of the link is a failed invite: nothing is linked locally, no success", () => {
+    const c = inviteCtx({ reply: { ok: false, data: { error: "staff-link-taken" } } });
     c.inviteMemberToCurrentTenant("u1", "", "", "staff", "STF-001");
+    assert.equal(c.calls.link.length, 0);
     assert.equal(c.calls.ok.length, 0);
-    assert.equal(c.calls.failed.length, 1);
-    assert.match(c.calls.failed[0], /^Member invited, but the staff profile was not linked: /);
-    assert.ok(c.calls.failed[0].includes(P.MESSAGES["profile-taken"]));
+    assert.deepEqual(plain(c.calls.failed), ["Failed to invite member: ERR(staff-link-taken)"]);
 });
 
 test("INV-07 a failed provision never attempts the link", () => {
@@ -286,6 +284,28 @@ test("INV-10 an empty role defaults to staff and so also needs a profile", () =>
     c.inviteMemberToCurrentTenant("u1", "", "", "", "");
     assert.deepEqual(plain(c.calls.authFailed), [P.NEED_PROFILE_NOTICE]);
     assert.equal(c.calls.provision.length, 0);
+});
+
+test("INV-11 with provisioning on, the invite waits for the profile's queued writes before the server judges it", () => {
+    const c = inviteCtx({ reply: { ok: true, data: { ok: true } } });
+    const order = [];
+    c.Gateway.provisioningAvailable = true;
+    c.Gateway.whenSaved = (entity, id, done) => { order.push("wait " + entity + " " + id); done(true); order.push("sent " + c.calls.provision.length); };
+    c.inviteMemberToCurrentTenant("u1", "", "", "staff", "STF-001");
+    assert.deepEqual(order, ["wait staff STF-001", "sent 1"]);
+    assert.equal(c.calls.ok.length, 1);
+});
+
+test("INV-12 a profile whose writes never land: nothing is sent and the owner is told; a non-staff invite never waits", () => {
+    const c = inviteCtx();
+    c.Gateway.provisioningAvailable = true;
+    c.Gateway.whenSaved = (entity, id, done) => done(false);
+    c.inviteMemberToCurrentTenant("u1", "", "", "staff", "STF-001");
+    assert.equal(c.calls.provision.length + c.calls.link.length + c.calls.ok.length, 0);
+    assert.deepEqual(plain(c.calls.failed), ["Failed to invite member: ERR(profile-not-saved)"]);
+    c.Gateway.whenSaved = () => assert.fail("a manager invite names no profile");
+    c.inviteMemberToCurrentTenant("u2", "", "", "manager", "");
+    assert.equal(c.calls.provision.length, 1);
 });
 
 // ── AuthService.linkMemberToStaffProfile ────────────────────────────────────────────────────────────────────────
@@ -460,18 +480,21 @@ test("WIRE-09 StaffStore.linkAppUid is the only new writer, and it checks before
     assert.equal((store.match(/\bsetAppUid\(/g) || []).length, 2, "definition + the one call inside linkAppUid");
 });
 
-test("WIRE-10 AuthService checks the invite BEFORE the network call and stamps AFTER it", () => {
+test("WIRE-10 AuthService checks the invite BEFORE the network call, names the profile, and writes no link itself", () => {
     const body = extractFunction("model/AuthService.qml", "inviteMemberToCurrentTenant");
     const pre = body.indexOf("StaffLinkPolicy.checkInvite(");
     const net = body.indexOf("Gateway.provisionMember(");
-    const post = body.indexOf("StaffStore.linkAppUid(staffId, safeUid)");
-    assert.ok(pre > 0 && pre < net && net < post);
+    assert.ok(pre > 0 && pre < net);
+    assert.ok(body.includes('staffId: link.skip ? "" : staffId'));
+    assert.ok(body.indexOf("StaffStore.adoptAppUid(staffId, safeUid)") > body.indexOf("!data.ok"), "only a successful answer mirrors the link");
+    assert.ok(!body.includes("linkAppUid("));
 });
 
-test("WIRE-11 (RA1b-2) the Add Staff path stamps through the guarded writer, never setAppUid", () => {
+test("WIRE-11 (RA2c) the Add Staff path names the profile to the server and writes no link itself", () => {
     const body = extractFunction("model/AuthService.qml", "provisionStaffCredentials");
-    assert.ok(body.includes("StaffStore.linkAppUid(staffId, data.uid)"));
-    assert.ok(!body.includes("setAppUid("));
+    assert.ok(body.includes('staffId: staffId || ""'));
+    assert.ok(body.includes('Gateway.whenSaved("staff", staffId, send)'));
+    assert.ok(!body.includes("linkAppUid(") && !body.includes("setAppUid("));
 });
 
 test("WIRE-12 the new files exist and the helper is a pragma library", () => {

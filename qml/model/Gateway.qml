@@ -1116,6 +1116,27 @@ QtObject {
         }))
     }
 
+    // RA2c: done(true) once no write for this record waits in the outbox, done(false) after awaitTimeoutMs. Polled: a
+    // write can leave the queue by ack, conflict, drop or discard, and the caller only cares that it left. Nothing is
+    // answered after clear(): the caller belonged to the signed-out account.
+    property int _clearSeq: 0
+    function whenSaved(entity, entityId, done) {
+        if (!OutboxStore.hasPendingForEntity(entity, entityId)) { done(true); return }
+        var timer = Qt.createQmlObject('import QtQuick; Timer { interval: 250; repeat: true }', root, "GatewayWhenSavedTimer")
+        var left = awaitTimeoutMs
+        var seq = _clearSeq
+        timer.triggered.connect(function() {
+            left -= timer.interval
+            var saved = !OutboxStore.hasPendingForEntity(entity, entityId)
+            if (seq === _clearSeq && !saved && left > 0) return
+            timer.stop()
+            timer.destroy()
+            if (seq === _clearSeq) done(saved)
+        })
+        timer.start()
+        drainNow()
+    }
+
     // ── Member provisioning (owner/admin only) ──────────────────────────────
     // POST a provision request to the Admin-SDK function. `payload` carries
     // { email, displayName, password?, uid?, role }. `callback(ok, data)` gets
@@ -1161,6 +1182,7 @@ QtObject {
     }
 
     function clear() {
+        _clearSeq++
         OutboxStore.clear()
         _deltaCallbacks = ({})
         // A callback registered before sign-out must never fire after it (it

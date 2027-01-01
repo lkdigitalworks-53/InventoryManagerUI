@@ -29,7 +29,7 @@ var NOUN_PLURAL = {
 var VERB = { create: "Added", update: "Edited", "delete": "Deleted" }
 
 // Operation types (Gateway.recordOperation). Unknown ones fall back below.
-var OPERATION = { completeOrder: "Order completion", restock: "Restock", addProduct: "Add product", createOrder: "New order", adjustOrder: "Order edit", removeStock: "Stock removal" }
+var OPERATION = { completeOrder: "Order completion", restock: "Restock", addProduct: "Add product", createOrder: "New order", adjustOrder: "Order edit", removeStock: "Stock removal", staffLink: "Staff profile link" }
 
 function _has(map, key) {
     return typeof key === "string" && Object.prototype.hasOwnProperty.call(map, key)
@@ -101,7 +101,9 @@ function describe(item) {
         return {
             title: _has(OPERATION, item.opType) ? OPERATION[item.opType] : "Multi-step change",
             detail: item.opType === "restock" ? _restockDetail(item.ops)
-                  : item.opType === "addProduct" ? _addProductDetail(item.ops) : _opDetail(item.ops)
+                  : item.opType === "addProduct" ? _addProductDetail(item.ops)
+                  : item.opType === "staffLink" ? _nameOf((item.ops[item.ops.length - 1] || {}).after)   // the new profile
+                  : _opDetail(item.ops)
         }
     }
 

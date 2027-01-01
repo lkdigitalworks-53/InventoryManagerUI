@@ -1,6 +1,7 @@
 "use strict";
 
 const { VALUE_KINDS } = require("./movementLogic");   // the six removal kinds (loss .. gift)
+const StaffLinkRule = require("./staffLinkRule");
 
 // THE server role table, and the rules that turn a request into "which capability does this write need".
 //
@@ -25,7 +26,7 @@ const { VALUE_KINDS } = require("./movementLogic");   // the six removal kinds (
 // RA2b-2: a role that cannot raise stock (today: staff) writes `inventory` and `stock_batch` only inside a completeOrder
 // operation, whose contents lib/completionCheck.js then judges; supplier writes need a capability.
 //
-// Still open (RA2c): the `appUid` stamp on a staff doc beyond the manageStaff gate.
+// RA2c: which login sits on which profile is lib/staffLinkRule.js's business, checked inside the write's transaction.
 
 const ROLES = Object.freeze(["owner", "admin", "manager", "staff"]);
 
@@ -79,7 +80,8 @@ const OP_TYPE_CAPABILITY = Object.freeze({
     restock: "restock",
     adjustOrder: "adjustOrders",
     reopenOrder: "adjustOrders",
-    removeStock: "manageInventory"
+    removeStock: "manageInventory",
+    staffLink: "manageStaff"
 });
 
 // A quantity as the stored number: a number, or a non-empty numeric string; anything else is NaN (no value is being written).
@@ -133,7 +135,7 @@ const DELTA_ENTITIES = Object.freeze(Object.keys(DELTA_FIELDS));
 
 // The reasons (besides a capability name, "raiseStock" and "invalid-write") the RA2b-1 rules can answer with. They only reach the
 // log: the client always sees "role-not-allowed".
-const RB_REASONS = Object.freeze(["deltaEntity", "deltaField", "quantityShape", "orderId", "sellerLink", "sellerBinding", "completedOrder", "orderOp", "orderAfter", "orderBefore", "transactionShape", "stockOutsideSale"]);
+const RB_REASONS = Object.freeze(["deltaEntity", "deltaField", "quantityShape", "orderId", "sellerLink", "sellerBinding", "completedOrder", "orderOp", "orderAfter", "orderBefore", "transactionShape", "stockOutsideSale", "staffLink"]);
 
 // Roles bound to their own orders (no `reassignSeller`) and roles kept off completed orders (no `adjustOrders`). An unknown role
 // has neither capability, so both apply: fail closed.
@@ -287,6 +289,8 @@ function batchDenied(role, entity, items) {
     if (!can(role, "importExport")) return "importExport";
     const list = Array.isArray(items) ? items : [];
     for (const it of list) {
+        // RA2c: an import never puts a login on a staff profile (the batch path has no one-login-one-profile check, and no caller).
+        if (entity === "staff" && isObject(it) && StaffLinkRule.takesLogin(it.before, it.after)) return "staffLink";
         const denied = isObject(it)
             ? writeDenied(role, Object.assign({}, it, { kind: "mutation", entity: entity }))
             : "invalid-write";

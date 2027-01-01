@@ -20,6 +20,7 @@ const {
 const { isCascadeEntityDelete } = require("./photoCleanup");
 const MovementLogic = require("./movementLogic");
 const CounterRegistry = require("./counterRegistry");
+const StaffLinkRule = require("./staffLinkRule");
 
 // 200 ops = up to 200 working-doc writes + 200 per-op audit entries + 1 marker
 // = 401 writes, against a Firestore per-transaction ceiling the repo assumes is ~500. That ceiling,
@@ -52,7 +53,8 @@ const MAX_OPS = 200;
 // "removeStock" (P1 S2e-2a, design 2026-12-31-p1-s2e2-stock-removal-design.md D1..D8): goods that left without a sale (loss, theft,
 // destroyed, written off, free sample, gift) as ONE transaction: the product's stock, its FIFO batches, the ledger row and one feed row.
 // Shape-checked (checkRemoveStock), and every drained batch must belong to the product (applyOperation).
-const OP_TYPES = ["completeOrder", "restock", "addProduct", "createOrder", "adjustOrder", "reopenOrder", "removeStock"];
+// "staffLink" (RA2c): move, set or clear the login on staff profiles, as ONE transaction. Shape-checked (checkStaffLink).
+const OP_TYPES = ["completeOrder", "restock", "addProduct", "createOrder", "adjustOrder", "reopenOrder", "removeStock", "staffLink"];
 const REOPEN_STATUSES = ["pending", "processing"];
 
 // R5b (design 2026-11-12-r5b-activity-in-operation-design.md): the feed row of a restock is written INSIDE the
@@ -242,6 +244,10 @@ function validateOperationRequest(body) {
     if (opType === "removeStock") {
         const badRemoval = checkRemoveStock(ops);
         if (badRemoval) return badRemoval;
+    }
+    if (opType === "staffLink") {
+        const badLink = checkStaffLink(ops);
+        if (badLink) return badLink;
     }
 
     // Write budget: one working doc + one audit entry per op, one marker, and
@@ -464,6 +470,27 @@ function checkRemoveStock(ops) {
         } else if (o.entity !== "activity") return bad(i);
     }
     return units === 0 || fromBatches > units + eps ? bad(0) : null;
+}
+
+// Structure of a staffLink (RA2c): one or two `staff` updates that change `appUid` and nothing else, so the operation is no
+// general-purpose staff write. Two updates are a MOVE: two different profiles, one lets go of exactly the login the other takes.
+// Whether the login is free is judged on the stored docs inside the transaction (staffLinkRule).
+function checkStaffLink(ops) {
+    const bad = (index) => ({ ok: false, status: 400, error: "invalid-staff-link", opIndex: index });
+    if (ops.length > 2) return bad(2);
+    const rest = (doc) => Object.assign({}, doc, { appUid: null });
+    const freed = [], taken = [];
+    for (let i = 0; i < ops.length; i++) {
+        const o = ops[i];
+        if (o.kind !== "mutation" || o.entity !== "staff" || o.action !== "update" || !isObject(o.before) || !isObject(o.after)
+            || !_deepEqual(rest(o.before), rest(o.after))) return bad(i);
+        const was = StaffLinkRule.isBlank(o.before.appUid) ? "" : o.before.appUid;
+        const now = StaffLinkRule.isBlank(o.after.appUid) ? "" : o.after.appUid;
+        if (typeof now !== "string" || was === now || (was !== "" && now !== "")) return bad(i);
+        if (now === "") freed.push(was); else taken.push(now);
+    }
+    if (ops.length === 2 && (ops[0].entityId === ops[1].entityId || freed.length !== 1 || freed[0] !== taken[0])) return bad(1);
+    return null;
 }
 
 // Shape rules for the one activity row an operation may create (R5b D-R5b-2/5/6; one row, product and title: PR #197
@@ -774,6 +801,13 @@ async function applyOperation(db, params) {
             // Only `reason`: the handler answers it through refuseRole, like every role refusal.
             if (reason) return { ok: false, reason: reason };
         }
+
+        // RA2c: one login per profile, judged on the stored docs plus everything this operation writes. A read, so before any write.
+        const staffAudits = audits.filter((a) => a.op.entity === "staff");
+        const taken = await StaffLinkRule.linkViolation(
+            staffAudits.map((a) => ({ staffId: a.op.entityId, before: a.before, after: a.after })),
+            StaffLinkRule.holdersIn(db, txn, params.tenantId));
+        if (taken !== null) return { ok: false, status: 409, error: "staff-link-taken", opIndex: staffAudits[taken].i };
 
         // Every op accepted: now (and only now) write.
         for (const path in state) {

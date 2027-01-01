@@ -1411,13 +1411,13 @@ Numbers 200 and 201: 189 to 199 are already used on `docs/2026-11-21-ca-question
 226. **FIXED in RA1b-2 (owner chose refuse-until-linked):** changing a login's role to staff now needs a profile, enforced in `updateMemberRole` and satisfied in Team members by link-then-role with an undo. Not atomic: see 229.
 227. **DECIDED (owner accepted 2026-12-02):** the invite is pick-only; the ruling said "pick or create". New person with an existing account: use Add staff member with their email.
 228. **FIXED in RA1b-2 (2026-12-02):** `provisionStaffCredentials` still stamps through unguarded `StaffStore.setAppUid`. The same account added twice would put one login on two profiles and `findByAppUid` returns the first. Dormant while `Gateway.provisioningAvailable` is `false`.
-229. **OPEN:** invite then link is two steps, not atomic. If the roster changes during the round trip the member exists with no link and the message says so; the Team members block then offers the link. Closing it properly needs `provisionMember` to take a `staffId` and stamp in its own transaction (RA2/RA3).
+229. **FIXED (RA2c, 2027-01-01; dormant until RA3 turns provisioning on). Was: invite then link is two steps, not atomic.** If the roster changes during the round trip the member exists with no link and the message says so; the Team members block then offers the link. Closing it properly needs `provisionMember` to take a `staffId` and stamp in its own transaction (RA2/RA3).
 230. **OPEN, found and not touched:** the Invite sheet stays open after a successful invite; Add Staff shows "Staff added" (ignoring the message) on top of the toast that carries the notice; `StaffStore.setAppUid` returns silently for an unknown id.
 231. **FIXED in RA2a (server half):** the link is a staff-doc update; the server now refuses any staff-doc write from a role without `manageStaff` (owner, admin only), so a modified client can no longer write `appUid`. (Was: enforced by the UI and `AuthService` only.)
 
 ## RA1b-2 (2026-12-02): left open on purpose (232-234)
 232. **OPEN:** a member whose roster state is "unknown" (staff list still loading) who is switched to staff takes the plain confirm, and the service then refuses with the loading text. Correct and safe, but confirm-then-refuse for a short window.
-233. **OPEN:** Change is two staff-doc writes. If the second is lost (app killed between, or a conflict from another device) the login is left UNLINKED, which is visible (red row, Orders notice) and fixed by Link to profile. Chosen over the other order, which could leave one login on two profiles. A server op that moves a link in one transaction is the real fix (RA2/RA3).
+233. **FIXED (RA2c, 2027-01-01): Change is one `staffLink` operation. Was:** Change is two staff-doc writes. If the second is lost (app killed between, or a conflict from another device) the login is left UNLINKED, which is visible (red row, Orders notice) and fixed by Link to profile. Chosen over the other order, which could leave one login on two profiles. A server op that moves a link in one transaction is the real fix (RA2/RA3).
 234. **OPEN, existing behaviour, now documented:** deleting a staff profile that still holds a login removes that login's workspace membership (`StaffStore.deleteStaff` calls `cleanupStaffAuthDocs(appUid)`). Unlink first if the login should stay. Not changed here: it is the intended cascade for "remove this person".
 
 ## PR #232 review sweep (2026-12-02): numbers 235-238
@@ -1568,3 +1568,19 @@ Also open for reopen: the single-record endpoints still accept `completed` -> `p
 329. **OPEN, LOW (older than RV2, reproduced): returning EVERY unit of an order through the edit can leave money on the ledger.** `AdjustPlan` prices a return from the line's stored tax rate, but exchanged units were sold at the product's current rate. Probe: 5 % line, 2 units added at 18 %, all returned: 5.20 tax stays. A later reopen writes no row (no units left), and the next completion's edits add it to the order total. Fix in `AdjustPlan` returns (negate the ledger, as `ReopenPlan` does).
 
 330. **OPEN, LOW (older than RV2, RV2 review): channel and staff edited on a completed order split the reports.** `AdjustPlan` and `_reverseCompletedOrder` stamp return rows with the order's CURRENT channel and staff, so the return lands in another channel or person than the sale. `ReopenPlan` reads the newest sale row (fixed in the PR #252 review). It still cannot split one product whose rows sit under two channels (edit the channel, then add units), and `price_adjust` rows keep the channel they were written under.
+
+## RA2c (2027-01-01): atomic staff link (numbers 331-337)
+
+331. **OPEN, LOW, RA3 (read from source, not run):** `provisionMember` creates the Auth account before its transaction. If the transaction then refuses the profile (`staff-not-found`, `staff-link-taken`), an account with no member doc is left. A retry with the same email reuses it. Dormant until provisioning is on.
+
+332. **OPEN, LOW, by design (D-RC-4):** making a member staff is still link-then-role (two writes). The only half state is a linked manager, which is harmless and visible.
+
+333. **OPEN, LOW (RA2c):** app builds from before RA2c send Change as two independent writes with no ordering per login. The new server refuses the link if it arrives first; the login is then left unlinked (visible, fixed with Link to profile). Update phones with the functions deploy.
+
+334. **OPEN, LOW (RA2c, by reading; the skipped re-read half is FIXED in the PR #253 review):** the re-read after a refused move also replaces other staff edits that are still queued, until the next refresh (the discard path already behaves so). The server is unchanged and the queued edits are still sent.
+
+335. **OPEN, LOW, RA3:** Add Staff with a login waits up to `awaitTimeoutMs` for the profile to reach the server, then gives up. The profile stays and there is no button to create the login for it later (Invite needs an existing user ID). RA3 should add one or say what to do.
+
+336. **OPEN, LOW (PR #253 review):** "role -> staff", Invite and Add Staff can wait up to 15 s for queued writes with nothing on screen saying so. A busy state on the members sheet would fix it; do it with RA3, which makes Invite and Add Staff reachable.
+
+337. **OPEN, LOW (older than RA2c, by reading):** `updateMemberRole` and the other member actions report "Member not found" when the read fails because the phone is offline. Say "you are offline" instead.

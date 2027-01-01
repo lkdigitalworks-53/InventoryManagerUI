@@ -94,9 +94,13 @@ function storeCtx(roster, complete) {
     const writes = [];
     const ctx = {
         staff: roster, listComplete: complete, StaffLinkPolicy: P, writes,
-        Gateway: { recordMutation: (entity, id, action, before, after) => writes.push({ entity, id, action, before: plain(before), after: plain(after) }) }
+        Gateway: {
+            recordMutation: (entity, id, action, before, after) => writes.push({ entity, id, action, before: plain(before), after: plain(after) }),
+            recordOperation: (opType, ops, opKey) => writes.push({ opType, opKey, ops: plain(ops) }),
+            _nextRequestId: () => "req-1-2"
+        }
     };
-    for (const fn of ["findIndexById", "_clone", "setAppUid", "linkAppUid", "unlinkAppUid"])
+    for (const fn of ["findIndexById", "_clone", "setAppUid", "linkAppUid", "unlinkAppUid", "relinkAppUid", "adoptAppUid"])
         vm.runInNewContext(extractFunction("model/StaffStore.qml", fn), ctx);
     return ctx;
 }
@@ -146,7 +150,7 @@ const SVC_FNS = ["_linkGuardError", "linkMemberToStaffProfile", "relinkMemberToS
 
 function svc(over) {
     over = over || {};
-    const calls = { failed: [], ok: [], events: [], fb: [], put: [], loadMembers: 0 };
+    const calls = { failed: [], ok: [], events: [], fb: [], put: [], provision: [], loadMembers: 0 };
     const store = storeCtx(over.roster || ROSTER(), over.complete === undefined ? true : over.complete);
     const origRecord = store.Gateway.recordMutation;
     store.Gateway.recordMutation = (e, id, a, b, af) => { calls.events.push((af && af.appUid ? "link " : "unlink ") + id); origRecord(e, id, a, b, af); };
@@ -154,7 +158,13 @@ function svc(over) {
         get staff() { return store.staff; },
         get listComplete() { return store.listComplete; },
         linkAppUid: (s, u) => (over.linkOverride ? over.linkOverride(store, s, u, calls) : store.linkAppUid(s, u)),
-        unlinkAppUid: (s, u) => store.unlinkAppUid(s, u)
+        unlinkAppUid: (s, u) => store.unlinkAppUid(s, u),
+        relinkAppUid: (u, s) => {
+            const r = store.relinkAppUid(u, s);
+            if (r.ok && !r.already) calls.events.push("move " + r.fromStaffId + " " + s);
+            return r;
+        },
+        adoptAppUid: (s, u) => { calls.events.push("adopt " + s); store.adoptAppUid(s, u); }
     };
     const ctx = {
         calls, store, StaffStore, StaffLinkPolicy: P,
@@ -170,19 +180,43 @@ function svc(over) {
             get: (p, cb) => { calls.fb.push(p); cb(true, over.member === undefined ? { role: "manager" } : over.member); },
             put: (p, body, cb) => { calls.put.push(plain(body)); calls.events.push("role " + body.role); cb(over.putOk !== false); }
         },
-        Gateway: { provisionMember: (body, cb) => cb(true, over.provisionReply || { ok: true, uid: "uid-new", created: true }) }
+        Gateway: {
+            provisioningAvailable: over.available === true,
+            whenSaved: (entity, id, done) => { calls.events.push("wait " + id); if (over.duringWait) over.duringWait(store, id); done(over.saved !== false); },
+            provisionMember: (body, cb) => {
+                calls.provision.push(plain(body));
+                const reply = over.provisionReply || { ok: true, uid: "uid-new", created: true };
+                cb(reply.ok !== false, reply);
+            }
+        }
     };
     for (const fn of SVC_FNS) vm.runInNewContext(extractFunction("model/AuthService.qml", fn), ctx);
     return ctx;
 }
 
-test("RL-01 a relink clears the old profile FIRST, then sets the new one, and says so", () => {
+test("RL-01 a relink is ONE staffLink operation: both profiles, before and after, changing only appUid", () => {
     const c = svc();
     c.relinkMemberToStaffProfile("uid-ravi", "STF-001");
-    assert.deepEqual(plain(c.calls.events), ["unlink STF-002", "link STF-001"]);
-    assert.equal(c.store.staff.find((p) => p.staffId === "STF-001").appUid, "uid-ravi");
-    assert.equal(c.store.staff.find((p) => p.staffId === "STF-002").appUid, undefined);
+    assert.deepEqual(plain(c.calls.events), ["move STF-002 STF-001"]);
+    assert.equal(c.store.writes.length, 1);
+    const w = c.store.writes[0];
+    assert.equal(w.opType, "staffLink");
+    assert.match(w.opKey, /^staffLink:[^\/~]+$/);
+    assert.deepEqual(w.ops.map((o) => [o.kind, o.entity, o.entityId, o.action]),
+        [["mutation", "staff", "STF-002", "update"], ["mutation", "staff", "STF-001", "update"]]);
+    assert.equal(w.ops[0].before.appUid, "uid-ravi");
+    assert.equal("appUid" in w.ops[0].after, false);
+    assert.equal("appUid" in w.ops[1].before, false);
+    assert.equal(w.ops[1].after.appUid, "uid-ravi");
     assert.deepEqual(plain(c.calls.ok), ["Login moved to the new staff profile"]);
+});
+
+test("RL-01b the server's own shape check accepts exactly what the phone sends", () => {
+    const OL = require("../lib/operationLogic");
+    const c = svc();
+    c.relinkMemberToStaffProfile("uid-ravi", "STF-001");
+    const w = c.store.writes[0];
+    assert.equal(OL.validateOperationRequest({ requestId: w.opKey, opType: w.opType, ops: w.ops }).ok, true);
 });
 
 test("RL-02 a relink onto a profile that has another login is refused and nothing is written", () => {
@@ -215,17 +249,6 @@ test("RL-05 not owner/admin, or not a member of this workspace: refused, nothing
     c.relinkMemberToStaffProfile("uid-stranger", "STF-001");
     assert.match(c.calls.failed[0], /not in this workspace/);
     assert.equal(c.calls.events.length, 0);
-});
-
-test("RL-06 if the second write is refused after the first, the OLD link is put back and the failure is shown", () => {
-    const c = svc({
-        linkOverride: (store, s, u, calls) => (s === "STF-001" ? { ok: false, reason: "uid-taken", message: P.MESSAGES["uid-taken"] } : store.linkAppUid(s, u))
-    });
-    c.relinkMemberToStaffProfile("uid-ravi", "STF-001");
-    assert.equal(c.store.staff.find((p) => p.staffId === "STF-002").appUid, "uid-ravi", "old link restored");
-    assert.equal(c.store.staff.find((p) => p.staffId === "STF-001").appUid, undefined);
-    assert.deepEqual(plain(c.calls.failed), [P.MESSAGES["uid-taken"]]);
-    assert.equal(c.calls.ok.length, 0);
 });
 
 test("RL-07 a relink while the staff list is still loading is refused", () => {
@@ -278,7 +301,7 @@ test("UL-05 unlink, then link to the same or another profile, is a clean round t
 test("MS-01 making a member staff links FIRST, then writes the role", () => {
     const c = svc();
     c.makeMemberStaff("uid-mgr", "STF-001");
-    assert.deepEqual(plain(c.calls.events), ["link STF-001", "role staff"]);
+    assert.deepEqual(plain(c.calls.events), ["link STF-001", "wait STF-001", "role staff"]);
     assert.deepEqual(plain(c.calls.ok), ["Role updated"]);
     assert.equal(c.calls.failed.length, 0);
 });
@@ -286,7 +309,7 @@ test("MS-01 making a member staff links FIRST, then writes the role", () => {
 test("MS-02 if the role write fails the link it just made is undone", () => {
     const c = svc({ putOk: false });
     c.makeMemberStaff("uid-mgr", "STF-001");
-    assert.deepEqual(plain(c.calls.events), ["link STF-001", "role staff", "unlink STF-001"]);
+    assert.deepEqual(plain(c.calls.events), ["link STF-001", "wait STF-001", "role staff", "unlink STF-001"]);
     assert.equal(c.store.staff.find((p) => p.staffId === "STF-001").appUid, undefined);
     assert.deepEqual(plain(c.calls.failed), ["Failed to update role"]);
 });
@@ -318,7 +341,7 @@ test("MS-05 not owner/admin or a stranger: nothing is linked or written", () => 
 test("MS-06 the owner's own row cannot be turned into staff (the role write is refused for an owner)", () => {
     const c = svc({ members: [{ uid: "uid-mgr", role: "owner" }], member: { role: "owner" } });
     c.makeMemberStaff("uid-mgr", "STF-001");
-    assert.deepEqual(plain(c.calls.events), ["link STF-001", "unlink STF-001"]);
+    assert.deepEqual(plain(c.calls.events), ["link STF-001", "wait STF-001", "unlink STF-001"]);
     assert.ok(c.calls.failed.includes("Owner role cannot be modified"));
 });
 
@@ -384,33 +407,43 @@ test("UR-06 a refusal never reaches the network", () => {
     assert.equal(c.calls.fb.length + c.calls.put.length, 0);
 });
 
-test("PV-01 Add Staff: a login already on another profile is NOT stamped onto the new profile, and the owner is told", () => {
+test("PV-01 Add Staff: the server refuses a login already on another profile; nothing is stamped and the owner is told", () => {
     const r = ROSTER(); r.push(prof("STF-009", "Ravi K"));
-    const c = svc({ roster: r, provisionReply: { ok: true, uid: "uid-ravi", created: false } });
+    const c = svc({ roster: r, provisionReply: { ok: false, error: "staff-link-taken" } });
     c.provisionStaffCredentials("Ravi K", "r@x.com", "secret1", "", "Sales", "staff", "STF-009");
     assert.equal(c.store.staff.find((p) => p.staffId === "STF-009").appUid, undefined);
     assert.equal(c.calls.ok.length, 0);
-    assert.match(c.calls.failed[0], /Staff credentials linked for r@x\.com, but the new staff profile was not linked: /);
-    assert.ok(c.calls.failed[0].includes(P.MESSAGES["uid-taken"]));
-    assert.ok(c.calls.failed[0].includes("Team members"));
-    assert.equal(c.calls.loadMembers, 1);
+    assert.equal(c.store.writes.length, 0);
+    assert.deepEqual(plain(c.calls.failed), ["Failed to create staff credentials: ERR(staff-link-taken)"]);
 });
 
-test("PV-02 Add Staff: a free login is stamped and reported once", () => {
+test("PV-02 Add Staff: the request names the profile, the server's link is mirrored without a write", () => {
     const r = ROSTER(); r.push(prof("STF-009", "Neha"));
     const c = svc({ roster: r });
     c.provisionStaffCredentials("Neha", "n@x.com", "secret1", "", "Sales", "staff", "STF-009");
+    assert.equal(c.calls.provision[0].staffId, "STF-009");
     assert.equal(c.store.staff.find((p) => p.staffId === "STF-009").appUid, "uid-new");
+    assert.equal(c.store.writes.length, 0);
     assert.deepEqual(plain(c.calls.ok), ["Staff credentials created for n@x.com"]);
     assert.equal(c.calls.failed.length, 0);
 });
 
-test("PV-03 Add Staff while the staff list is loading: not stamped, owner pointed at Team members", () => {
-    const r = ROSTER(); r.push(prof("STF-009", "Neha"));
-    const c = svc({ roster: r, complete: false });
-    c.provisionStaffCredentials("Neha", "n@x.com", "secret1", "", "Sales", "staff", "STF-009");
-    assert.equal(c.store.staff.find((p) => p.staffId === "STF-009").appUid, undefined);
-    assert.ok(c.calls.failed[0].includes(P.MESSAGES["roster-incomplete"]) && c.calls.failed[0].includes("Team members"));
+test("PV-03 Add Staff with provisioning on waits for the profile to be saved BEFORE it provisions; off, it does not wait", () => {
+    const on = svc({ available: true });
+    on.provisionStaffCredentials("N", "n@x.com", "secret1", "", "Sales", "staff", "STF-001");
+    assert.deepEqual(plain(on.calls.events), ["wait STF-001", "adopt STF-001"]);
+    const off = svc();
+    off.provisionStaffCredentials("N", "n@x.com", "secret1", "", "Sales", "staff", "STF-001");
+    assert.deepEqual(plain(off.calls.events), ["adopt STF-001"]);
+});
+
+test("PV-03b Add Staff whose profile never reaches the server does not provision and says why", () => {
+    const c = svc({ available: true, saved: false });
+    c.provisionStaffCredentials("N", "n@x.com", "secret1", "", "Sales", "staff", "STF-001");
+    assert.equal(c.calls.provision.length, 0);
+    assert.equal(c.calls.ok.length, 0);
+    assert.equal(c.calls.failed.length, 1);
+    assert.match(c.calls.failed[0], /delete that profile and add the person again/);
 });
 
 test("PV-04 Add Staff with no staffId or no uid in the reply still reports success and links nothing", () => {
@@ -428,6 +461,34 @@ test("PV-05 Add Staff: a failed provision never touches the roster", () => {
     c.provisionStaffCredentials("N", "n@x.com", "secret1", "", "Sales", "staff", "STF-001");
     assert.equal(c.calls.events.length, 0);
     assert.equal(c.calls.failed.length, 1);
+});
+
+test("MS-07 the server refuses the queued link: the role is NOT changed (no staff login without a profile)", () => {
+    const refuse = (store, id) => { delete store.staff.find((p) => p.staffId === id).appUid; };   // what the conflict handler does
+    const c = svc({ duringWait: refuse });
+    c.makeMemberStaff("uid-mgr", "STF-001");
+    assert.equal(c.calls.put.length + c.calls.fb.length, 0);
+    assert.deepEqual(plain(c.calls.failed), [P.ROLE_NEEDS_PROFILE_NOTICE]);
+    assert.equal(c.calls.ok.length, 0);
+});
+
+test("MS-08 the link cannot reach the server: the role is not changed, the new link is undone, and the owner is told", () => {
+    const c = svc({ saved: false });
+    c.makeMemberStaff("uid-mgr", "STF-001");
+    assert.equal(c.calls.put.length + c.calls.fb.length, 0);
+    assert.deepEqual(plain(c.calls.events), ["link STF-001", "wait STF-001", "unlink STF-001"]);
+    assert.match(c.calls.failed[0], /role was not changed/);
+});
+
+test("UR-07 the role picker waits for the held profile too; manager and admin do not wait", () => {
+    const c = svc();
+    c.updateMemberRole("uid-ravi", "staff");
+    assert.deepEqual(plain(c.calls.events), ["wait STF-002", "role staff"]);
+    for (const role of ["manager", "admin"]) {
+        const m = svc();
+        m.updateMemberRole("uid-ravi", role);
+        assert.deepEqual(plain(m.calls.events), ["role " + role]);
+    }
 });
 
 // ── source pins ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -461,9 +522,10 @@ test("WIRE-16 updateMemberRole checks the profile BEFORE any network call", () =
     assert.ok(body.indexOf("StaffLinkPolicy.linkState(") > 0 && body.indexOf("StaffLinkPolicy.linkState(") < body.indexOf("FirebaseService.get("));
 });
 
-test("WIRE-17 the write ORDER is pinned: relink clears before it sets, makeMemberStaff links before it writes the role", () => {
+test("WIRE-17 relink has no two-write path left; makeMemberStaff links before it writes the role", () => {
     const rl = extractFunction("model/AuthService.qml", "relinkMemberToStaffProfile");
-    assert.ok(rl.indexOf("StaffStore.unlinkAppUid(plan.fromStaffId, uid)") < rl.indexOf("StaffStore.linkAppUid(staffId, uid)"));
+    assert.ok(rl.includes("StaffStore.relinkAppUid(uid, staffId)"));
+    assert.ok(!/\b(linkAppUid|unlinkAppUid)\(/.test(rl));
     const ms = extractFunction("model/AuthService.qml", "makeMemberStaff");
     assert.ok(ms.indexOf("StaffStore.linkAppUid(staffId, uid)") < ms.indexOf('updateMemberRole(uid, "staff"'));
 });
@@ -476,10 +538,12 @@ test("WIRE-18 the section lists for owner/admin only, shows each row's state, an
     assert.ok(s.includes("implicitHeight: dp(48)"));
 });
 
-test("WIRE-19 the only writers of appUid in the store are the three guarded or documented ones", () => {
+test("WIRE-19 the only writers of appUid in the store are the guarded or documented ones", () => {
     const store = read("qml/model/StaffStore.qml");
-    assert.equal((store.match(/arr\[idx\]\.appUid = /g) || []).length, 1, "setAppUid only (the clone copies, it does not decide)");
+    assert.equal((store.match(/arr\[idx\]\.appUid = /g) || []).length, 2, "setAppUid, and adoptAppUid mirroring the server's own stamp");
+    assert.equal((store.match(/arr\[to\]\.appUid = /g) || []).length, 1, "relinkAppUid, after checkRelink");
     assert.equal((store.match(/delete arr\[idx\]\.appUid/g) || []).length, 1, "unlinkAppUid only");
+    assert.equal((store.match(/delete arr\[from\]\.appUid/g) || []).length, 1, "relinkAppUid");
     const calls = (re) => (read("qml/model/AuthService.qml").match(re) || []).length;
     assert.equal(calls(/StaffStore\.setAppUid\(/g), 0, "AuthService never calls the unguarded writer");
 });
