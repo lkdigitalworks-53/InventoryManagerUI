@@ -638,6 +638,8 @@ QtObject {
                 }
             }
         }
+        // channel and staff of the sale being reversed: both can be edited on a completed order
+        var booked = firstSaleEvent(order.orderId, line.productId) || order
         var doc = {
             txId: _nextId("r"),
             kind: "return",
@@ -654,8 +656,8 @@ QtObject {
             discountShare: rDisc,
             total: -(returnedQty * unitPrice),
             orderId: order.orderId || "",
-            orderChannel: order.orderChannel || "",
-            staffId: order.staffId || "",
+            orderChannel: booked.orderChannel || "",
+            staffId: booked.staffId || "",
             consumption: Array.isArray(reversedConsumption) ? reversedConsumption.slice() : [],
             reason: reason || "",
             condition: condition || "",

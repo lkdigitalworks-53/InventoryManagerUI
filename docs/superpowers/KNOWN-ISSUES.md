@@ -1567,7 +1567,7 @@ Also open for reopen: the single-record endpoints still accept `completed` -> `p
 
 329. **OPEN, LOW (older than RV2, reproduced): returning EVERY unit of an order through the edit can leave money on the ledger.** `AdjustPlan` prices a return from the line's stored tax rate, but exchanged units were sold at the product's current rate. Probe: 5 % line, 2 units added at 18 %, all returned: 5.20 tax stays. A later reopen writes no row (no units left), and the next completion's edits add it to the order total. Fix in `AdjustPlan` returns (negate the ledger, as `ReopenPlan` does).
 
-330. **OPEN, LOW (older than RV2, RV2 review): channel and staff edited on a completed order split the reports.** `AdjustPlan` and `_reverseCompletedOrder` stamp return rows with the order's CURRENT channel and staff, so the return lands in another channel or person than the sale. `ReopenPlan` reads the newest sale row (fixed in the PR #252 review). It still cannot split one product whose rows sit under two channels (edit the channel, then add units), and `price_adjust` rows keep the channel they were written under.
+330. **FIXED (`fix/2027-01-01-return-rows-channel-staff`); LOW remainder OPEN: channel and staff edited on a completed order split the reports.** Return and `price_adjust` rows (`AdjustPlan`, `ReopenPlan`, `recordReturn`) now copy the product's newest sale row. Remainder: after an edit, added units sit under the new channel, and a later return or price change of that product counts wholly under it. Rows written before the fix are not rewritten.
 
 ## RA2c (2027-01-01): atomic staff link (numbers 331-337)
 

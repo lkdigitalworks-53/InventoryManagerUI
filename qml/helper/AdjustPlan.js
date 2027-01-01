@@ -325,17 +325,21 @@ function build(input) {
                 rNet = -(rl.net * f); rTax = -(rl.tax * f); rDisc = -(rl.discountShare * f)
             }
             var rid = nextTx("r")
+            // The SALE being reversed names channel and staff (and the refund rate below): both can be edited on a
+            // completed order, and the reports must net to zero under each.
+            var sold = _firstSaleEvent(ledger, orderId, d.productId)
+            var booked = sold || order
             txDocs.push({
                 txId: rid, kind: "return", timestamp: now, date: inp.date,
                 productId: d.productId || "", productName: d.name || "",
                 category: _stampedCategory(ledger, inp.inventory, d.productId || "", orderId),
                 quantity: -d.returnedQty, unitCost: 0, unitPrice: typeof d.oldPrice === "number" ? d.oldPrice : 0,
                 net: rNet, tax: rTax, discountShare: rDisc, total: -(d.returnedQty * (typeof d.oldPrice === "number" ? d.oldPrice : 0)),
-                orderId: orderId, orderChannel: order.orderChannel || "", staffId: order.staffId || "",
+                orderId: orderId, orderChannel: booked.orderChannel || "", staffId: booked.staffId || "",
                 consumption: reversed, reason: reason, condition: condition, note: note
             })
             // refund at the ORIGINAL-sale per-unit rate, then the live allocation, then the old price (SITE 6)
-            var perUnit = OM.refundPerUnit(_firstSaleEvent(ledger, orderId, d.productId))
+            var perUnit = OM.refundPerUnit(sold)
             if (perUnit === 0) {
                 perUnit = rl && rl.qty > 0 ? (rl.net + rl.tax) / rl.qty : d.oldPrice
             }
@@ -505,12 +509,13 @@ function _priceAdjustDoc(txId, order, orderId, ledger, inventory, now, date, lin
     var rate = (typeof taxRate === "number" && taxRate > 0) ? taxRate : 0
     var taxDelta = revenueDelta * (rate / 100)
     var slices = line.productId ? OM.spreadLineDeltaBySupplier(order, line.productId, revenueDelta) : OM.spreadOrderDelta(order, revenueDelta, "supplierId", null)
+    var booked = _firstSaleEvent(ledger, orderId, line.productId) || order   // corrects the booked sale, so its channel and staff
     return {
         txId: txId, kind: "price_adjust", timestamp: now, date: date,
         productId: line.productId || "", productName: line.name || "",
         category: line.productId ? _stampedCategory(ledger, inventory, line.productId, orderId) : "",
         quantity: 0, unitCost: 0, unitPrice: -perUnitDelta, total: revenueDelta, tax: taxDelta,
-        orderId: orderId, orderChannel: order.orderChannel || "", staffId: order.staffId || "",
+        orderId: orderId, orderChannel: booked.orderChannel || "", staffId: booked.staffId || "",
         consumption: [], supplierSlices: slices, revenueDelta: revenueDelta,
         reason: reason || "modify", note: note || ""
     }

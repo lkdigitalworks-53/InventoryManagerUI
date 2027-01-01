@@ -459,6 +459,50 @@ test("B-19 the refund is a whole number of cents (the per-unit rate is (net + ta
     assert.equal(p.orderAfter.adjustments[0].refundAmount, 20.99);
 });
 
+// ---------------------------------------------------------------------------- channel and staff (KNOWN-ISSUES 330)
+
+const who = (t) => [t.kind, t.orderChannel, t.staffId];
+const moved = (w) => { Object.assign(w.order, { orderChannel: "Shop", staffId: "S-2" }); return w; };   // plain Save after completion
+
+test("CH-1 channel and staff edited on the completed order: return and price rows follow the SALE row, added units take the order", async () => {
+    const w = moved(world());
+    const p = plan(w, edit(w, (l) => { l[0].quantity = 3; l[0].price = 18; l[1].quantity = 3; l[1].discountValue = 12; }));
+    assert.equal(p.ok, true, JSON.stringify(p));
+    assert.deepEqual(p.txDocs.map(who).sort(), [["price_adjust", "Online", "S-1"], ["price_adjust", "Online", "S-1"], ["return", "Online", "S-1"], ["sale", "Shop", "S-2"]]);
+    for (const role of ["owner", "admin", "manager"]) await apply(dbOf(w), p, { actorRole: role });   // the server takes the rows as planned
+});
+
+test("CH-2 every unit returned after the edit: each channel and staff member nets to zero on its own", () => {
+    const w = moved(world());
+    const p = plan(w, edit(w, (l) => { l[0].quantity = 0; l[1].quantity = 0; }));
+    const led = p.txDocs.concat(w.ledger);
+    assert.deepEqual([...new Set(led.map((t) => t.orderChannel + "|" + t.staffId))], ["Online|S-1"]);
+    assert.equal(money(led.reduce((s, t) => s + t.net, 0)), 0);
+});
+
+test("CH-3 no sale row (older order) falls back to the order; a blank sale channel stays blank; newest sale row wins", () => {
+    const old = moved(world({ noLedger: true }));
+    assert.deepEqual(who(plan(old, edit(old, (l) => { l[0].quantity = 4; })).txDocs[0]), ["return", "Shop", "S-2"]);
+    const blank = moved(world());
+    blank.ledger = blank.ledger.map((t) => Object.assign({}, t, { orderChannel: "", staffId: undefined }));
+    assert.deepEqual(who(plan(blank, edit(blank, (l) => { l[0].quantity = 4; })).txDocs[0]), ["return", "", ""]);
+    const two = moved(world());
+    two.ledger = [Object.assign({}, two.ledger[0], { txId: "newer", orderChannel: "Phone", staffId: "S-3", quantity: 0, net: 0, tax: 0 })].concat(two.ledger);
+    assert.deepEqual(who(plan(two, edit(two, (l) => { l[0].quantity = 4; })).txDocs[0]), ["return", "Phone", "S-3"]);
+});
+
+test("CH-4 the old reopen path (TransactionStore.recordReturn) follows the sale row too, and falls back to the order", () => {
+    const w = moved(world());
+    const rows = (entries, orderId) => {
+        const pushed = [];
+        txCtx(entries, w.order, w.inventory, pushed).recordReturn(Object.assign({}, w.order, { orderId }), { productId: "PRD-001", name: "Tomato", price: 20 }, 5, [], "reopened", "restock", "");
+        return who(pushed[0]);
+    };
+    assert.deepEqual(rows(w.ledger.slice(), OID), ["return", "Online", "S-1"]);
+    assert.deepEqual(rows([], OID), ["return", "Shop", "S-2"]);
+    assert.deepEqual(rows(w.ledger.slice(), "ORD-OTHER"), ["return", "Shop", "S-2"], "another order's sale is not this order's");
+});
+
 // ---------------------------------------------------------------------------- DRIFT GUARDS against the real store builders
 
 test("D-1 DRIFT GUARD: the planned return row equals what the real TransactionStore.recordReturn builds for the same call, key for key", () => {

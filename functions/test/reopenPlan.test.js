@@ -43,7 +43,7 @@ const txCtx = (entries, parent, invMap, pushed) => {
         Qt: { formatDate: () => DAY }, _nextId: (k) => "tx-" + k + "-OLD", _push: (doc) => { if (pushed) pushed.push(doc); return doc; }
     };
     vm.createContext(ctx);
-    for (const f of ["_stampedCategoryFor", "recordReturn", "buildSaleDocs"]) vm.runInContext(extractFunction("model/TransactionStore.qml", f), ctx);
+    for (const f of ["_stampedCategoryFor", "recordReturn", "buildSaleDocs", "firstSaleEvent"]) vm.runInContext(extractFunction("model/TransactionStore.qml", f), ctx);
     return ctx;
 };
 const saleDocs = (order, inventory, epoch) => plain(txCtx([], order, inventory).buildSaleDocs(order, epoch || 1, false));

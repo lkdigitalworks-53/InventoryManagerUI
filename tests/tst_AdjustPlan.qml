@@ -70,6 +70,18 @@ TestCase {
     function _build(f, over) { return AJ.build(_in(f, over)) }
     function _ops(plan, entity) { return plan.ops.filter(function(o) { return o.entity === entity }) }
 
+    function test_returnAndPriceRowsFollowTheSaleChannelAndStaff() {
+        var ledger = _ledger()
+        for (var i = 0; i < ledger.length; ++i) { ledger[i].orderChannel = "Shop"; ledger[i].staffId = "S-9" }
+        var p = _build(function(l) { l[0].quantity = 3; l[1].discountValue = 20 }, { ledger: ledger })   // the order says Online / S-1
+        verify(p.ok, JSON.stringify(p))
+        compare(p.txDocs.length, 2)
+        for (var t = 0; t < p.txDocs.length; ++t) {
+            compare(p.txDocs[t].orderChannel, "Shop")
+            compare(p.txDocs[t].staffId, "S-9")
+        }
+    }
+
     function test_return_restock_restores_the_newest_batch_and_credits_stock() {
         var p = _build(function(l) { l[0].quantity = 3 })
         verify(p.ok)
