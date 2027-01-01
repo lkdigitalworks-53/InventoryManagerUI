@@ -12,7 +12,7 @@ Done: RA0, RA1a, RA1b, RA1b-2, RA2a, RA2b-1 (#247), RA2b-2 (#251). Open: **RA2c 
 ## Steps
 - [x] 1. Read design, code, link write paths.
 - [x] 2. Design draft written.
-- [ ] 3. Owner answers Q-RC-1..4.
+- [x] 3. Owner answers Q-RC-1..4: enforce on every path; Change = queued operation; wire phone now; reads stay open.
 - [ ] 4. Server: link invariant, `staffLink` operation, `provisionMember` takes `staffId`.
 - [ ] 5. Phone: atomic Change, outbox ordering per login, provisioning passes `staffId`.
 - [ ] 6. Docs, test plan, KNOWN-ISSUES, Skill.

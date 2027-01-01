@@ -271,7 +271,9 @@ Scope: the last write gaps of RA2: KNOWN-ISSUES 255 (supplier half), 256, 261, 2
 **Built:** `functions/lib/completionCheck.js`, called from `operationLogic.applyOperation` through `params.verify`; the supplier and stock rules are in `rolePolicy.js`. Skill 219.
 
 ## RA2c design (2027-01-01)
-Status: DRAFT, waiting for Q-RC-1..4.
+Status: APPROVED by the owner 2027-01-01 (all four answers below).
+
+**Owner rulings.** Q-RC-1: the server enforces one login per profile on EVERY write path. Q-RC-2: Change is a queued operation (works offline), not a new endpoint. Q-RC-3: wire the phone now (Invite and Add Staff), though dormant until RA3. Q-RC-4: reads stay open (Q-RA-6 stands); nothing to build.
 
 Scope: KNOWN-ISSUES 229 (invite then link is two writes), 233 (Change is two writes), "read scope".
 
@@ -286,3 +288,10 @@ Scope: KNOWN-ISSUES 229 (invite then link is two writes), 233 (Change is two wri
 2. New operation type `staffLink` (one or two staff updates that differ only in `appUid`). The phone's Change sends it: both documents change or neither.
 3. Outbox: writes that touch the same login are sent in queue order (an unlink always lands before the next link).
 4. `provisionMember` takes `staffId` (required for role `staff`) and stamps it in the member's own transaction, with an audit row.
+
+| ID | Decision | Trade-off |
+|---|---|---|
+| D-RC-1 | The invariant is judged only for a write that CHANGES `appUid`. Other edits of an already duplicated profile pass. | A console-made duplicate stays until an owner unlinks one side; editing salary must not be blocked by it. |
+| D-RC-2 | A refused single write answers the ordinary 409 conflict (`conflict: true`, `current`). | Every shipped phone already reconciles that shape; a new code would retry for ever. |
+| D-RC-3 | Role `staff` in `provisionMember` without `staffId` is 400 `staff-profile-required`. | The server now holds Q-RA-5; Add Staff must wait for the profile create to be acked before it provisions. |
+| D-RC-4 | Role change to staff stays link-then-role (two writes). | Out of scope: the only half state is a linked manager, which is harmless and visible. |
