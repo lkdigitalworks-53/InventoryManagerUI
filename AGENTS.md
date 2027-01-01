@@ -1127,7 +1127,10 @@ env.
 ## Stock removal operation (P1 S2e-2a, 2026-12-31)
 - `removeStock` is a server-only operation type (nothing in `qml/` sends it until S2e-2c): one product decrease with exactly one of `loss`, `theft`, `destroyed`, `write_off`, `free_sample`, `gift`, FIFO batch decreases, one `stock_removed` feed row. Owner and admin only.
 - Those six kinds are refused without `manageInventory` on every write path except `adjustOrder` (damaged-return `write_off`). Design: `docs/superpowers/specs/2026-12-31-p1-s2e2-stock-removal-design.md`, Skill 218.
+- `removeStock`: one product decrease with exactly one of `loss`, `theft`, `destroyed`, `write_off`, `free_sample`, `gift`, FIFO batch decreases, one `stock_removed` feed row. Owner and admin only.
+- Those six kinds are refused without `manageInventory` on every write path except `adjustOrder` (damaged-return `write_off`). Design: `docs/superpowers/specs/2026-12-31-p1-s2e2-stock-removal-design.md`, Skill 219.
 
 ## Recording stock removals (P1 S2e-2, 2026-12-31)
 - Flow: `RemoveStockDialog` -> `InventoryStore.removeStock` (online only) -> `RemoveStockPlan.build` -> one `recordOperation` `removeStock` -> `_applyRemoval`. No money-ledger row is written; history is the stock movement and the feed row.
 - F2: `InventoryStore.deleteRefusal` is the one check for "may this product be deleted"; `DataModel.onDeleteProduct` and `Main.qml` both call it.
+- A queued removal holds its product like a queued restock: pickers ask `InventoryStore.hasQueuedStockChange`, completion and completed-order edit ask `hasQueuedRemoval`. Skill 221.

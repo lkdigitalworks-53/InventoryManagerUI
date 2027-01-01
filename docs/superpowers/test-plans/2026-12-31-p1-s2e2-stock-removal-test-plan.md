@@ -14,6 +14,7 @@ Branch `feat/2026-12-31-p1-s2e2a-remove-stock-server-op`, PR #250. Design: `../s
 | Screen | `removeStockDialogConfirm.test.js` RD-1..5: real `_confirm` body, entry-point pins | Node |
 | Regression | RS-16 register columns balance; delete-guard and parked-write QML tests; form-list and popup guards | Node, CI |
 | Monkey | RS-17 (1500 server ops), RP-11 (1000 phone plans) | Node |
+| Review fixes (2027-01-01) | W-6b order edit held; RW-8 failed batch load retried; RW-9 monkey (500 random outboxes) for the picker hold; RD-5 icon and colour on all three feed lists; `tst_DataModel_deleteGuards` queued removal | Node, CI |
 | E2E | `recordOperation.e2e.test.js` `S2e-2a:` cases; `tst_InventoryE2E` real store removal | CI |
 | Firestore/Storage rules | no rule change | n/a |
 
@@ -48,8 +49,14 @@ Setup: a product "Tomato", stock 10, cost 30. Sign in as owner.
 17. Switch workspace with the sheet open: it closes.
 18. Order edit, return 1 unit as damaged, as manager: still works.
 
+**Review fixes**
+- Dashboard: the recent-activity card for a removal has the warning icon and warm colour.
+- Slow network, removal still pending: New Order and Edit Order pickers hide the product ("1 product hidden while it syncs"); saving an item change on a completed order that holds it says a removal is still syncing.
+- Start the app with no network, reconnect, open Tomato and tap Remove stock at once: "Stock batches are still loading"; tap again a few seconds later: the sheet opens without leaving the app.
+
 **Monkey**
 19. Tap Remove repeatedly; rotate; press Back during the busy overlay; toggle airplane mode mid-send. Expected: one removal at most, no stuck overlay, register balances.
 
 ## 3. Known gaps
 KNOWN-ISSUES 303-309.
+KNOWN-ISSUES 309-312, 314-317.

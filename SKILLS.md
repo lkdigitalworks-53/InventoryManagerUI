@@ -5918,3 +5918,12 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 1. A new dialog in `Main.qml` goes in `_allDialogs()` (Back and workspace change close it) and, if it is an edit form, sets `holdsRefresh` and joins `FORMS` in `refreshWiring.test.js`. Both are guarded in `.github/scripts/__tests__`, so run that folder too, not only `functions`.
 2. A new `SpinBox` joins the list in `pickerS5e3cAudit.test.js` and pins `palette.text`.
 3. When a script replaces the text between two markers, check the end marker comes after the start marker: an empty slice passed to `str.replace` inserts the new text between every character.
+
+## Skill 221: A new queued operation joins every hold and every list that draws its result
+
+**Where it came from:** PR #250 review. `removeStock` was held for sale, restock, edit and delete, but not in the order pickers or the completed-order edit, and the dashboard drew its feed row with no icon.
+
+**Rules:**
+1. Before calling a hold done, `grep` the sibling operation's guard (`hasQueuedRestock`, `hasQueuedAdjust`) and decide every hit, including hooks passed into dialogs.
+2. A new activity kind: `grep` an older kind (`product_restocked`) across `qml/` and handle every hit. Pin the surfaces in a test.
+3. A refusal that says "try again" must be true on its own: if a failed load causes it, start the load again.
