@@ -231,3 +231,4 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 221: A new sheet has two registries, and a text replace must prove its anchors
 - 222: A new queued operation joins every hold and every list that draws its result
 - 223: To undo something in a ledger, negate what the ledger holds, and check it agrees with the record first
+- 223: A "unique across documents" rule lives in the server transaction, and the phone's queue must order writes by the unique value, not only by document

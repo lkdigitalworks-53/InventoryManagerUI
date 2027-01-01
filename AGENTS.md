@@ -1139,3 +1139,10 @@ env.
 - Flow: `RemoveStockDialog` -> `InventoryStore.removeStock` (online only) -> `RemoveStockPlan.build` -> one `recordOperation` `removeStock` -> `_applyRemoval`. No money-ledger row is written; history is the stock movement and the feed row.
 - F2: `InventoryStore.deleteRefusal` is the one check for "may this product be deleted"; `DataModel.onDeleteProduct` and `Main.qml` both call it.
 - A queued removal holds its product like a queued restock: pickers ask `InventoryStore.hasQueuedStockChange`, completion and completed-order edit ask `hasQueuedRemoval`. Skill 222.
+
+## Staff profile link (RA2c, 2027-01-01)
+- One rule, `functions/lib/staffLinkRule.js`: a write may not put a login on a profile that holds another, or that another profile holds. Applied by `recordMutation` (answers 409 conflict), `recordOperation` (`staff-link-taken`), the import batch (refused outright) and `provisionMember`. Any new writer of `staff.appUid` must use it.
+- `recordOperation` type `staffLink` (gate `manageStaff`): one or two staff updates changing only `appUid`. The phone's Change uses it (`StaffStore.relinkAppUid`).
+- `provisionMember` takes `staffId` (required for role `staff`) and stamps it in the member's transaction, also on the "unchanged" repeat. This settles the S2f-7 `appUid` caveat above. The phone mirrors it with `StaffStore.adoptAppUid` and writes nothing itself.
+- Outbox: `_loginKeys` orders staff writes per login; each key once per item (Skill 223).
+- Open: KNOWN-ISSUES 324-328 (324 and 328 belong to RA3).

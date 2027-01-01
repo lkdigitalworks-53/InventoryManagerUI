@@ -20,6 +20,7 @@ trust a "covered" claim:
 ## Index, newest first
 
 - [2027-01-01 RV2: pure `ReopenPlan.js`](2027-01-01-rv2-reopen-plan-test-plan.md) (dormant; Node, QML, emulator E2E; 4 device regression steps)
+- [2027-01-01 RA2c: atomic staff profile link](2027-01-01-ra2c-atomic-staff-link-test-plan.md) (automated + on-device)
 - [2026-12-31 RA2b-2: server checks on write shapes](2026-12-31-ra2b2-write-shapes-test-plan.md) (stock only by sale, completion contents, supplier writes)
 - [2026-12-30 RA2b-1: staff seller binding and completed-order guard](2026-12-30-ra2b1-seller-binding-test-plan.md) (automated + on-device)
 

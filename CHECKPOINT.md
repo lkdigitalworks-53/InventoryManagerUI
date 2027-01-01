@@ -14,6 +14,6 @@ Done: RA0, RA1a, RA1b, RA1b-2, RA2a, RA2b-1 (#247), RA2b-2 (#251). Open: **RA2c 
 - [x] 2. Design draft written.
 - [x] 3. Owner answers Q-RC-1..4: enforce on every path; Change = queued operation; wire phone now; reads stay open.
 - [x] 4. Server: link invariant (`functions/lib/staffLinkRule.js`), `staffLink` operation, `provisionMember` takes `staffId`. `cd functions && node --test`: 3049 pass, 0 fail.
-- [ ] 5. Phone: atomic Change, outbox ordering per login, provisioning passes `staffId`.
-- [ ] 6. Docs, test plan, KNOWN-ISSUES, Skill.
+- [x] 5. Phone: atomic Change, outbox ordering per login, provisioning passes `staffId`.
+- [x] 6. Docs, test plan (`docs/superpowers/test-plans/2027-01-01-ra2c-atomic-staff-link-test-plan.md`), KNOWN-ISSUES 315-319, Skill 220. Node 3062 pass.
 - [ ] 7. Diff review, PR, CI green.
