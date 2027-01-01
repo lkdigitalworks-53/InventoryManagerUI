@@ -1495,6 +1495,8 @@ QtObject {
     readonly property string removalOfflineMessage: qsTr("Connect to the internet to remove stock")
     readonly property string batchesLoadingMessage: qsTr("Stock batches are still loading. Try again in a moment")
     function hasQueuedRemoval(productId) { return OutboxStore.hasQueuedOperationFor("removeStock", "inventory", productId) }
+    // The order pickers hide a product whose stock is about to change: this phone's count and batches are not yet the server's.
+    function hasQueuedStockChange(productId) { return hasQueuedRestock(productId) || hasQueuedRemoval(productId) }
     function removalHoldMessage(productId) {
         if (!hasQueuedRemoval(productId)) return ""
         return hasParkedWrite(productId) ? parkedWriteMessage : removalPendingMessage
@@ -1513,8 +1515,11 @@ QtObject {
         if (held !== "") return held
         if (hasUnsyncedEdit(productId)) return unsyncedEditMessage
         // An incomplete batch list would leave their value on the books for goods that are gone.
-        if (StockBatchStore.loadingMore || StockBatchStore.hasMore || StockBatchStore.hasPendingMint(productId))
+        if (StockBatchStore.loadingMore || StockBatchStore.hasMore || StockBatchStore.hasPendingMint(productId)) {
+            // A page that failed to load leaves hasMore set with nothing fetching: start it again, so "try again" is true.
+            if (StockBatchStore.hasMore && !StockBatchStore.loadingMore && !StockBatchStore.refreshing) StockBatchStore.syncFromFirebase()
             return batchesLoadingMessage
+        }
         return ""
     }
 

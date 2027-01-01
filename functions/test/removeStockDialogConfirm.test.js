@@ -66,5 +66,10 @@ test("RD-5 entry points: owner/admin with stock only, refusal before opening, fe
     assert.match(rd("pages/EditProductDialog.qml"), /visible: AuthStore\.canManageInventory && !!_product && _product\.stock > 0/);
     assert.match(rd("Main.qml"), /InventoryStore\.removeStockRefusal\(pid\)/);
     assert.match(rd("Main.qml"), /RemoveStockDialog \{ id: removeStockDlg \}/);
-    for (const f of ["Main.qml", "pages/ActivityPage.qml", "pages/NotificationsSheet.qml"]) assert.match(rd(f), /"stock_removed"/, f);
+    assert.match(rd("Main.qml"), /"stock_removed"/);
+    // every list that draws the feed gives the row an icon AND a colour
+    for (const f of ["pages/DashboardPage.qml", "pages/ActivityPage.qml", "pages/NotificationsSheet.qml"]) {
+        assert.match(rd(f), /k === "stock_removed"\) return "warn"/, f);
+        assert.match(rd(f), /k === "stock_removed"\) return Constants\.gradWarm/, f);
+    }
 });

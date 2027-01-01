@@ -86,7 +86,7 @@ BottomSheet {
     property var _buildIndex: null
     readonly property var _pickerHooks: ({
         hasPendingMint: function(id) { return StockBatchStore.hasPendingMint(id) },
-        hasQueuedRestock: function(id) { return InventoryStore.hasQueuedRestock(id) },
+        hasQueuedRestock: function(id) { return InventoryStore.hasQueuedStockChange(id) },
         unsyncedState: function(id) { return InventoryStore.syncStateOf(id) },
         hasPrice: function(p) { return Picker.priceOf(p) !== null },
         beginBuild: function() { dlg._buildLines = dlg.selectedProducts; dlg._buildIndex = Picker.qtyIndex(dlg._buildLines, "qty") },

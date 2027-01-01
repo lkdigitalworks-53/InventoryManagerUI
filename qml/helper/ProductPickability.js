@@ -6,7 +6,7 @@
 //
 // Fail closed: a missing or throwing `availableFor`, `hasPendingMint` or `unsyncedState` never makes a row
 // addable (row disabled, reason "unavailable"). Only the two guards that may not exist yet are optional:
-// `hasQueuedRestock` (before R4) and `isDeleting` (no accessor exists today: the inventory store removes a deleted
+// `hasQueuedRestock` (before R4; the dialogs answer it for a queued restock OR stock removal) and `isDeleting` (no accessor exists today: the inventory store removes a deleted
 // product synchronously, and a refetched one then reads as an unsynced edit, so this hook is redundant and S3
 // should drop it unless a real accessor appears).
 //

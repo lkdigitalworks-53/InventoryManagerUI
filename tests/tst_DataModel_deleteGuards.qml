@@ -121,6 +121,23 @@ TestCase {
         compare(prodDelSpy.signalArguments[0][0], "SKU-1")
     }
 
+    // S2e-2: a removal still on its way holds the product: hidden from the order pickers, not deletable.
+    function test_queuedRemoval_holdsTheProduct() {
+        InventoryStore.products = [Object.assign(_product(), { stock: 0 })]
+        var before = OutboxStore.items
+        OutboxStore.items = [{ requestId: "removeStock:1-a", opType: "removeStock",
+                               ops: [{ entity: "inventory", entityId: "SKU-1" }] }]
+        var held = InventoryStore.hasQueuedStockChange("SKU-1")
+        var other = InventoryStore.hasQueuedStockChange("SKU-2")
+        var refusal = InventoryStore.deleteRefusal("SKU-1")
+        OutboxStore.items = before
+
+        verify(held)
+        verify(!other)
+        compare(refusal, InventoryStore.removalPendingMessage)
+        verify(!InventoryStore.hasQueuedStockChange("SKU-1"), "released once the outbox is clear")
+    }
+
     // ── product delete: success path ────────────────────────────────────────
 
     function test_deleteProduct_refused_while_it_has_stock() {

@@ -34,7 +34,7 @@ function sandbox(over) {
         stockNotZeroMessage: "HAS-STOCK", _removalSettled: {}, _removalNames: {},
         StockBatchStore: { loadingMore: o.loading, hasMore: o.hasMore, hasPendingMint: () => o.mint,
             forProduct: () => [{ batchId: "B1", productId: "p1", qtyRemaining: 10 }],
-            applyRemoteQty: (id, q) => log.batch.push([id, q]), syncFromFirebase: () => log.resync.push("batch") },
+            refreshing: !!o.refreshing, applyRemoteQty: (id, q) => log.batch.push([id, q]), syncFromFirebase: () => log.resync.push("batch") },
         ActivityLog: { adopt: (d) => log.adopted.push(d.id) },
         applyRemoteStock: (id, s) => log.stock.push([id, s]), syncFromFirebase: () => log.resync.push("inventory"),
         Gateway: { recordOperation: (opType, ops, key, options, cb) => log.sent.push({ opType, ops: plain(ops), key, options: plain(options), cb }) },
@@ -138,4 +138,32 @@ test("RW-7 wiring pins: signal routing, the delete gate, the sale guard", () => 
     assert.match(dm, /InventoryStore\.deleteRefusal\(productId\) \|\| InventoryStore\.deleteProduct\(productId\)/);
     assert.match(dm, /InventoryStore\.hasQueuedRemoval\(parkedInv\.productId\)/);
     assert.match(rd("Main.qml"), /InventoryStore\.deleteRefusal\(pid\)/);
+});
+
+test("RW-8 a failed batch load is started again by the refusal; a running or finished one is left alone", () => {
+    for (const [over, reloads] of [[{ hasMore: true }, 1], [{ hasMore: true, loading: true }, 0], [{ hasMore: true, refreshing: true }, 0],
+        [{ mint: true }, 0], [{ loading: true }, 0], [{}, 0]]) {
+        const h = sandbox(over);
+        h.ctx.removeStockRefusal("p1");
+        assert.equal(h.log.resync.length, reloads, JSON.stringify(over));
+    }
+});
+
+test("RW-9 MONKEY: the picker hold is exactly 'a restock or a removal of THIS product is queued', over random outboxes", () => {
+    let seed = 7;
+    const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n;
+    const types = ["restock", "removeStock", "adjustOrder", "completeOrder", undefined], ids = ["p1", "p2", "p3"], ents = ["inventory", "stock_batch"];
+    const outbox = { items: [] };
+    vm.createContext(outbox);
+    vm.runInContext(extractFunction("model/OutboxStore.qml", "hasQueuedOperationFor"), outbox);
+    const inv = { OutboxStore: outbox };
+    vm.createContext(inv);
+    for (const f of ["hasQueuedRestock", "hasQueuedRemoval", "hasQueuedStockChange"]) vm.runInContext(extractFunction("model/InventoryStore.qml", f), inv);
+    for (let round = 0; round < 500; round++) {
+        outbox.items = Array.from({ length: rnd(4) }, () => ({ opType: types[rnd(types.length)],
+            ops: rnd(5) === 0 ? undefined : Array.from({ length: rnd(3) }, () => ({ entity: ents[rnd(2)], entityId: ids[rnd(3)] })) }));
+        const want = outbox.items.some((i) => (i.opType === "restock" || i.opType === "removeStock")
+            && (i.ops || []).some((o) => o.entity === "inventory" && o.entityId === "p1"));
+        assert.equal(inv.hasQueuedStockChange("p1"), want, JSON.stringify(outbox.items));
+    }
 });

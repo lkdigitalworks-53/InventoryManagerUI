@@ -1426,8 +1426,14 @@ Item {
         }
         if (plan.noop) { finish(true, "noop", ""); return }
         var records = AdjustFlow.opRecords(plan.ops)
-        for (var r = 0; r < records.length; ++r)
+        for (var r = 0; r < records.length; ++r) {
             if (OutboxStore.hasParkedForEntity(records[r].entity, records[r].entityId)) { refuse(AdjustFlow.PARKED_TEXT); return }
+            // S2e-2: a removal still on its way has not moved local stock or batches, so this plan was built on old ones.
+            if (records[r].entity === "inventory" && InventoryStore.hasQueuedRemoval(records[r].entityId)) {
+                refuse(InventoryStore.removalPendingMessage)
+                return
+            }
+        }
 
         var entry = { orderId: orderId, ops: plan.ops, notRestocked: plan.notRestocked, waiting: true, settled: false }
         _adjusts[plan.key] = entry

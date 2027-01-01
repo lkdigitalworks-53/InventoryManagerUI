@@ -53,7 +53,7 @@ test("EOW-03 the hooks are the seven the helpers expect plus the two build-scope
     const hooks = literal(CODE, "readonly property var _pickerHooks", "{", "}");
     const expected = {
         hasPendingMint: "StockBatchStore.hasPendingMint(id)",
-        hasQueuedRestock: "InventoryStore.hasQueuedRestock(id)",
+        hasQueuedRestock: "InventoryStore.hasQueuedStockChange(id)",
         hasPrice: "NP.priceOf(p) !== null",
         unsyncedState: "InventoryStore.syncStateOf(id)",
         // S5d, ON PURPOSE: while a build runs the two read the scope made in beginBuild (the rows are read from the ListModel
@@ -173,7 +173,7 @@ function fakeWorld(over) {
     }, over || {});
     const InventoryStore = {
         getById: (id) => w.products.filter((p) => p.productId === id)[0] || null,
-        hasQueuedRestock: (id) => !!w.queuedRestock[id],
+        hasQueuedStockChange: (id) => !!w.queuedRestock[id],
         syncStateOf: (id) => w.syncState[id] || ""
     };
     const StockBatchStore = { hasPendingMint: (id) => !!w.pendingMint[id], forProduct: (id) => w.batches[id] || [] };

@@ -45,7 +45,7 @@ function catalog(n) {
     return out;
 }
 const stores = (products) => ({
-    InventoryStore: { getById: (id) => products.filter((p) => p.productId === id)[0] || null, hasQueuedRestock: () => false, syncStateOf: () => "" },
+    InventoryStore: { getById: (id) => products.filter((p) => p.productId === id)[0] || null, hasQueuedStockChange: () => false, syncStateOf: () => "" },
     StockBatchStore: { hasPendingMint: () => false, forProduct: () => [] }
 });
 const cartLine = (id, qty) => ({ name: "N " + id, qty: qty, price: 10, productId: id, discountType: "flat", discountValue: 0 });

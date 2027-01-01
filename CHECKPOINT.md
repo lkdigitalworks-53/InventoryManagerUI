@@ -31,3 +31,11 @@ Q1 owner/admin only. Q2 refused offline. Q3 "Remove stock" on the product detail
 - CI green at `f95ac4e` (Functions, QML, Rules, E2E). Left: owner review, functions deploy, then app build and the device steps.
 - Open for the owner: KNOWN-ISSUES 312 (staff see removal notes) and 314 (delete block is phone only).
 - #247 and #248 are merged into this branch. main checkpoint before this: `docs/superpowers/specs/2026-12-31-pr248-merged-prev-CHECKPOINT.md`.
+
+## PR #250 deep review (2027-01-01)
+Scope: `origin/main...d7d2ae6` (level with main, CI green at start). Same branch, no parallel agents, inline review.
+- [x] R1. Read server diff, client diff, connected code. Baseline functions 3050, CI scripts 1264.
+- [x] R2. Findings: (A) Dashboard recent activity has no icon/colour for `stock_removed`; (B) a queued removal was not held in the order pickers (KI 313);
+  (C) a completed-order edit could be planned on stock a queued removal had not yet moved; (D) a failed stock-batch load left "Remove stock" saying "loading" until app resume.
+- [x] R3. Tests first (15 red), then A-D fixed. functions 3053, CI scripts 1264.
+- [ ] R4. Docs, push, CI green.
