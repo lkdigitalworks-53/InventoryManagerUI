@@ -16,4 +16,4 @@ Done: RA0, RA1a, RA1b, RA1b-2, RA2a, RA2b-1 (#247), RA2b-2 (#251). Open: **RA2c 
 - [x] 4. Server: link invariant (`functions/lib/staffLinkRule.js`), `staffLink` operation, `provisionMember` takes `staffId`. `cd functions && node --test`: 3049 pass, 0 fail.
 - [x] 5. Phone: atomic Change, outbox ordering per login, provisioning passes `staffId`.
 - [x] 6. Docs, test plan (`docs/superpowers/test-plans/2027-01-01-ra2c-atomic-staff-link-test-plan.md`), KNOWN-ISSUES 315-319, Skill 220. Node 3062 pass.
-- [ ] 7. Diff review, PR, CI green.
+- [x] 7. Diff review; PR #253; CI green at `test(ra2c)` commit (Functions, QML, Rules, E2E). Next: owner review, merge, `firebase deploy --only functions` with the new app build, on-device steps. Then RA3.
