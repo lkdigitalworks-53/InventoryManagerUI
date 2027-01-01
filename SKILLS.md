@@ -5939,6 +5939,7 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 3. Prove it with the real report code AND raw sums. Reports round per row; raw money must be zero exactly.
 4. Feed a monkey with records made by the real planners, not hand-built ones, and make its generator write only shapes the app writes. A shape it does not write can fail for an unrelated, pre-existing reason (KNOWN-ISSUES 324): record it, do not bend the assertion.
 5. A reversal copies every report KEY from the row it reverses (category, channel, staff), not from the current record: the record can be edited after the booking. Fix every writer of that row kind (planner, edit path, old path), not only the one under review.
+6. A reversal takes its MONEY from the ledger too, never from the current line: rates, prices and discounts move after booking. Part returns take the newest units first (`OrderMath.bookedUnits`); the last units clear the whole balance.
 
 ## Skill 224: A "unique across documents" rule lives in the server transaction, and the phone's queue must order writes by the unique value, not only by document
 

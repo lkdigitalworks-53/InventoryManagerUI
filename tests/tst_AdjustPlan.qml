@@ -82,6 +82,20 @@ TestCase {
         }
     }
 
+    // 5 Tomato sold at 5 % tax, 2 added later at 18 %: a return takes the newest units at the money booked for them
+    function test_returnRefundsTheNewestBookedUnitsFirst() {
+        var ledger = [{ txId: "a", kind: "sale", orderId: "ORD-001", productId: "PRD-001", quantity: 2, net: 40, tax: 7.2, timestamp: "2026-06-19T00:00:00.000Z" }].concat(_ledger())
+        var order = _order()
+        order.products[0].quantity = 7
+        var lines = _copy(order.products)
+        lines[0].quantity = 5
+        var p = _build(null, { order: order, newLines: lines, ledger: ledger })
+        verify(p.ok, JSON.stringify(p))
+        fuzzyCompare(p.txDocs[0].net, -40, 0.001)
+        fuzzyCompare(p.txDocs[0].tax, -7.2, 0.001)
+        fuzzyCompare(p.refundAmount, 47.2, 0.001)
+    }
+
     function test_return_restock_restores_the_newest_batch_and_credits_stock() {
         var p = _build(function(l) { l[0].quantity = 3 })
         verify(p.ok)

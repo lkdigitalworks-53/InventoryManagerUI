@@ -1,4 +1,4 @@
-# CHECKPOINT: KNOWN-ISSUES 330, return and price rows follow the sale's channel and staff
+# CHECKPOINT: KNOWN-ISSUES 329 + 330, return rows follow what was booked
 
 Branch `fix/2027-01-01-return-rows-channel-staff` from `main` @ `17390e2` (#252). Previous: `docs/superpowers/specs/2027-01-01-pr252-merged-CHECKPOINT.md`.
 
@@ -8,8 +8,13 @@ Branch `fix/2027-01-01-return-rows-channel-staff` from `main` @ `17390e2` (#252)
 - [x] QML cases in `tst_AdjustPlan.qml` and `tst_TransactionStore_categoryStamp.qml` (NOT run: CI only).
 - [x] KNOWN-ISSUES, AGENTS, Skill 223, test plan.
 
+## 329 (owner: option A, newest first)
+- [x] BK-1..BK-9 red first; `OrderMath.bookedUnits` / `takeNewest`; used by `AdjustPlan` (money and refund) and `recordReturn`.
+- [x] Node 3102/3102, scripts 1264/1264, 11/11 mutants. `tst_AdjustPlan.qml` and `tst_OrderMath.qml` bodies run in a Node shim.
+- [x] Docs, test plan.
+
 ## Next
-- [ ] Push and open the PR (the PAT used earlier stopped working; needs a new one, or apply the patch file).
+- [ ] Push and open the PR. The PAT given earlier was stopped as no longer valid: needs a NEW one, or apply the patch file.
 - [ ] CI green.
-- [ ] Owner: decide KNOWN-ISSUES 328 (before RV3) and 329 (refund pricing).
+- [ ] Owner: confirm the tax treatment with an accountant; decide KNOWN-ISSUES 328 before RV3.
 - [ ] RV3 (design 7.6), RV4 device pass.

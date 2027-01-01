@@ -291,6 +291,67 @@ function spreadLineDeltaBySupplier(order, productId, total) {
 // negative quantity/net and negative qtyConsumed; with lineQty also negative
 // the per-row frac stays positive, so the result is naturally negative — a
 // matching full return exactly cancels its sale. Returns a Number.
+// What the ledger has booked for one product of one order: the balance, and the units still out as lots in the order they
+// were sold, so a return takes the NEWEST first (like the stock restore). `entries` is newest first, as the store holds
+// them; the rows of one save share a timestamp and apply as: return, price change, sale, discount change.
+// Phone only: the server never prices a return, so functions/lib/orderMath.js has no copy.
+function bookedUnits(entries, orderId, productId) {
+    var rows = []
+    var all = orderId && Array.isArray(entries) ? entries : []
+    for (var i = 0; i < all.length; ++i) {
+        var e = all[i]
+        if (!e || e.orderId !== orderId || (e.productId || "") !== (productId || "")) continue
+        var rank = e.kind === "return" ? 0 : e.kind === "sale" ? 2 : e.kind !== "price_adjust" ? -1 : e.reason === "discount" ? 3 : 1
+        if (rank >= 0) rows.push({ e: e, at: e.timestamp || "", rank: rank, i: i })
+    }
+    rows.sort(function(a, b) {
+        if (a.at !== b.at) return a.at < b.at ? -1 : 1
+        if (a.at !== "" && a.rank !== b.rank) return a.rank - b.rank
+        return b.i - a.i
+    })
+    var book = { qty: 0, net: 0, tax: 0, discountShare: 0, hasSale: false, lots: [] }
+    for (var r = 0; r < rows.length; ++r) {
+        var row = rows[r].e
+        if (row.kind === "price_adjust") {
+            // revenue correction, quantity 0: shared by the units held now
+            var dNet = row.total || 0, dTax = row.tax || 0, dDisc = row.reason === "discount" ? -dNet : 0
+            book.net += dNet; book.tax += dTax; book.discountShare += dDisc
+            var units = 0
+            for (var u = 0; u < book.lots.length; ++u) units += book.lots[u].qty
+            for (var l = 0; l < book.lots.length; ++l) {
+                var share = book.lots[l].qty / units
+                book.lots[l].net += dNet * share; book.lots[l].tax += dTax * share; book.lots[l].discountShare += dDisc * share
+            }
+            continue
+        }
+        book.qty += row.quantity || 0
+        book.net += row.net || 0
+        book.tax += row.tax || 0
+        book.discountShare += row.discountShare || 0
+        if (row.kind === "return") takeNewest(book.lots, -(row.quantity || 0))
+        else {
+            book.hasSale = true
+            if (row.quantity > 0) book.lots.push({ qty: row.quantity, net: row.net || 0, tax: row.tax || 0, discountShare: row.discountShare || 0 })
+        }
+    }
+    return book
+}
+
+// Take up to `n` units off the lots, newest first. Returns how many were taken and their booked money; changes `lots`.
+function takeNewest(lots, n) {
+    var out = { qty: 0, net: 0, tax: 0, discountShare: 0 }
+    while (out.qty < n && lots.length > 0) {
+        var lot = lots[lots.length - 1]
+        var take = Math.min(n - out.qty, lot.qty)
+        var part = take / lot.qty
+        var net = lot.net * part, tax = lot.tax * part, disc = lot.discountShare * part
+        out.qty += take; out.net += net; out.tax += tax; out.discountShare += disc
+        lot.qty -= take; lot.net -= net; lot.tax -= tax; lot.discountShare -= disc
+        if (lot.qty <= 0) lots.pop()
+    }
+    return out
+}
+
 // Per-unit refund (net + tax) for returned units, read from the ORIGINAL sale
 // event's stamped line-level fields. Used by DataModel._tryAdjustOrder so a 2nd
 // adjustment refunds at the original-sale rate, not the live order's post-edit

@@ -38,7 +38,7 @@ const store = {};
 }
 const txCtx = (entries, parent, invMap, pushed) => {
     const ctx = {
-        entries, OrderMath: OM, OperationKeys: Keys, Date,
+        entries, hasMore: false, OrderMath: OM, OperationKeys: Keys, Date,
         OrdersStore: { getById: () => parent }, InventoryStore: { getById: (id) => (invMap && invMap[id]) || null },
         Qt: { formatDate: () => DAY }, _nextId: (k) => "tx-" + k + "-OLD", _push: (doc) => { if (pushed) pushed.push(doc); return doc; }
     };

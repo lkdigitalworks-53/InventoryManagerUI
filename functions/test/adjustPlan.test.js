@@ -41,7 +41,7 @@ const store = {};
 }
 const txCtx = (entries, parent, invMap, pushed) => {
     const ctx = {
-        entries, OrderMath: OM, OperationKeys: Keys, Date,
+        entries, hasMore: false, OrderMath: OM, OperationKeys: Keys, Date,
         OrdersStore: { getById: () => parent }, InventoryStore: { getById: (id) => (invMap && invMap[id]) || null },
         Qt: { formatDate: () => DAY }, _nextId: (k) => "tx-" + k + "-OLD", _push: (doc) => { if (pushed) pushed.push(doc); return doc; }
     };
@@ -72,7 +72,7 @@ function world(over) {
     const order = store.normalize(Object.assign({ orderId: OID, customer: "Asha", status: "completed", date: "2026-06-18", orderChannel: "Online", staffId: "S-1",
         updatedAt: "2026-06-18T09:00:00.000Z", completionEpoch: 1, products: lines.map((l) => Object.assign({}, l)) }, o.order || {}));
     const inventory = o.inventory || inv0();
-    const ledger = o.noLedger ? [] : plain(txCtx([], order, inventory).buildSaleDocs(order, 1, false));
+    const ledger = o.noLedger ? [] : plain(txCtx([], order, inventory).buildSaleDocs(order, 1, false)).map((t) => Object.assign(t, { timestamp: "2026-06-18T09:00:00.000Z" }));
     return { order, ledger, inventory, batches: o.batches || bat0() };
 }
 function inputOf(w, newLines, over) {
@@ -501,6 +501,145 @@ test("CH-4 the old reopen path (TransactionStore.recordReturn) follows the sale 
     assert.deepEqual(rows(w.ledger.slice(), OID), ["return", "Online", "S-1"]);
     assert.deepEqual(rows([], OID), ["return", "Shop", "S-2"]);
     assert.deepEqual(rows(w.ledger.slice(), "ORD-OTHER"), ["return", "Shop", "S-2"], "another order's sale is not this order's");
+});
+
+// ---------------------------------------------------------------------------- returns refund what was booked (KNOWN-ISSUES 329)
+
+let stepNo = 0;
+// One saved edit on top of a world: the new world holds the order after it and the rows it wrote (newest first).
+function step(w, mutate, over) {
+    const n = ++stepNo, nl = edit(w, mutate);
+    const now = "2026-07-01T" + String(Math.floor(n / 3600) % 24).padStart(2, "0") + ":" + String(Math.floor(n / 60) % 60).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0") + ".000Z";
+    const p = plan(w, nl, Object.assign({ key: "adjustOrder:1790000000000-" + String(n).padStart(12, "0"), now }, over || {}));
+    if (p.noop) return { p, w };
+    assert.equal(p.ok, true, JSON.stringify(p));
+    return { p, w: Object.assign({}, w, { order: p.orderAfter, ledger: p.txDocs.slice().reverse().concat(w.ledger) }) };
+}
+const qty = (i, q) => (ls) => { ls[i].quantity = q; };
+const held = (w, pid) => { const b = OM.bookedUnits(w.ledger, OID, pid); return [b.qty, money(b.net), money(b.tax), money(b.discountShare)]; };
+// 5 x Tomato sold at 5 % tax, then 2 more added after the product moved to 18 %
+function mixed() {
+    const w = world();
+    w.inventory["PRD-001"].taxPercent = 18;
+    return step(w, qty(0, 7)).w;
+}
+const back = (p) => { const r = p.txDocs.filter((t) => t.kind === "return")[0]; return [money(r.net), money(r.tax), money(p.orderAfter.adjustments.at(-1).refundAmount)]; };
+
+test("BK-1 a return takes the NEWEST units first, at the money booked for them", () => {
+    assert.deepEqual(back(step(mixed(), qty(0, 5)).p), [-40, -7.2, 47.2]);          // both 18 % units
+    assert.deepEqual(back(step(mixed(), qty(0, 6)).p), [-20, -3.6, 23.6]);
+    assert.deepEqual(back(step(mixed(), qty(0, 4)).p), [-60, -8.2, 68.2]);          // 2 at 18 % + 1 at 5 %
+});
+
+test("BK-2 every unit returned, in one edit or several: nothing stays on the books and the refund is what was paid", () => {
+    const one = step(mixed(), qty(0, 0));
+    assert.deepEqual(back(one.p), [-140, -12.2, 152.2]);
+    assert.deepEqual(held(one.w, "PRD-001"), [0, 0, 0, 0]);
+    let w = mixed(), refunded = 0;
+    for (const q of [6, 3, 2, 0]) { const s = step(w, qty(0, q)); w = s.w; refunded += back(s.p)[2]; }
+    assert.equal(money(refunded), 152.2);
+    assert.deepEqual(held(w, "PRD-001"), [0, 0, 0, 0]);
+});
+
+test("BK-3 units added, returned, added again at a third rate: the stack follows the history", () => {
+    let w = step(mixed(), qty(0, 5)).w;                       // the 18 % units are gone
+    w.inventory["PRD-001"].taxPercent = 12;
+    w = step(w, qty(0, 6)).w;                                 // one more at 12 %
+    assert.deepEqual(back(step(w, qty(0, 4)).p), [-40, -3.4, 43.4]);   // the 12 % unit, then one 5 % unit
+});
+
+test("BK-4 a price cut or a new discount is shared by the units held then: the refund is what is left, not the first price", () => {
+    const cut = step(world(), (ls) => { ls[0].price = 18; }).w;
+    const s = step(cut, qty(0, 0));
+    assert.deepEqual(back(s.p), [-90, -4.5, 94.5]);
+    assert.deepEqual(held(s.w, "PRD-001"), [0, 0, 0, 0]);
+    const disc = step(world(), (ls) => { ls[0].discountValue = 10; }).w;
+    const t = step(disc, qty(0, 4));
+    assert.equal(back(t.p)[0], -18);
+    assert.deepEqual(held(step(t.w, qty(0, 0)).w, "PRD-001"), [0, 0, 0, 0]);
+});
+
+test("BK-5 money an older build left behind is cleared by the last return", () => {
+    const w = mixed();
+    const stale = { txId: "old-r", kind: "return", orderId: OID, productId: "PRD-001", quantity: -2, net: -40, tax: -2, discountShare: 0, timestamp: "2026-07-02T00:00:00.000Z" };
+    w.ledger = [stale].concat(w.ledger);
+    w.order.products[0].quantity = 5;
+    assert.deepEqual(held(w, "PRD-001"), [5, 100, 10.2, 0]);
+    assert.deepEqual(held(step(w, qty(0, 0), { now: "2026-07-03T00:00:00.000Z" }).w, "PRD-001"), [0, 0, 0, 0]);
+});
+
+test("BK-6 an older order whose first units have no sale row: booked units first, the rest priced from the line", () => {
+    const w = world({ noLedger: true });
+    w.inventory["PRD-001"].taxPercent = 18;
+    const added = step(w, qty(0, 7)).w;
+    assert.deepEqual(back(step(added, qty(0, 5)).p), [-40, -7.2, 47.2]);
+    assert.deepEqual(back(step(added, qty(0, 4)).p), [-60, -8.2, 68.2]);
+    const legacy = world({ noLedger: true });
+    assert.deepEqual(back(step(legacy, qty(0, 3)).p), [-40, -2, 42]);
+});
+
+test("BK-7 the old reopen path clears exactly what is booked, and falls back to the line when the units do not match", () => {
+    const w = mixed();
+    const row = (entries, n, extra) => {
+        const pushed = [];
+        const ctx = txCtx(entries, w.order, w.inventory, pushed);
+        Object.assign(ctx, extra || {});
+        ctx.recordReturn(w.order, { productId: "PRD-001", name: "Tomato", price: 20 }, n, [], "reopened", "restock", "");
+        return [money(pushed[0].net), money(pushed[0].tax)];
+    };
+    assert.deepEqual(row(w.ledger.slice(), 7), [-140, -12.2]);
+    assert.deepEqual(row([], 7), [-140, -7]);                                  // no sale row: the line, as before
+    assert.deepEqual(row(w.ledger.slice(), 6), [-120, -6]);                    // units differ: the line
+    assert.deepEqual(row(w.ledger.slice(), 7, { hasMore: true }), [-140, -7]); // part of the ledger not loaded
+});
+
+test("BK-8 UNIT bookedUnits and takeNewest: junk, no order, other products, rows of one save, rows without a time", () => {
+    const empty = { qty: 0, net: 0, tax: 0, discountShare: 0, hasSale: false, lots: [] };
+    for (const bad of [null, undefined, "x", [], [null, 5, {}, { orderId: OID, kind: "restock", productId: "P" }]])
+        assert.deepEqual(plain(OM.bookedUnits(bad, OID, "P")), empty);
+    const r = (kind, q, net, timestamp, more) => Object.assign({ orderId: OID, productId: "P", kind, quantity: q, net, tax: 0, discountShare: 0, timestamp }, more || {});
+    assert.deepEqual(plain(OM.bookedUnits([r("sale", 1, 10, "t")], "", "P")), empty);
+    assert.deepEqual(plain(OM.bookedUnits([r("sale", 1, 10, "t")], OID, "Q")), empty);
+    // one save: return, price change, sale, discount change, whatever order the rows arrive in
+    const first = r("sale", 2, 20, "t1");
+    const save = [r("price_adjust", 0, undefined, "t2", { total: -2, reason: "price" }), r("price_adjust", 0, undefined, "t2", { total: -4, reason: "discount" }),
+                  r("sale", 1, 30, "t2"), r("return", -1, -10, "t2")];
+    for (const rows of [save, save.slice().reverse()]) {
+        const b = plain(OM.bookedUnits(rows.concat([first]), OID, "P"));
+        assert.deepEqual(b.lots.map((l) => [l.qty, money(l.net), money(l.discountShare)]), [[1, 6, 2], [1, 28, 2]]);
+        assert.deepEqual([b.qty, money(b.net), money(b.discountShare)], [2, 34, 4]);
+    }
+    const untimed = plain(OM.bookedUnits([r("sale", 1, 30), r("return", -1, -10), r("sale", 1, 10)], OID, "P"));
+    assert.deepEqual(untimed.lots.map((l) => l.net), [30], "no time: the store order, newest first");
+    const lots = [{ qty: 2, net: 20, tax: 2, discountShare: 0 }];
+    assert.deepEqual(plain(OM.takeNewest(lots, 5)), { qty: 2, net: 20, tax: 2, discountShare: 0 });
+    assert.deepEqual(lots.length, 0);
+    assert.deepEqual(plain(OM.takeNewest(lots, 1)), { qty: 0, net: 0, tax: 0, discountShare: 0 });
+});
+
+test("BK-9 MONKEY: 300 random histories of quantity, price, discount and tax-rate changes; returning everything clears the books", () => {
+    let seed = 7;
+    const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+    for (let run = 0; run < 300; ++run) {
+        let w = world();
+        for (let e = 0; e < 1 + rnd(6); ++e) {
+            w.inventory["PRD-001"].taxPercent = [0, 5, 12, 18][rnd(4)];
+            const s = step(w, (ls) => {
+                const i = rnd(ls.length);
+                const what = rnd(4);
+                if (what < 2) ls[i].quantity = rnd(9);
+                else if (what === 2) ls[i].price = 15 + rnd(20);
+                else ls[i].discountValue = rnd(15);
+            });
+            w = s.w;
+        }
+        const done = step(w, (ls) => ls.forEach((l) => { l.quantity = 0; })).w;
+        for (const pid of ["PRD-001", "PRD-002"]) {
+            const left = held(done, pid);
+            assert.equal(left[0], 0, "run " + run);
+            assert.ok(Math.abs(left[1]) < 0.011 && Math.abs(left[2]) < 0.011, "run " + run + " " + pid + " " + left);
+        }
+    }
 });
 
 // ---------------------------------------------------------------------------- DRIFT GUARDS against the real store builders

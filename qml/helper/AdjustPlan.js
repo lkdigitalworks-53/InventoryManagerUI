@@ -318,17 +318,23 @@ function build(input) {
                 addStockDelta(d.productId, 0, [SM.make("sales_return", d.returnedQty, "Return - order " + orderId),
                                                SM.make("write_off", -d.returnedQty, "Returned damaged - order " + orderId)])
             }
-            var rNet = 0, rTax = 0, rDisc = 0
+            // The refund is what was BOOKED for these units, newest first (KNOWN-ISSUES 329). Units the ledger does not hold (an
+            // older order, or a line with no product id) are priced from the line.
             var rl = allocByPid[d.productId]
-            if (rl && rl.qty > 0) {
-                var f = d.returnedQty / rl.qty
-                rNet = -(rl.net * f); rTax = -(rl.tax * f); rDisc = -(rl.discountShare * f)
+            var book = OM.bookedUnits(d.productId ? ledger : [], orderId, d.productId)
+            var got
+            if (book.hasSale && book.qty === d.returnedQty && d.oldQty === d.returnedQty) {
+                got = book          // the last units: clear the whole balance, whatever older builds left in it
+            } else {
+                got = OM.takeNewest(book.lots, d.returnedQty)
+                var f = rl && rl.qty > 0 ? (d.returnedQty - got.qty) / rl.qty : 0
+                if (f > 0) { got.net += rl.net * f; got.tax += rl.tax * f; got.discountShare += rl.discountShare * f }
             }
+            var rNet = 0 - got.net, rTax = 0 - got.tax, rDisc = 0 - got.discountShare
             var rid = nextTx("r")
-            // The SALE being reversed names channel and staff (and the refund rate below): both can be edited on a
-            // completed order, and the reports must net to zero under each.
-            var sold = _firstSaleEvent(ledger, orderId, d.productId)
-            var booked = sold || order
+            // The SALE being reversed names channel and staff: both can be edited on a completed order, and the reports
+            // must net to zero under each.
+            var booked = _firstSaleEvent(ledger, orderId, d.productId) || order
             txDocs.push({
                 txId: rid, kind: "return", timestamp: now, date: inp.date,
                 productId: d.productId || "", productName: d.name || "",
@@ -338,12 +344,7 @@ function build(input) {
                 orderId: orderId, orderChannel: booked.orderChannel || "", staffId: booked.staffId || "",
                 consumption: reversed, reason: reason, condition: condition, note: note
             })
-            // refund at the ORIGINAL-sale per-unit rate, then the live allocation, then the old price (SITE 6)
-            var perUnit = OM.refundPerUnit(sold)
-            if (perUnit === 0) {
-                perUnit = rl && rl.qty > 0 ? (rl.net + rl.tax) / rl.qty : d.oldPrice
-            }
-            refundAmount += d.returnedQty * perUnit
+            refundAmount += got.net + got.tax
         }
 
         // added units (exchange replacement, quantity up): FIFO take, a repair batch for what the batches cannot cover

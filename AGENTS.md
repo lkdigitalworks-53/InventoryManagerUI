@@ -1126,6 +1126,8 @@ env.
 - Return-row money = negated ledger sums per product (Skill 223), NOT a recompute of the lines. Do not "simplify" it back.
 - Return rows take channel and staff from the newest sale row, not the order (H-9, H-10). The same holds for return and
   `price_adjust` rows in `AdjustPlan` and for `recordReturn` (CH-1 to CH-4). New sale rows take the order.
+- Return money comes from what was booked, newest units first (`OrderMath.bookedUnits` / `takeNewest`, BK-1 to BK-9). Do
+  not price a return from the order line unless the ledger does not hold the units.
 - Shares `AdjustPlan.readResults`, `_stampedCategory`, `_writeBudget`, `_hasBraces`, and `StockMovements.visibleLength`. A change there changes reopen too.
 
 ## Reopen order operation (RV1, 2026-12-30, server only, dormant)
