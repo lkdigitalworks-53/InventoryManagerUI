@@ -18,3 +18,9 @@
 
 ## Next
 Owner: review and merge #254, then deploy functions, then the app build. Later: KNOWN-ISSUES 343 (a screen that shows the reason), 344 (lock `audit_log` reads). Atomic-ops track (previous checkpoint): KNOWN-ISSUES 328 before RV3; RV3 must also ask `hasQueuedRemoval`.
+
+## Rebase on `main` @ `d27ff08` (#253), 2027-01-01
+- [x] 10. Replayed onto `main`; merge commit flattened (old tip `7f6a36a`). Commits by taher.lkdw@gmail.com.
+- [x] 11. `main` took KNOWN-ISSUES 331-337 and Skills 224-225: this PR is now 338-344 and Skills 226-227.
+- [x] 12. `main`'s #253 checkpoint kept at `docs/superpowers/specs/2027-01-01-pr253-merged-prev-CHECKPOINT.md`.
+- [ ] 13. CI on the rebased head.

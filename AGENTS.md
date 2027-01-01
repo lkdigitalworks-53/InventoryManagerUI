@@ -1139,6 +1139,8 @@ env.
 - Flow: `RemoveStockDialog` -> `InventoryStore.removeStock` (online only) -> `RemoveStockPlan.build` -> one `recordOperation` `removeStock` -> `_applyRemoval`. No money-ledger row is written; history is the stock movement and the feed row.
 - F2: `InventoryStore.deleteRefusal` is the one check for "may this product be deleted"; `DataModel.onDeleteProduct` and `Main.qml` both call it.
 - A queued removal holds its product like a queued restock: pickers ask `InventoryStore.hasQueuedStockChange`, completion and completed-order edit ask `hasQueuedRemoval`. Skill 222.
+- Edit Product writes the stock box only through `_showStock` and saves through `_stockToSave`, so a count that moved while the form was open is never written back. Skill 226.
+- A removal's reason goes on the movement row only, never in the feed row: every member reads `activity_log` and `audit_log`. Skill 227.
 
 ## Staff profile link (RA2c, 2027-01-01)
 - One rule, `functions/lib/staffLinkRule.js`: a write may not put a login on a profile that holds another, or that another profile holds. Applied by `recordMutation` (answers 409 conflict), `recordOperation` (`staff-link-taken`), the import batch (refused outright) and `provisionMember`. Any new writer of `staff.appUid` must use it.
@@ -1147,6 +1149,3 @@ env.
 - Outbox: `_loginKeys` orders staff writes per login; each key once per item (Skill 224).
 - A write that depends on a queued staff write waits for it: `Gateway.whenSaved` in `updateMemberRole` (role staff), Invite and Add Staff (Skill 225). Refused links re-read through `StaffStore._rereadRoster`.
 - Open: KNOWN-ISSUES 331-337 (331, 335 and 336 belong to RA3).
-
-- Edit Product writes the stock box only through `_showStock` and saves through `_stockToSave`, so a count that moved while the form was open is never written back. Skill 226.
-- A removal's reason goes on the movement row only, never in the feed row: every member reads `activity_log` and `audit_log`. Skill 227.
