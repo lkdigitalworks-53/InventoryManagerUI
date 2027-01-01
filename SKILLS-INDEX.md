@@ -234,3 +234,4 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 224: A "unique across documents" rule lives in the server transaction, and the phone's queue must order writes by the unique value, not only by document
 - 225: When the server can now refuse a queued write, nothing that depends on it may go out first
 - 226: A form holds a snapshot; check it still holds before saving it
+- 227: To hide a field from a role, follow every copy of it

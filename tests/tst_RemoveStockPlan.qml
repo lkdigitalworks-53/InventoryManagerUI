@@ -41,4 +41,13 @@ TestCase {
         compare(r.batches[0].qtyRemaining, 0)
         verify(!Plan.reflect([]).ok)
     }
+
+    // KNOWN-ISSUES 318: staff can read the feed, so the reason stays on the movement only.
+    function test_the_reason_is_not_in_the_feed_row() {
+        var plan = Plan.build(input({ reason: "SECRET note" }))
+        verify(plan.ok)
+        var row = plan.ops[plan.ops.length - 1].after
+        compare(JSON.stringify(row).indexOf("SECRET"), -1)
+        compare(plan.ops[plan.ops.length - 2].movements[0].reason, "SECRET note")
+    }
 }

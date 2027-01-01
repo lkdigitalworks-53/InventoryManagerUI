@@ -56,3 +56,20 @@ Setup: product "Tomato", stock 10. Owner. Network throttle tool (or very weak si
 
 ### Regression (by hand)
 If a removed quantity ever comes back after editing the product, fix E came back.
+
+## Addendum: the removal reason stays off the feed (KNOWN-ISSUES 318)
+| Kind | Cases | Runs |
+|---|---|---|
+| Unit | RP-02 (new subtitle), RP-09 every kind with spaces, emoji, new line, 450+ characters | Node, run |
+| Functional | RP-10 through the real server code: the marker is written to `stock_movements` only | Node, run |
+| QML | `tst_RemoveStockPlan.test_the_reason_is_not_in_the_feed_row` | CI |
+| E2E | planner output to the real endpoint: `activity_log` and `audit_log` lack the reason, the movement has it | CI emulator |
+| Rules | no change; staff already cannot read `stock_movements` | existing |
+
+On device (deploy not needed for this part):
+1. Happy: owner removes 2 as Stolen with reason "test note". Activity reads "Stolen · -2 · now N in stock", no note.
+2. Negative: empty or 2-letter reason still refused.
+3. Edge: Sample with no note, and a 500-character note: both saved, row looks the same.
+4. Multiple: one removal of each of the six kinds: six rows, none with its note.
+5. Monkey: paste emoji and line breaks into the note, remove, reopen Activity and Notifications: no note anywhere.
+6. Staff phone: the row shows, the note does not.

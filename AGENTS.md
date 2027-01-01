@@ -1149,3 +1149,4 @@ env.
 - Open: KNOWN-ISSUES 331-337 (331, 335 and 336 belong to RA3).
 
 - Edit Product writes the stock box only through `_showStock` and saves through `_stockToSave`, so a count that moved while the form was open is never written back. Skill 226.
+- A removal's reason goes on the movement row only, never in the feed row: every member reads `activity_log` and `audit_log`. Skill 227.

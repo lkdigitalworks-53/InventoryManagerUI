@@ -12,8 +12,9 @@
 - [x] 4. Docs: test plan `2027-01-01-s2e2-second-review-test-plan.md`, KNOWN-ISSUES 338-342, Skill 226, AGENTS, README.
 - [x] 5. Rebased by merge on `main` @ `17390e2` (#252): doc conflicts only; numbers moved to 338-342 and Skill 226.
 - [x] 6. CI green on `c7be731`.
-- [x] 7. KNOWN-ISSUES 318 rechecked: `audit_log` also exposes the reason. Options put to the owner; nothing changed in code.
+- [x] 7. KNOWN-ISSUES 318 rechecked: `audit_log` also exposes the reason. Options put to the owner.
+- [x] 8. Owner chose A: reason left out of the feed row (`RemoveStockPlan`), 3 red tests first, e2e case, docs (343, 344, Skill 227).
+- [ ] 9. CI green on that commit.
 
 ## Next
-Owner: review and merge #254, then deploy functions, then the app build. Open owner decision: KNOWN-ISSUES 318 (staff can read
-removal reasons): decide before the app build. Atomic-ops track (previous checkpoint): KNOWN-ISSUES 328 before RV3; RV3 must also ask `hasQueuedRemoval`.
+Owner: review and merge #254, then deploy functions, then the app build. Later: KNOWN-ISSUES 343 (a screen that shows the reason), 344 (lock `audit_log` reads). Atomic-ops track (previous checkpoint): KNOWN-ISSUES 328 before RV3; RV3 must also ask `hasQueuedRemoval`.
