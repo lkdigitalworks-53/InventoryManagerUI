@@ -201,8 +201,9 @@ test("SB-13 owner, admin, manager are untouched by the binding: any seller, comp
 test("SB-14 recordDelta names stock or a batch and nothing else, for EVERY role (KNOWN-ISSUES 260): order, transaction, staff and supplier deltas are 403 with no write", async () => {
     for (const role of ROLES) {
         for (const entity of ["order", "transaction", "staff", "supplier", "removed_staff"]) { reset(role); expect(await delta(entity, { total: 5 }), 403, "delta", role + " " + entity); }
-        reset(role); expect(await delta("inventory", { stock: -1 }), 200, "delta", role + " lowers stock");
-        reset(role); expect(await delta("stock_batch", { qtyRemaining: -1 }), 200, "delta", role + " lowers a batch");
+        const want = role === "staff" ? 403 : 200;   // RA2b-2: staff have no recordDelta at all
+        reset(role); expect(await delta("inventory", { stock: -1 }), want, "delta", role + " lowers stock");
+        reset(role); expect(await delta("stock_batch", { qtyRemaining: -1 }), want, "delta", role + " lowers a batch");
     }
 });
 
@@ -245,10 +246,10 @@ test("SB-16 guard (RA2b-1): the profile read exists at exactly the two write sit
 // ---- PR #247 review: the delta doors around "staff may not raise stock" and "products are owner/admin work" ----
 const rawDelta = (entity, deltas, clamps) => call("recordDelta", { env: "test", entity: entity, entityId: "X1", requestId: "sb-" + (++seq), deltas: deltas, floors: {}, clamps: clamps || {}, clientTimestamp: 1 });
 
-test("SB-17 recordDelta: a positive clamp is a raise (403 for staff, allowed for owner); the phone's clamp of 0 still passes", async () => {
+test("SB-17 recordDelta: a positive clamp is refused for staff and allowed for owner; since RA2b-2 even the clamp of 0 is refused for staff", async () => {
     reset("staff"); expect(await rawDelta("inventory", { stock: -1 }, { stock: 1000 }), 403, "delta", "clamp lifts the stock to 1000");
     reset("staff"); expect(await rawDelta("stock_batch", { qtyRemaining: -1 }, { qtyRemaining: 1000 }), 403, "delta", "same on a batch");
-    reset("staff"); expect(await rawDelta("inventory", { stock: -1 }, { stock: 0 }), 200, "delta", "a clamped sale");
+    reset("staff"); expect(await rawDelta("inventory", { stock: -1 }, { stock: 0 }), 403, "delta", "a clamped sale outside a completion");
     reset("owner"); expect(await rawDelta("inventory", { stock: -1 }, { stock: 1000 }), 200, "delta", "the owner may raise");
 });
 
@@ -268,7 +269,7 @@ test("SB-19 recordDelta: only stock on a product and qtyRemaining on a batch, fo
             reset(role); expect(await rawDelta("inventory", deltas), 403, "delta", role + " " + JSON.stringify(deltas));
         }
         reset(role); expect(await rawDelta("stock_batch", { unitCost: -5 }), 403, "delta", role + " unitCost");
-        reset(role); expect(await rawDelta("stock_batch", { qtyRemaining: -1 }), 200, "delta", role + " batch quantity");
+        reset(role); expect(await rawDelta("stock_batch", { qtyRemaining: -1 }), role === "staff" ? 403 : 200, "delta", role + " batch quantity");
     }
 });
 

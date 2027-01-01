@@ -523,26 +523,17 @@ QtObject {
     //     ids instead (OperationKeys.saleTxId), so the SAME order+epoch
     //     always produces the SAME sale doc ids — required for a replay to
     //     be a true no-op rather than a second set of sale rows.
-    // NOTE (pre-existing behaviour, unchanged by this refactor): allocByProduct
-    // is keyed by productId, so two lines of the SAME product in one order
-    // both read the LAST such line's OrderMath allocation. Not introduced or
-    // fixed here — flagged for Taher, since it wasn't previously covered by
-    // any test either.
     function buildSaleDocs(order, epoch, legacyIds) {
         if (!order || !order.products) return []
         var iso = new Date().toISOString()
-        var alloc = OrderMath.allocate(order)
-        // productId → allocated perLine (line-level net/tax/discount).
-        var allocByProduct = {}
-        for (var ai = 0; ai < alloc.perLine.length; ++ai)
-            allocByProduct[alloc.perLine[ai].productId] = alloc.perLine[ai]
+        var alloc = OrderMath.allocate(order)     // perLine[i] is order.products[i]
         var docs = []
         for (var i = 0; i < order.products.length; ++i) {
             var p = order.products[i]
             var qty = p.quantity || p.qty || 0
             if (!qty) continue
             var inv = p.productId ? InventoryStore.getById(p.productId) : null
-            var al = allocByProduct[p.productId || ""] || { net: qty * (p.price || 0), tax: 0, discountShare: 0 }
+            var al = alloc.perLine[i]
             docs.push({
                 txId: legacyIds ? _nextId("s") : OperationKeys.saleTxId(order.orderId, epoch, i),
                 kind: "sale",

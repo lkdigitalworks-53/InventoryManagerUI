@@ -32,6 +32,7 @@ const MemberProvisionLogic = require("./lib/memberProvisionLogic");
 const PhotoValidation = require("./lib/photoValidation");
 const PhotoCleanup = require("./lib/photoCleanup");
 const RolePolicy = require("./lib/rolePolicy");
+const CompletionCheck = require("./lib/completionCheck");
 const { send } = require("./lib/httpResponse");
 const { classifyWriteError, UNAVAILABLE } = require("./lib/writeError");
 
@@ -514,7 +515,8 @@ exports.recordOperation = functions.onRequest(
                 opType: validated.opType,
                 ops: validated.ops,
                 clientTimestamp: validated.clientTimestamp,
-                serverTimestamp: FieldValue.serverTimestamp()
+                serverTimestamp: FieldValue.serverTimestamp(),
+                verify: validated.opType === "completeOrder" && RolePolicy.needsCompletedGuard(ctx.role) ? CompletionCheck.completionDenied : null
             });
         } catch (e) {
             console.error("recordOperation write failed", e);
@@ -523,6 +525,7 @@ exports.recordOperation = functions.onRequest(
         }
 
         if (result && result.ok === false) {
+            if (result.reason) { refuseRole(res, ctx, actorUid, "recordOperation", result.reason, validated.opType); return; }
             send(res, result.status || 409, {
                 ok: false, error: result.error, opIndex: result.opIndex,
                 field: result.field, current: result.current, conflict: result.conflict

@@ -173,7 +173,7 @@ test("recordMutation (RA2a): a staff-doc UPDATE and CREATE need manageStaff (own
     mockState.applyMutationResult = { ok: true };
     const res = mockRes();
     await handlers.recordMutation(mockReq({ body: validMutationBody({ entity: "supplier", entityId: "SUP-1", action: "update" }) }), res);
-    assert.equal(res.statusCode, 200, "a supplier update is not decided by RA2a");
+    assert.equal(res.statusCode, 403, "RA2b-2: a supplier rename is owner/admin, like Edit Product");
 });
 
 test("recordMutation: the staff role check is scoped to staff/delete -- an ORDER delete by a non-owner/admin is unaffected", async () => {
@@ -767,10 +767,10 @@ test("BC-H03 gate runs BEFORE the prefix build: staff delete with an unsafe id i
     assert.equal(res.statusCode, 403);
 });
 
-test("BC-H04 gate is scoped (RA2a): staff may still delete stock_batch and supplier; an order delete, an inventory update and an inventory create are now role-gated", async () => {
+test("BC-H04 gate (RA2a, RA2b-2): staff may delete neither stock_batch nor supplier, no order, and write no product", async () => {
     const cases = [
-        { entity: "stock_batch", action: "delete", after: null, status: 200 },
-        { entity: "supplier", action: "delete", after: null, status: 200 },
+        { entity: "stock_batch", action: "delete", after: null, status: 403 },
+        { entity: "supplier", action: "delete", after: null, status: 403 },
         { entity: "order", action: "delete", after: null, status: 403 },            // deleteOrders: owner, admin, manager
         { entity: "inventory", action: "update", after: { name: "x" }, status: 403 }, // manageInventory: owner, admin
         { entity: "inventory", action: "create", after: { name: "x" }, status: 403 }

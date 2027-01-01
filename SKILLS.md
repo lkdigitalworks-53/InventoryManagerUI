@@ -5889,3 +5889,14 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 6. A refusal test asserts the error code and op index. RV-10 sent `movements: []`, was refused by an older generic rule, and hid that an omitted list was accepted.
 
 **The check:** `cd functions && node --test test/operationLogic.reopenOrder.test.js`.
+
+## Skill 219: To check on the server what a client sends, test against the client's real builder, and check after compare-and-set
+
+**Why:** RA2b-2 made the server check what a staff completion contains. Feeding it operations built by the phone's real helpers found a phone bug (two lines of one product got one line's amounts) that would have turned an honest sale into a refusal.
+
+**Rules:**
+1. The contract test loads the real phone helpers (`functions/test/completionCheck.test.js`) and runs seeded random cases. A hand-built "honest" payload proves only what its author assumed.
+2. Run the content check after every compare-and-set and floor has passed. A stale phone must keep its retryable 409, not get a final 403.
+3. Check the ids written inside a document, not only the document id. Clients key on the inner one.
+4. Tamper one field per case, and assert the refusal reason and zero writes.
+5. Type-check every field you feed your own arithmetic. If the reader converts (`Number(x)`) and the checker does not, the two can disagree about the same stored bytes (PR #251 review, 312).
