@@ -26,4 +26,4 @@ Inline review, no parallel agents. Caveman FULL. Commit suffix: `(committer lkdi
   (C) `whenSaved` could answer after sign-out; (D) a refused link was not re-read if a load or refresh was running; (E) "try again" dead end after Add Staff timeout.
 - [x] R4. Tests first (14 red), then A-E fixed. functions 3116, CI scripts 1264.
 - [x] R5. Docs, KNOWN-ISSUES 329-330, Skill 224, test plan steps 11-13.
-- [ ] R6. Push, CI green.
+- [x] R6. Pushed; CI green at `4b926b4` (Functions, QML, Rules, E2E). Left: owner review, merge (deploys functions after approval), app build, device steps. Then RA3.
