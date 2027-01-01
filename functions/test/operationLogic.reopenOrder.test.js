@@ -327,14 +327,17 @@ test("RV-17 reopen, then the other phone's stale reopen after a re-completion, i
     assert.equal(stock(db), 7);
 });
 
-test("RV-18 DORMANT guard: no app file sends reopenOrder yet (replace with a wiring guard in RV3)", () => {
-    const hits = [];
+test("RV-18 DORMANT guard: only the planner and its keys name reopenOrder, and nothing imports the planner (replace with a wiring guard in RV3)", () => {
+    const hits = [], importers = [];
     (function walk(dir) {
         for (const name of fs.readdirSync(dir)) {
             const p = path.join(dir, name);
-            if (fs.statSync(p).isDirectory()) walk(p);
-            else if (/\.(qml|js)$/.test(name) && name !== "FailureCause.js" && fs.readFileSync(p, "utf8").indexOf("reopenOrder") >= 0) hits.push(name);
+            if (fs.statSync(p).isDirectory()) { walk(p); continue; }
+            if (!/\.(qml|js)$|^qmldir$/.test(name)) continue;
+            const text = fs.readFileSync(p, "utf8");
+            if (["FailureCause.js", "ReopenPlan.js", "OperationKeys.js"].indexOf(name) < 0 && text.indexOf("reopenOrder") >= 0) hits.push(name);
+            if (name !== "ReopenPlan.js" && text.indexOf("ReopenPlan") >= 0) importers.push(name);
         }
     })(path.join(__dirname, "..", "..", "qml"));
-    assert.deepEqual(hits, []);
+    assert.deepEqual([hits, importers], [[], []]);
 });

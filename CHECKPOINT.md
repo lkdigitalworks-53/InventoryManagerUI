@@ -8,8 +8,8 @@
 **Rules (owner):** branch work; push without asking; commits carry dextran52@gmail.com.
 
 - [x] 1. Read design, `AdjustPlan.js`, server `checkReopenOrder`, report math. Baseline `node --test` 3024/3024.
-- [ ] 2. Design section 7.
-- [ ] 3. Tests first (Node against the real server code).
-- [ ] 4. `ReopenPlan.js` + `reopenOrderKey`.
+- [x] 2. Design section 7.
+- [x] 3. Tests first (Node against the real server code), red before the helper existed.
+- [x] 4. `ReopenPlan.js` + `reopenOrderKey`; `AJ.readResults`, `SM.visibleLength` shared. Node 3052/3052.
 - [ ] 5. QML cases, coverage, mutants.
 - [ ] 6. Docs: test plan, KNOWN-ISSUES, STATUS, SKILLS, AGENTS, README. PR, CI green.

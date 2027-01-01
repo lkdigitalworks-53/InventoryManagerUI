@@ -162,3 +162,33 @@ function removeStockKey(nonce) {
 function isRemoveStockKey(key) {
     return typeof key === "string" && key.indexOf("removeStock:") === 0 && removeStockKey(key.substring(12)) === key
 }
+
+// ---- reopen order (atomic-ops RV2, design 2026-12-30-reopen-order-atomic-operation-design.md section 7) ----
+//
+// Same rules as the adjust key: random, made ONCE at the tap, kept with the queued operation. The server enforces the
+// prefix `reopenOrder:` for opType reopenOrder. Row and repair-batch ids carry the nonce, so a replay writes the same ids.
+function reopenOrderNonce(nowMs, random) {
+    return restockNonce(nowMs, random)
+}
+
+function reopenOrderKey(nonce) {
+    return _validNonce(nonce) ? "reopenOrder:" + nonce : ""
+}
+
+function isReopenOrderKey(key) {
+    return typeof key === "string" && key.indexOf("reopenOrder:") === 0 && reopenOrderKey(key.substring(12)) === key
+}
+
+function _indexed(prefix, nonce, index) {
+    if (!_validNonce(nonce)) return ""
+    if (typeof index !== "number" || !isFinite(index) || index < 0 || Math.floor(index) !== index) return ""
+    return prefix + nonce + "-" + index
+}
+
+function reopenTxId(nonce, index) {
+    return _indexed("tx-r-reo-", nonce, index)
+}
+
+function reopenRepairBatchId(nonce, index) {
+    return _indexed("BAT-RPR-REO-", nonce, index)
+}
