@@ -16,7 +16,7 @@
 - [x] 7. CI green on PR #252 (`a4e3a24`): 6991/6991 (QML 3658, Functions 3054, Rules 129, E2E 150), mergeable.
 
 ## Next
-Owner: review and merge PR #252. No open decisions (design 7.7, answered 2027-01-01).
+Owner: review and merge PR #252. Open before RV3: KNOWN-ISSUES 328 (older orders the planner refuses).
 Then **RV3** (design 7.6), RV4 device pass, `completeImportedOrder`, step 4.
 
 ## PR #252 deep review (2027-01-01, new session)
@@ -27,4 +27,4 @@ Commits carry tsadmin@gmail.com from here (owner's current instruction).
 - [x] R3. Ponytail audit of the PR's code and tests.
 - [x] R4. Fixes, test first: return rows take channel/staff from the sale row (H-9, H-10, red first); adjust ids reuse `_indexed`. Node 3089/3089.
 - [x] R5. QML case, test plan, design 7.2/7.6, KNOWN-ISSUES 328-330, Skill 223, AGENTS, STATUS. Push.
-- [ ] R6. CI green on the pushed head.
+- [x] R6. CI green on `311fa2e`: 7052/7052 (QML 3667, Functions 3103, Rules 129, E2E 153), mergeable clean.
