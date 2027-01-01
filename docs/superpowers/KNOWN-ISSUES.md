@@ -1530,7 +1530,7 @@ Parity kept on purpose (design section 7): 204 (refund rate from the newest sale
 Also open for reopen: the single-record endpoints still accept `completed` -> `pending` with no reversal from owner, admin and manager (RA2b-1, PR #247, blocks it for staff only), and `reopenOrder` does not verify money or that stock is credited (same class as 181).
 
 307. **FIXED in the PR #248 review. Was: `reopenOrder` accepted a stock credit with no `movements`**, and the server then wrote an `adjustment` ledger row instead of `sales_return` (reproduced on the fake DB). Never reachable from the app (dormant). Also tightened: repair batches are bounded per product.
-308. **OPEN, LOW: a `stock_batch` delta is not tied to a product.** `reopenOrder` and `adjustOrder` bound the units but do not check that the batch belongs to a product on the order. A buggy or modified owner / admin / manager client could credit another product's batch (they can already do so with `recordDelta`). Fix: check the stored batch's `productId` in `applyOperation`.
+308. **OPEN, LOW: a `stock_batch` delta is not tied to a product.** `reopenOrder` and `adjustOrder` bound the units but do not check that the batch belongs to a product on the order. A buggy or modified owner / admin / manager client could credit another product's batch (they can already do so with `recordDelta`). Fix: check the stored batch's `productId` in `applyOperation`. **Owner 2027-01-01: fix in a later server slice, not before RV3.**
 
 ## RA2b-2 (2026-12-31): write shapes and completion check (numbers 309-314)
 
@@ -1554,3 +1554,17 @@ Also open for reopen: the single-record endpoints still accept `completed` -> `p
 321. **OPEN, LOW (S2e-2):** no undo for a removal. Stock found again can only be added back by Restock (which books a new receipt) or Edit Product (an adjustment).
 322. **OPEN, LOW:** the feed kind to icon / colour maps are copied in `DashboardPage`, `ActivityPage` and `NotificationsSheet`. The dashboard missed `stock_removed` (fixed in the PR #250 review; test RD-5 pins that kind). Move to one helper before the next new kind.
 323. **OPEN, LOW (older than S2e-2):** the server adds a delta to the stored value without checking its type, so a quantity stored as text is concatenated (`"5"` and `-3` give `"5-3"`). A removal's product write is refused by the movement sum check; batch writes and deltas without movements are not. The app skips non-number batches and never writes text.
+
+324. **OPEN, LOW (found by the RV2 monkey): reports drop a `sale` or `return` row that has no `consumption` lineage.** `RealisedMath.byDimension` distributes a row's money over its lineage, so an empty one counts nowhere. A line with PARTIAL lineage can then be out of balance after a part return (the sale spread over the covered units, the return of the uncovered unit invisible). The app's completion records full lineage (repair batches), so this needs older or imported data. Fix in `RealisedMath` and its server mirror.
+
+325. **OPEN, LOW (found by reading, RV2): reopening an imported order can credit the wrong stock.** `completeImportedOrder` clamps the deduction on a shortfall, so a later reopen (old path and `ReopenPlan`) gives back more than was taken.
+
+326. **OPEN, LOW (RV2 review): a repair batch is created with `unitCost` 0 although the lineage knows the cost.** `AdjustPlan` and `ReopenPlan`. Units restored this way show too much profit when sold again.
+
+327. **OPEN, unassessed (seen on push, 2027-01-01): GitHub Dependabot reports 22 vulnerabilities on the default branch (3 critical, 10 high).** Needs its own slice.
+
+328. **OPEN, MEDIUM, owner decision before RV3 (RV2 review, reproduced): an order with no `sale` rows (older data) that was later exchanged or had units added cannot be reopened by `ReopenPlan`.** The added units have a sale row, the original ones do not, so the unit check answers `ledger-mismatch` for ever. The old path can reopen it. Refusing writes nothing wrong, but RV3 deletes the old path.
+
+329. **OPEN, LOW (older than RV2, reproduced): returning EVERY unit of an order through the edit can leave money on the ledger.** `AdjustPlan` prices a return from the line's stored tax rate, but exchanged units were sold at the product's current rate. Probe: 5 % line, 2 units added at 18 %, all returned: 5.20 tax stays. A later reopen writes no row (no units left), and the next completion's edits add it to the order total. Fix in `AdjustPlan` returns (negate the ledger, as `ReopenPlan` does).
+
+330. **OPEN, LOW (older than RV2, RV2 review): channel and staff edited on a completed order split the reports.** `AdjustPlan` and `_reverseCompletedOrder` stamp return rows with the order's CURRENT channel and staff, so the return lands in another channel or person than the sale. `ReopenPlan` reads the newest sale row (fixed in the PR #252 review). It still cannot split one product whose rows sit under two channels (edit the channel, then add units), and `price_adjust` rows keep the channel they were written under.

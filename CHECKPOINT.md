@@ -1,53 +1,30 @@
-# CHECKPOINT: P1 S2e-2 (stock removal), session of 2026-12-31
+# CHECKPOINT: RV2, pure `ReopenPlan.js` (atomic-ops step 3), started 2027-01-01
 
-**Branch:** `feat/2026-12-31-p1-s2e2a-remove-stock-server-op` (base `main` @ `1a69645`, PR #246 merged).
-**Rules (owner):** branch work; push without asking; no build/run; no Qt install (CI runs QML); every commit message ends `(committer taher.lkdw@gmail.com)`.
-**Previous checkpoint:** `docs/superpowers/specs/2026-12-31-pr246-merged-prev-CHECKPOINT.md`.
-**Design:** `docs/superpowers/specs/2026-12-31-p1-s2e2-stock-removal-design.md`.
-**Skills used:** brainstorming, ponytail, qt-qml, qt-ui-design.
+**Branch:** `feat/2027-01-01-rv2-reopen-plan` (base `main` @ `a1cbfbc`; #248 RV1 and #251 RA2b-2 merged).
+**Previous checkpoint:** `docs/superpowers/specs/2027-01-01-pr251-merged-prev-CHECKPOINT.md`.
+**Resume:** clone, checkout the branch, read this file and "RV2 design" (section 7) in
+`docs/superpowers/specs/2026-12-30-reopen-order-atomic-operation-design.md`. Do the first unchecked step.
+**Scope:** pure helper + key + tests + docs. Dormant. No screens, no `DataModel` change, no app build, no Qt install (CI runs QML). RV3 (wiring) is a later PR.
+**Rules (owner):** branch work; push without asking; commits carry dextran52@gmail.com.
 
-**Merged during the session:** #247 RA2b-1, merged into this branch with both role rules kept.
-**Also merged during the session:** #248 RV1 (`reopenOrder`), merged in; my KNOWN-ISSUES are now 315-321 and Skills 220-221.
+- [x] 1. Read design, `AdjustPlan.js`, server `checkReopenOrder`, report math. Baseline `node --test` 3024/3024.
+- [x] 2. Design section 7.
+- [x] 3. Tests first (Node against the real server code), red before the helper existed.
+- [x] 4. `ReopenPlan.js` + `reopenOrderKey`; `AJ.readResults`, `SM.visibleLength` shared. Node 3052/3052.
+- [x] 5. QML cases, coverage (100% lines/functions), 37/37 mutants, emulator e2e case. Node 3054/3054.
+- [x] 6. Docs: test plan, KNOWN-ISSUES 324-327, STATUS 33, Skill 223, AGENTS, README. PR #252.
+- [x] 7. CI green on PR #252 (`a4e3a24`): 6991/6991 (QML 3658, Functions 3054, Rules 129, E2E 150), mergeable.
 
-## Steps
-- [x] 1. Read status. Next P1 slice = S2e-2 pickers (recommended in PR #246's checkpoint).
-- [x] 2. Design S2e-2, slice into 2a server / 2b client pure / 2c UI / 2d F2.
-- [x] 3. Server: op type, shape check, batch ownership check, role gate, loss-kind doors closed.
-- [x] 4. Client mirror: `FailureCause.js` code `invalid-removal`.
-- [x] 5. Tests (unit, handler, parity, monkey, mutants, e2e in CI).
-- [x] 6. Docs: test plan, KNOWN-ISSUES, SKILLS, AGENTS, README, ATOMIC-OPERATIONS-STATUS.
-- [x] 7. PR #250 opened; CI green at `4e437c6` (Functions, QML, Rules, E2E). Waiting for owner review.
+## Next
+Owner: review and merge PR #252. Open before RV3: KNOWN-ISSUES 328 (older orders the planner refuses).
+Then **RV3** (design 7.6), RV4 device pass, `completeImportedOrder`, step 4.
 
-## 2026-12-31, later: owner said keep ALL of S2e-2 in PR #250; Q1-Q4 picks accepted
-Q1 owner/admin only. Q2 refused offline. Q3 "Remove stock" on the product details sheet (Restock is on the card, not the sheet). Q4 Edit Product decrease stays `adjustment` + reason, with a hint.
-- [x] 8. 2b client planner `qml/helper/RemoveStockPlan.js` + FailureCause + DescribeItem + tests
-- [x] 9. store wiring (online only), rejection handling
-- [x] 10. 2c sheet, button, hint, feed row
-- [x] 11. 2d F2: refuse deleting a product with stock
-- [x] 12. test plan, docs, CI
-
-## Resume notes (final, S2e-2 complete)
-- Built 2a-2d. Node: functions 3024, CI scripts 1264, all pass. Test plan: `docs/superpowers/test-plans/2026-12-31-p1-s2e2-stock-removal-test-plan.md`.
-- CI green at `f95ac4e` (Functions, QML, Rules, E2E). Left: owner review, functions deploy, then app build and the device steps.
-- Open for the owner: KNOWN-ISSUES 318 (staff see removal notes) and 320 (delete block is phone only).
-- #247 and #248 are merged into this branch. main checkpoint before this: `docs/superpowers/specs/2026-12-31-pr248-merged-prev-CHECKPOINT.md`.
-
-## PR #250 deep review (2027-01-01)
-Scope: `origin/main...d7d2ae6` (level with main, CI green at start). Same branch, no parallel agents, inline review.
-- [x] R1. Read server diff, client diff, connected code. Baseline functions 3050, CI scripts 1264.
-- [x] R2. Findings: (A) Dashboard recent activity has no icon/colour for `stock_removed`; (B) a queued removal was not held in the order pickers (KI 319);
-  (C) a completed-order edit could be planned on stock a queued removal had not yet moved; (D) a failed stock-batch load left "Remove stock" saying "loading" until app resume.
-- [x] R3. Tests first (15 red), then A-D fixed. functions 3053, CI scripts 1264.
-- [x] R4. Docs written and pushed.
-- [x] R5. Rebased onto `main` @ `a1cbfbc` (#251 RA2b-2). This checkpoint kept; main's is in `docs/superpowers/specs/2026-12-31-pr251-merged-prev-CHECKPOINT.md`.
-  Clash renumbering: this PR's KNOWN-ISSUES are 315-323, Skills 220-222. Role rules combined in `writeDenied` (removal rule, then staff `stockOutsideSale`), RS-20 pins both.
-  The rebase is linear, so the two old merge commits are gone; the last commit restores what they held. Old head: `6bac4d4`.
-- [x] R6. CI green on `f6d0448` (Functions, QML, Rules, E2E); PR mergeable, clean. Left: owner review, merge. Deploy functions before the app build.
-
-## PR #250 second deep review (2027-01-01, new session)
-Scope: `origin/main...8ff0910` (level with main). Same branch, inline review, no parallel agents.
-- [x] S1. Read server diff, client diff, connected code; QML linter on the diff (style rows only, qmllint not installed).
-- [ ] S2. Findings: (E) Edit Product keeps the stock it opened with, so a Save after a removal (or sale, restock) landed puts the
-  units back as an `adjustment`; (F) stuck-sync row names a removal by its first batch id; (G) the delete refusal tells a
-  person with a wrong count to record a loss; (H) the Remove stock sheet can reopen still busy. Tests first, then fix.
-- [ ] S3. Docs, push, CI.
+## PR #252 deep review (2027-01-01, new session)
+Commits carry tsadmin@gmail.com from here (owner's current instruction).
+- [x] R0. Rebased on `main` @ `c11e7ec` (#250), pushed. Conflicts: CHECKPOINT (ours), OperationKeys and docs (kept both). #250 took Skill 220-222 and issues 315-323, so RV2's are now Skill 223 and issues 324-327. Commit subjects still show the old numbers. #250's checkpoint: `docs/superpowers/specs/2027-01-01-pr250-merged-CHECKPOINT.md`.
+- [x] R1. Correctness review of `ReopenPlan.js`, `AdjustPlan.js`/`StockMovements.js` diff, keys, against server `checkReopenOrder`.
+- [x] R2. QML lint and QML rules (tests file, helper).
+- [x] R3. Ponytail audit of the PR's code and tests.
+- [x] R4. Fixes, test first: return rows take channel/staff from the sale row (H-9, H-10, red first); adjust ids reuse `_indexed`. Node 3089/3089.
+- [x] R5. QML case, test plan, design 7.2/7.6, KNOWN-ISSUES 328-330, Skill 223, AGENTS, STATUS. Push.
+- [x] R6. CI green on `311fa2e`: 7052/7052 (QML 3667, Functions 3103, Rules 129, E2E 153), mergeable clean.

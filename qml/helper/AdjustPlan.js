@@ -516,14 +516,10 @@ function _priceAdjustDoc(txId, order, orderId, ledger, inventory, now, date, lin
     }
 }
 
-// Reads the server's results for an adjustment (a live answer or a stored replay) into what the phone must store. It uses only
-// what the results say, never the plan, so it works after a relaunch when the plan is gone. Anything that is not exactly one
-// order update plus at least one ledger create is refused: a half-understood answer must never reach the local store.
-// -> { ok: true, orderId, order, txDocs: [doc], stock: { productId: stock }, batches: { batchId: qtyRemaining }, created: [batch doc] }
-//  | { ok: false, reason: "malformed-results", detail }
-function reflect(results) {
-    function bad(detail) { return { ok: false, reason: "malformed-results", detail: detail } }
-    if (!Array.isArray(results)) return bad("not-a-list")
+// The results of an order operation (adjust, reopen) sorted into what the phone must store.
+// -> { ok: true, orderId, order | null, txDocs, stock, batches, created }  |  { ok: false, reason: "malformed-results", detail }
+function readResults(results) {
+    if (!Array.isArray(results)) return badResults("not-a-list")
     var order = null
     var orderId = ""
     var txDocs = []
@@ -532,16 +528,16 @@ function reflect(results) {
     var createdDocs = []
     for (var i = 0; i < results.length; ++i) {
         var r = results[i]
-        if (!_isObj(r)) return bad("entry-" + i)
+        if (!_isObj(r)) return badResults("entry-" + i)
         if (r.kind === "delta") {
-            if (!_isObj(r.after) || typeof r.entityId !== "string") return bad("delta")
+            if (!_isObj(r.after) || typeof r.entityId !== "string") return badResults("delta")
             if (r.entity === "inventory" && _isNum(r.after.stock)) stock[r.entityId] = r.after.stock
             else if (r.entity === "stock_batch" && _isNum(r.after.qtyRemaining)) batches[r.entityId] = r.after.qtyRemaining
-            else return bad("delta")
+            else return badResults("delta")
         } else if (r.kind === "mutation") {
-            if (!_isObj(r.after) || typeof r.entityId !== "string") return bad("mutation")
+            if (!_isObj(r.after) || typeof r.entityId !== "string") return badResults("mutation")
             if (r.entity === "order") {
-                if (order !== null) return bad("two-orders")
+                if (order !== null) return badResults("two-orders")
                 order = r.after
                 orderId = r.entityId
             } else if (r.entity === "transaction") {
@@ -549,11 +545,24 @@ function reflect(results) {
             } else if (r.entity === "stock_batch") {
                 createdDocs.push(r.after)
                 if (_isNum(r.after.qtyRemaining)) batches[r.entityId] = r.after.qtyRemaining
-            } else return bad("mutation")
-        } else return bad("kind-" + i)
+            } else return badResults("mutation")
+        } else return badResults("kind-" + i)
     }
-    if (order === null || txDocs.length === 0) return bad("shape")
-    if (order.orderId !== orderId || order.status !== "completed" || !Array.isArray(order.products) || !Array.isArray(order.adjustments) || order.adjustments.length === 0)
-        return bad("order-doc")
     return { ok: true, orderId: orderId, order: order, txDocs: txDocs, stock: stock, batches: batches, created: createdDocs }
+}
+function badResults(detail) { return { ok: false, reason: "malformed-results", detail: detail } }
+
+// Reads the server's results for an adjustment (a live answer or a stored replay) into what the phone must store. It uses only
+// what the results say, never the plan, so it works after a relaunch when the plan is gone. Anything that is not exactly one
+// order update plus at least one ledger create is refused: a half-understood answer must never reach the local store.
+// -> { ok: true, orderId, order, txDocs: [doc], stock: { productId: stock }, batches: { batchId: qtyRemaining }, created: [batch doc] }
+//  | { ok: false, reason: "malformed-results", detail }
+function reflect(results) {
+    var r = readResults(results)
+    if (!r.ok) return r
+    var order = r.order
+    if (order === null || r.txDocs.length === 0) return badResults("shape")
+    if (order.orderId !== r.orderId || order.status !== "completed" || !Array.isArray(order.products) || !Array.isArray(order.adjustments) || order.adjustments.length === 0)
+        return badResults("order-doc")
+    return r
 }

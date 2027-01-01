@@ -230,3 +230,4 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 220: One gate for a dangerous ledger kind, on every door, and merge a moving `main` before calling a role rule done
 - 221: A new sheet has two registries, and a text replace must prove its anchors
 - 222: A new queued operation joins every hold and every list that draws its result
+- 223: To undo something in a ledger, negate what the ledger holds, and check it agrees with the record first

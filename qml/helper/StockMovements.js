@@ -63,14 +63,18 @@ function _sameFloors(a, b) {
     return true
 }
 
+// Characters of `text` that show something (mirror of movementLogic.visibleLength).
+function visibleLength(text) {
+    return typeof text === "string" ? text.replace(_INVISIBLE_RE, "").length : 0
+}
+
 // P1 F1 (design 2026-12-05-p1-f1-edit-reason-to-ledger-design.md): an Edit Product that LOWERS stock needs a reason of
 // MIN_REASON_LENGTH visible characters (mirror of movementLogic.checkStockReason). Numbers are read like the server's
 // stockOf: anything absent or non-numeric counts as 0. "" = fine, "reason-required" = the edit must not be queued.
 function _stockNum(v) { return (typeof v === "number" && isFinite(v)) ? v : 0 }
 function editReasonProblem(before, after, reason) {
     if (!(_stockNum(after) - _stockNum(before) < -EPSILON)) return ""
-    var text = (typeof reason === "string") ? reason.replace(_INVISIBLE_RE, "") : ""
-    return text.length >= MIN_REASON_LENGTH ? "" : "reason-required"
+    return visibleLength(reason) >= MIN_REASON_LENGTH ? "" : "reason-required"
 }
 
 // P1 F4a (mirror of movementLogic.checkStockKind, the TYPE half): "" when `stockKind` (what the starting stock of a new
