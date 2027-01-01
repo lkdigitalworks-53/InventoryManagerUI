@@ -14,7 +14,7 @@
 - [x] 6. CI green on `c7be731`.
 - [x] 7. KNOWN-ISSUES 318 rechecked: `audit_log` also exposes the reason. Options put to the owner.
 - [x] 8. Owner chose A: reason left out of the feed row (`RemoveStockPlan`), 3 red tests first, e2e case, docs (343, 344, Skill 227).
-- [ ] 9. CI green on that commit.
+- [x] 9. CI green on `a0c5212`. Nothing open on this PR: owner review and merge, deploy functions, then app build and device steps.
 
 ## Next
 Owner: review and merge #254, then deploy functions, then the app build. Later: KNOWN-ISSUES 343 (a screen that shows the reason), 344 (lock `audit_log` reads). Atomic-ops track (previous checkpoint): KNOWN-ISSUES 328 before RV3; RV3 must also ask `hasQueuedRemoval`.
