@@ -10,7 +10,7 @@ const { load, extractFunction } = require("./testSupport/qmlHelpers");
 
 const SM = load("StockMovements.js");
 const SW = load("StuckWrites.js");
-const FNS = ["_keyFor", "_keysForItem", "_lastIndexForKey", "_isItemBlocked", "markInFlight", "_markDispatched", "_mayHaveLanded", "clearInFlight",
+const FNS = ["_keyFor", "_keysForItem", "_loginKeys", "_lastIndexForKey", "_isItemBlocked", "markInFlight", "_markDispatched", "_mayHaveLanded", "clearInFlight",
     "enqueue", "enqueueBatch", "enqueueDelta", "enqueueOperation", "dueItems", "_claim", "nextDueInMs", "markSent"];
 const SRC = FNS.map((n) => extractFunction("model/OutboxStore.qml", n)).join("\n");
 

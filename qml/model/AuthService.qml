@@ -778,7 +778,8 @@ QtObject {
             uid: safeUid,
             email: safeEmail,
             displayName: safeName,
-            role: safeRole
+            role: safeRole,
+            staffId: link.skip ? "" : staffId   // RA2c: the server stamps the profile in the member's transaction
         }, function(ok, data) {
             if (!ok || !data || !data.ok) {
                 var reason = data && data.error ? data.error : "unknown"
@@ -794,13 +795,8 @@ QtObject {
                 return
             }
             loadTenantMembers()
-            // The member exists now; stamp the profile link. It was checked just above, so a refusal here means the roster
-            // changed during the round trip: say so, the Team members row then offers "Link to profile".
-            const stamped = link.skip ? link : StaffStore.linkAppUid(staffId, safeUid)
-            if (!stamped.ok)
-                memberOperationFailed("Member invited, but the staff profile was not linked: " + stamped.message)
-            else
-                memberOperationSucceeded("Member invited")
+            if (!link.skip) StaffStore.adoptAppUid(staffId, safeUid)
+            memberOperationSucceeded("Member invited")
             _contextSynced = true
             tenantContextReady(AuthStore.tenantId, AuthStore.role)
         })
@@ -831,33 +827,19 @@ QtObject {
         memberOperationSucceeded(r.already ? "Already linked to that staff profile" : "Login linked to the staff profile")
     }
 
-    // RA1b-2: move a login to another profile. Two docs change, so the order is chosen for its failure: clear the old link FIRST.
-    // If the second write cannot happen the login is merely unlinked (visible, the Orders notice and the section say so); the other
-    // order could leave one login on two profiles. The target was checked as free before anything is written, and a refusal
-    // after the first write puts the old link back.
+    // RA1b-2: move a login to another profile. RA2c: one server operation, so both profiles change or neither.
     function relinkMemberToStaffProfile(uid, staffId) {
         const guard = _linkGuardError(uid)
         if (guard) {
             memberOperationFailed(guard)
             return
         }
-        const plan = StaffLinkPolicy.checkRelink(StaffStore.staff, StaffStore.listComplete, uid, staffId)
-        if (!plan.ok) {
-            memberOperationFailed(plan.message)
+        const r = StaffStore.relinkAppUid(uid, staffId)
+        if (!r.ok) {
+            memberOperationFailed(r.message)
             return
         }
-        if (plan.already) {
-            memberOperationSucceeded("Already linked to that staff profile")
-            return
-        }
-        const cleared = StaffStore.unlinkAppUid(plan.fromStaffId, uid)
-        const linked = cleared.ok ? StaffStore.linkAppUid(staffId, uid) : cleared
-        if (!linked.ok) {
-            if (cleared.ok) StaffStore.linkAppUid(plan.fromStaffId, uid)
-            memberOperationFailed(linked.message)
-            return
-        }
-        memberOperationSucceeded("Login moved to the new staff profile")
+        memberOperationSucceeded(r.already ? "Already linked to that staff profile" : "Login moved to the new staff profile")
     }
 
     // RA1b-2: take a login off its profile. A staff login left like that cannot sell until it is linked again.
@@ -1081,12 +1063,14 @@ QtObject {
         // path, which (a) couldn't write another user's users/{uid} doc under
         // the Firestore rules and (b) hard-failed on EMAIL_EXISTS, leaving the
         // staff member without workspace access.
-        Gateway.provisionMember({
+        const request = {
             email: email,
             displayName: displayName || "",
             password: password,
-            role: safeRole
-        }, function(ok, data) {
+            role: safeRole,
+            staffId: staffId || ""   // RA2c: the server stamps the profile in the member's transaction
+        }
+        const answer = function(ok, data) {
             if (!ok || !data || !data.ok) {
                 var reason = data && data.error ? data.error : "unknown"
                 // The staff RECORD is already saved (StaffStore added it before
@@ -1101,22 +1085,19 @@ QtObject {
                 memberOperationFailed("Failed to create staff credentials: " + _provisionErrorMessage(reason))
                 return
             }
-            // Stamp the auth uid back on the staff record so a later delete can
-            // cascade to users/{uid} + members/{uid}.
-            // RA1b-2 (Q-RB-4): stamp through the guarded writer. The same account added twice would otherwise put one login on two
-            // profiles (the first match wins, and deleting the duplicate profile would remove the login's workspace access).
+            // The server stamped the profile (a later delete cascades from it to users/{uid} + members/{uid}).
             const verb = data.created ? "created" : "linked"
             loadTenantMembers()
-            if (staffId && staffId.length > 0 && data.uid) {
-                const stamped = StaffStore.linkAppUid(staffId, data.uid)
-                if (!stamped.ok) {
-                    memberOperationFailed("Staff credentials " + verb + " for " + email + ", but the new staff profile was not linked: "
-                                          + stamped.message + " Check Team members, Staff profile links.")
-                    return
-                }
-            }
+            if (staffId && data.uid) StaffStore.adoptAppUid(staffId, data.uid)
             memberOperationSucceeded("Staff credentials " + verb + " for " + email)
-        })
+        }
+        const send = function(saved) {
+            if (saved) Gateway.provisionMember(request, answer)
+            else answer(false, { ok: false, error: "staff-not-found" })
+        }
+        // RA2c: the server reads the new profile, so its create must have landed first.
+        if (Gateway.provisioningAvailable && staffId) Gateway.whenSaved("staff", staffId, send)
+        else send(true)
     }
 
     // Map a provisionMember error code to a user-facing message.
@@ -1135,6 +1116,14 @@ QtObject {
             return "this person is already on your team. Use Team members to review their role or status."
         case "not-signed-in":
             return "you're not signed in."
+        case "staff-profile-required":
+            return "pick the staff profile this login belongs to."
+        case "staff-not-found":
+            return "the staff profile has not reached the server yet. Check your connection and try again."
+        case "staff-link-taken":
+            return "that login or staff profile is already linked. Check Team members, Staff profile links."
+        case "invalid-staff-id":
+            return "the staff profile ID is not valid."
         case "provisioning-unavailable":
             return "Login access will be enabled once the server is set up."
         default:

@@ -121,6 +121,7 @@ QtObject {
     // entityId for a batch. Delta items ("deltas" present) key the same way
     // a single call does, since they're always single-entity.
     function _keysForItem(item) {
+        var logins = _loginKeys(item)
         if (item.ops) {
             var seen = {}
             var opKeys = []
@@ -128,15 +129,35 @@ QtObject {
                 var k = _keyFor(item.ops[o].entity, item.ops[o].entityId)
                 if (!seen[k]) { seen[k] = true; opKeys.push(k) }
             }
-            return opKeys
+            return opKeys.concat(logins)
         }
         if (item.items) {
             var out = []
             for (var i = 0; i < item.items.length; ++i)
                 out.push(_keyFor(item.entity, item.items[i].entityId))
-            return out
+            return out.concat(logins)
         }
-        return [_keyFor(item.entity, item.entityId)]
+        return [_keyFor(item.entity, item.entityId)].concat(logins)
+    }
+
+    // RA2c: a staff write that changes a login also claims that login, so "free this login" is always sent before
+    // "give it to another profile" (the server refuses one login on two profiles).
+    function _loginKeys(item) {
+        var out = []
+        var add = function(w, entity) {
+            if (entity !== "staff") return
+            var from = (w.before && w.before.appUid) || ""
+            var to = (w.after && w.after.appUid) || ""
+            if (from === to) return
+            // Each key once: _claim reads a repeat as "behind an earlier item" and the write would never be sent.
+            var claim = function(uid) { if (uid && out.indexOf("login:" + uid) === -1) out.push("login:" + uid) }
+            claim(from)
+            claim(to)
+        }
+        if (item.ops) item.ops.forEach(function(o) { add(o, o.entity) })
+        else if (item.items) item.items.forEach(function(i) { add(i, item.entity) })
+        else if (!item.deltas) add(item, item.entity)
+        return out
     }
 
     // Is ANYTHING in flight for any key this item touches? Used by
@@ -221,7 +242,8 @@ QtObject {
 
         // A call that depends on another item is never merged into anything (it is a held
         // ledger row with its own identity), and nothing merges into it (unique entityId).
-        var at = (call.dependsOn || call.action === "delete") ? -1 : _lastIndexForKey(arr, key)
+        // RA2c: nor is a write that changes a login: merged, it would jump ahead of the write that frees that login.
+        var at = (call.dependsOn || call.action === "delete" || _loginKeys(call).length > 0) ? -1 : _lastIndexForKey(arr, key)
         var candidate = at < 0 ? null : arr[at]
         if (candidate && !candidate.items && !candidate.deltas && !candidate.ops && !candidate.dependsOn
                 && candidate.action !== "delete" && _inFlightKeys[key] !== candidate.requestId

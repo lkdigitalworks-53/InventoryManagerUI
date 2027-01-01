@@ -382,6 +382,47 @@ QtObject {
         return r
     }
 
+    // RA2c: move a login between two profiles in ONE server operation (both docs change or neither), queued like any
+    // write, so it works offline. Returns the StaffLinkPolicy.checkRelink result.
+    function relinkAppUid(uid, staffId) {
+        const plan = StaffLinkPolicy.checkRelink(staff, listComplete, uid, staffId)
+        if (!plan.ok || plan.already) return plan
+        const from = findIndexById(plan.fromStaffId)
+        const to = findIndexById(staffId)
+        const arr = _clone()
+        const fromBefore = Object.assign({}, arr[from])
+        const toBefore = Object.assign({}, arr[to])
+        delete arr[from].appUid
+        arr[to].appUid = uid
+        staff = arr
+        Gateway.recordOperation("staffLink", [
+            { kind: "mutation", entity: "staff", entityId: plan.fromStaffId, action: "update", before: fromBefore, after: arr[from] },
+            { kind: "mutation", entity: "staff", entityId: staffId, action: "update", before: toBefore, after: arr[to] }
+        ], "staffLink:" + Gateway._nextRequestId(), null, null)
+        return plan
+    }
+
+    // RA2c: provisionMember already stamped this link on the server. Mirror it here, with no write of our own.
+    function adoptAppUid(staffId, appUid) {
+        const idx = findIndexById(staffId)
+        if (idx < 0) return
+        const arr = _clone()
+        arr[idx].appUid = appUid
+        staff = arr
+    }
+
+    // RA2c: the server refused a queued move. Nothing changed there, so re-read to drop the optimistic copy.
+    // Returns the message to show, "" for none.
+    function onStaffLinkRejected(rejection) {
+        refreshFromFirebase(function() { return true })
+        const error = rejection ? rejection.error : ""
+        if (rejection && rejection.discarded === true) return ""
+        if (error === "role-not-allowed") return "Only owner/admin can link a login to a staff profile."
+        if (error === "staff-link-taken")
+            return "The login was not moved: it is already linked to another staff profile. Check Team members, Staff profile links."
+        return "The login was not moved: the staff profiles changed on another device. Check Team members and try again."
+    }
+
     function clear() {
         _cancelRefresh()
         hasMore = true   // nothing is loaded now, so the link must read "not known yet", not "none"
@@ -417,6 +458,8 @@ QtObject {
         for (var i = 0; i < arr.length; ++i) {
             if (arr[i].staffId === entityId) { idx = i; break }
         }
+        // RA2c: a refused link usually means another profile holds the login and this phone has not seen it.
+        const loginRefused = idx >= 0 && !!current && (arr[idx].appUid || "") !== (current.appUid || "")
         if (current) {
             if (idx >= 0) arr[idx] = current
             else arr.push(current)
@@ -424,6 +467,7 @@ QtObject {
             arr.splice(idx, 1)
         }
         staff = arr
+        if (loginRefused) refreshFromFirebase(function() { return true })
         // A rejected delete restored the live record: the local tombstone
         // no longer describes reality (isRemoved() would already ignore it,
         // but drop it so nextStaffId doesn't treat a live id as burned).

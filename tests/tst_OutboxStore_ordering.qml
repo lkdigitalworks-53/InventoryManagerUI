@@ -94,4 +94,24 @@ TestCase {
         compare(_ids(OutboxStore.items), "a")
         compare(OutboxStore.items[0].after.v, "b")
     }
+
+    // ── RA2c: one login on one profile ──
+    function _staff(id, rec, fromUid, toUid) {
+        return OutboxStore.enqueue({ requestId: id, entity: "staff", entityId: rec, action: "update",
+                                     before: fromUid ? { appUid: fromUid } : {}, after: toUid ? { appUid: toUid } : {} })
+    }
+
+    function test_a_link_waits_for_the_unlink_of_the_same_login() {
+        _staff("free", "S1", "u1", "")
+        _staff("take", "S2", "", "u1")
+        OutboxStore.markFailed("free")
+        compare(_ids(OutboxStore.dueItems()), "")
+    }
+
+    function test_a_queued_move_is_due_although_both_of_its_ops_name_the_login() {
+        OutboxStore.enqueueOperation({ requestId: "m", opType: "staffLink", ops: [
+            { kind: "mutation", entity: "staff", entityId: "S1", action: "update", before: { appUid: "u1" }, after: {} },
+            { kind: "mutation", entity: "staff", entityId: "S2", action: "update", before: {}, after: { appUid: "u1" } }] })
+        compare(_ids(OutboxStore.dueItems()), "m")
+    }
 }
