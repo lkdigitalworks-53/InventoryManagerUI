@@ -14,7 +14,8 @@ Branch `fix/2027-01-01-return-rows-channel-staff` from `main` @ `17390e2` (#252)
 - [x] Docs, test plan.
 
 ## Next
-- [ ] Push and open the PR. The PAT given earlier was stopped as no longer valid: needs a NEW one, or apply the patch file.
+- [x] Pushed, PR #255 open. (An earlier "credential no longer valid" stop was the session's, not the PAT's.)
+- [ ] #253 and #254 also edit CHECKPOINT and KNOWN-ISSUES: whoever merges later rebases those two docs.
 - [ ] CI green.
 - [ ] Owner: confirm the tax treatment with an accountant; decide KNOWN-ISSUES 328 before RV3.
 - [ ] RV3 (design 7.6), RV4 device pass.
