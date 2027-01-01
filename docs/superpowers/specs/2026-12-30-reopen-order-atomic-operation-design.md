@@ -110,3 +110,9 @@ remaining lines, so the order still nets to zero. If no line holds units, there 
 - Every refusal in 7.4 needs a plain message (`FailureCause.forReopenOrder`), and `notRestocked` names shown.
 - `stockComplete` = `InventoryStore.listComplete && !StockBatchStore.hasMore`; `ledgerComplete` = `!TransactionStore.hasMore`.
 - Add the reason field, refuse offline (Q-RV-1), delete `_reverseCompletedOrder`, turn guard RV-18 into a wiring guard.
+
+### 7.7 Owner decisions (2027-01-01)
+- **Q-RV2-1:** return-row money comes from the ledger (7.3 option B, as built).
+- **Q-RV2-2:** KNOWN-ISSUES 308 (server: batch delta not tied to a product) is a later server slice, not a blocker for RV3.
+- **Q-RV2-3:** the server does not lock order lines during a reopen. The planner never changes them.
+

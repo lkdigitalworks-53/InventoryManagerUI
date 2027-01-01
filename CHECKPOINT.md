@@ -16,5 +16,5 @@
 - [x] 7. CI green on PR #252 (`a4e3a24`): 6991/6991 (QML 3658, Functions 3054, Rules 129, E2E 150), mergeable.
 
 ## Next
-Owner: review PR #252. Open decisions: (1) money source, design 7.3 (built: ledger); (2) KNOWN-ISSUES 308 server fix before RV3 or later.
+Owner: review and merge PR #252. No open decisions (design 7.7, answered 2027-01-01).
 Then **RV3** (design 7.6), RV4 device pass, `completeImportedOrder`, step 4.

@@ -1530,7 +1530,7 @@ Parity kept on purpose (design section 7): 204 (refund rate from the newest sale
 Also open for reopen: the single-record endpoints still accept `completed` -> `pending` with no reversal from owner, admin and manager (RA2b-1, PR #247, blocks it for staff only), and `reopenOrder` does not verify money or that stock is credited (same class as 181).
 
 307. **FIXED in the PR #248 review. Was: `reopenOrder` accepted a stock credit with no `movements`**, and the server then wrote an `adjustment` ledger row instead of `sales_return` (reproduced on the fake DB). Never reachable from the app (dormant). Also tightened: repair batches are bounded per product.
-308. **OPEN, LOW: a `stock_batch` delta is not tied to a product.** `reopenOrder` and `adjustOrder` bound the units but do not check that the batch belongs to a product on the order. A buggy or modified owner / admin / manager client could credit another product's batch (they can already do so with `recordDelta`). Fix: check the stored batch's `productId` in `applyOperation`.
+308. **OPEN, LOW: a `stock_batch` delta is not tied to a product.** `reopenOrder` and `adjustOrder` bound the units but do not check that the batch belongs to a product on the order. A buggy or modified owner / admin / manager client could credit another product's batch (they can already do so with `recordDelta`). Fix: check the stored batch's `productId` in `applyOperation`. **Owner 2027-01-01: fix in a later server slice, not before RV3.**
 
 ## RA2b-2 (2026-12-31): write shapes and completion check (numbers 309-314)
 
