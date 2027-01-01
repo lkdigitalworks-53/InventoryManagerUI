@@ -16,6 +16,6 @@ Branch `fix/2027-01-01-return-rows-channel-staff` from `main` @ `17390e2` (#252)
 ## Next
 - [x] Pushed, PR #255 open. (An earlier "credential no longer valid" stop was the session's, not the PAT's.)
 - [ ] #253 and #254 also edit CHECKPOINT and KNOWN-ISSUES: whoever merges later rebases those two docs.
-- [ ] CI green.
+- [x] CI green on `0c2df77`: 7068/7068 (QML 3670, Functions 3116, Rules 129, E2E 153), mergeable clean.
 - [ ] Owner: confirm the tax treatment with an accountant; decide KNOWN-ISSUES 328 before RV3.
 - [ ] RV3 (design 7.6), RV4 device pass.
