@@ -42,4 +42,4 @@ Scope: `origin/main...d7d2ae6` (level with main, CI green at start). Same branch
 - [x] R5. Rebased onto `main` @ `a1cbfbc` (#251 RA2b-2). This checkpoint kept; main's is in `docs/superpowers/specs/2026-12-31-pr251-merged-prev-CHECKPOINT.md`.
   Clash renumbering: this PR's KNOWN-ISSUES are 315-323, Skills 220-222. Role rules combined in `writeDenied` (removal rule, then staff `stockOutsideSale`), RS-20 pins both.
   The rebase is linear, so the two old merge commits are gone; the last commit restores what they held. Old head: `6bac4d4`.
-- [ ] R6. CI green on the rebased head. Deploy functions before the app build.
+- [x] R6. CI green on `f6d0448` (Functions, QML, Rules, E2E); PR mergeable, clean. Left: owner review, merge. Deploy functions before the app build.
