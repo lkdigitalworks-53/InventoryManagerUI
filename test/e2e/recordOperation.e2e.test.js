@@ -1708,6 +1708,53 @@ test("RV1: shape on the real endpoint: a changed epoch, a short ledger, a blank 
     } finally { await wipeReopen(); }
 });
 
+// ---- RV2: the ops the phone's planner builds (qml/helper/ReopenPlan.js), from documents read back from real Firestore ----
+test("RV2: ReopenPlan's own ops are accepted by the real endpoint, every unit comes back and the ledger nets to zero", async () => {
+    const { load, plain } = require("../../functions/test/testSupport/qmlHelpers");
+    const RP = load("ReopenPlan.js"), OM = load("OrderMath.js");
+    const oid = "opE2E-rp-ord", pid = "opE2E-rp-prd", bid = "opE2E-rp-bat", key = "reopenOrder:opE2E-rp1";
+    const totals = (lines) => {
+        const t = plain(OM.allocate({ products: lines })).totals;
+        return { subtotal: t.gross, discount: t.discount, tax: t.tax, taxBreakdown: [], total: t.total, itemCount: t.itemCount };
+    };
+    const docs = ["orders/" + oid, "inventory/" + pid, "stock_batches/" + bid, "transactions/opE2E-rp-sale",
+        "transactions/tx-r-reo-opE2E-rp1-0", "stock_batches/BAT-RPR-REO-opE2E-rp1-0"];
+    try {
+        const line = { productId: pid, name: "RP item", price: 33.33, quantity: 3, taxable: true, taxPercent: 18, discountType: "percent", discountValue: 7,
+            consumption: [{ batchId: bid, supplierId: "", qtyConsumed: 2, unitCost: 10.5 }, { batchId: "opE2E-rp-gone", supplierId: "", qtyConsumed: 1, unitCost: 9 }] };
+        const sale = plain(OM.allocate({ products: [line] })).perLine[0];
+        const t = totals([line]);
+        await seed(docs[0], { orderId: oid, customer: "E2E", status: "completed", completionEpoch: 1, adjustments: [], products: [line],
+            subtotal: t.subtotal, discount: t.discount, tax: t.tax, taxBreakdown: [], total: t.total, items: 3 });
+        await seed(docs[1], { productId: pid, name: "RP item", stock: 5, price: 20 });
+        await seed(docs[2], { batchId: bid, productId: pid, qtyRemaining: 1, qtyReceived: 3, unitCost: 10.5 });
+        await seed(docs[3], { txId: "opE2E-rp-sale", kind: "sale", orderId: oid, productId: pid, quantity: 3,
+            net: sale.net, tax: sale.tax, discountShare: sale.discountShare });
+
+        const p = plain(RP.build({ key: key, order: await read(docs[0]), status: "pending", reason: "Completed by mistake", changes: { customer: "E2E 2" },
+            now: "2027-01-01T10:00:00.000Z", date: "2027-01-01", ledger: [await read(docs[3])], ledgerComplete: true, stockComplete: true,
+            inventory: { [pid]: await read(docs[1]) }, batches: { [pid]: [await read(docs[2])] }, computeTotals: totals }));
+        assert.equal(p.ok, true, JSON.stringify(p));
+        const body = { requestId: p.key, opType: p.opType, clientTimestamp: "2027-01-01T10:00:00.000Z", ops: p.ops };
+        const r = await post(body);
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        assert.equal(plain(RP.reflect(r.body.results)).ok, true);
+        assert.equal((await read(docs[1])).stock, 8);
+        assert.equal((await read(docs[2])).qtyRemaining, 3);
+        assert.equal((await read(docs[5])).qtyRemaining, 1, "repair batch for the missing one");
+        const order = await read(docs[0]);
+        assert.deepEqual([order.status, order.customer, order.products[0].consumption], ["pending", "E2E 2", []]);
+        const back = await read(docs[4]);
+        for (const f of ["net", "tax", "discountShare"]) assert.ok(Math.abs(back[f] + sale[f]) < 1e-9, f);
+        assert.equal((await post(body)).body.idempotentReplay, true);
+        assert.equal((await read(docs[1])).stock, 8, "the stock moved once");
+    } finally {
+        for (const id of docs) await db.doc(T + id).delete();
+        for (const coll of ["audit_log", "stock_movements"])
+            for (const ref of await db.collection(T + coll).listDocuments()) if (ref.id.startsWith(key)) await ref.delete();
+    }
+});
+
 // ---- RA2b-2 (CI-only, written against the emulator): what a staff completion contains, and supplier writes ----
 // The exact shape the phone's CompletionPlan sends for one line, one batch, no tax or discount. Seeds the batch, and the order
 // unless `stored` (the order as the server holds it now) is given.
