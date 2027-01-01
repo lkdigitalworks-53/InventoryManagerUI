@@ -223,13 +223,15 @@ function build(input) {
         }
 
         var unitPrice = line.price
+        // channel and staff of the SALE being reversed: both can be edited on a completed order, and the reports must net to zero
+        var booked = AJ._firstSaleEvent(ledger, orderId, productId) || order
         txDocs.push({
             txId: Keys.reopenTxId(nonce, n), kind: "return", timestamp: inp.now, date: inp.date,
             productId: productId, productName: line.name || "",
             category: AJ._stampedCategory(ledger, inp.inventory, productId, orderId),
             quantity: -qty, unitCost: 0, unitPrice: unitPrice,
             net: 0 - money[n].net, tax: 0 - money[n].tax, discountShare: 0 - money[n].discountShare, total: 0 - qty * unitPrice,
-            orderId: orderId, orderChannel: order.orderChannel || "", staffId: order.staffId || "",
+            orderId: orderId, orderChannel: booked.orderChannel || "", staffId: booked.staffId || "",
             consumption: reversed, reason: "reopened", condition: "restock", note: reason
         })
     }

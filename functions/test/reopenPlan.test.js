@@ -213,6 +213,28 @@ test("H-3 to processing, with header changes saved in the same step; the sale's 
     assertNetZero(rows(db));
 });
 
+test("H-9 channel and staff edited on the completed order: the return rows follow the SALE rows, so every report still nets to zero", async () => {
+    const w = world();
+    Object.assign(w.order, { orderChannel: "Shop", staffId: "S-2" });   // plain Save after completion; the sale rows keep Online / S-1
+    const p = plan(w);
+    assert.deepEqual(p.txDocs.map((t) => [t.orderChannel, t.staffId]), [["Online", "S-1"], ["Online", "S-1"]]);
+    const db = dbOf(w);
+    await apply(db, p);
+    assertNetZero(rows(db));
+});
+
+test("H-10 several sale generations: the NEWEST sale row of the product names channel and staff; no sale row falls back to the order", () => {
+    const w = world();
+    const older = w.ledger.map((t) => Object.assign({}, t, { txId: t.txId + "-old", orderChannel: "Old", staffId: "S-0" }));
+    const undone = older.map((t) => Object.assign({}, t, { txId: t.txId + "-r", kind: "return", quantity: -t.quantity, net: -t.net, tax: -t.tax, discountShare: -t.discountShare }));
+    const p = plan(w, { ledger: w.ledger.concat(undone, older) });          // newest first, as the store holds it
+    assert.deepEqual([p.txDocs[0].orderChannel, p.txDocs[0].staffId], ["Online", "S-1"]);
+    const legacy = plan(w, { ledger: [] });
+    assert.deepEqual([legacy.txDocs[0].orderChannel, legacy.txDocs[0].staffId], ["Online", "S-1"]);
+    const blank = plan(w, { ledger: w.ledger.map((t) => Object.assign({}, t, { orderChannel: "", staffId: undefined })) });
+    assert.deepEqual([blank.txDocs[0].orderChannel, blank.txDocs[0].staffId], ["", ""], "a sale booked under no channel is reversed under no channel");
+});
+
 test("H-4 an adjusted order (price cut, part return, exchange at a newer tax rate, discount) nets to zero; recomputing from the lines would not", async () => {
     const start = world();
     start.inventory["PRD-001"].taxPercent = 18;      // the rate rose after the sale: added units are taxed at 18, the line says 5

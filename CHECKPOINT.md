@@ -22,8 +22,8 @@ Then **RV3** (design 7.6), RV4 device pass, `completeImportedOrder`, step 4.
 ## PR #252 deep review (2027-01-01, new session)
 Commits carry tsadmin@gmail.com from here (owner's current instruction).
 - [x] R0. Rebased on `main` @ `c11e7ec` (#250), pushed. Conflicts: CHECKPOINT (ours), OperationKeys and docs (kept both). #250 took Skill 220-222 and issues 315-323, so RV2's are now Skill 223 and issues 324-327. Commit subjects still show the old numbers. #250's checkpoint: `docs/superpowers/specs/2027-01-01-pr250-merged-CHECKPOINT.md`.
-- [ ] R1. Correctness review of `ReopenPlan.js`, `AdjustPlan.js`/`StockMovements.js` diff, keys, against server `checkReopenOrder`.
+- [x] R1. Correctness review of `ReopenPlan.js`, `AdjustPlan.js`/`StockMovements.js` diff, keys, against server `checkReopenOrder`.
 - [ ] R2. QML lint and QML rules (tests file, helper).
 - [ ] R3. Ponytail audit of the PR's code and tests.
-- [ ] R4. Fixes, test first.
+- [ ] R4. Fixes, test first. Done so far: return rows take channel/staff from the sale row (H-9, H-10, red first); adjust ids reuse `_indexed`. Node 3089/3089.
 - [ ] R5. Test plan, docs, skills. Push. CI green.
