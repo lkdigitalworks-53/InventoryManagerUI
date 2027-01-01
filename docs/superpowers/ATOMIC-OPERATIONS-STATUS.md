@@ -293,3 +293,8 @@ grep -rn "ActivityLog.record(" qml --include=*.qml | grep -v ActivityLog.qml | w
 - **Gap lines:** G1 six op types on the server, five on the client. `_reverseCompletedOrder` still open until RV3.
 - **Next (arc order):** RV2 (pure `ReopenPlan.js`; owner answered 2026-12-31: refuse offline and on conflict, typed reason required, sent as row `note`), RV3 (wire, delete `_reverseCompletedOrder`), RV4 device pass, then `completeImportedOrder`, step 4 (import chunking). AO4 and AP4 device passes are the owner's.
 - **Deploy:** functions can ship any time (dormant); RV3 needs them first.
+
+## P1 S2e-2 (2026-12-31): `removeStock`
+- Server, phone planner, store wiring, sheet and the F2 delete block built in PR #250. Not deployed, not tried on a device.
+- `removeStock` joins the atomic operation types (stock, batches, ledger row, feed row). Deploy functions before the app build.
+- Owner decisions: owner/admin only; online only; button on the product sheet; Edit Product decrease stays `adjustment`.

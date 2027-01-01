@@ -90,14 +90,14 @@ function sandbox(opts) {
     const ctx = {
         DocLimits, products: o.products, _pendingDeletes: {},
         tooLargeMessage: "TOO-LARGE", parkedWriteMessage: "PARKED", restockPendingMessage: "PENDING", adjustPendingMessage: "ADJUSTING",
-        hasQueuedRestock: () => o.queued, hasQueuedAdjust: () => o.adjusting, hasParkedWrite: () => o.parked,
+        hasQueuedRestock: () => o.queued, hasQueuedAdjust: () => o.adjusting, hasQueuedRemoval: () => !!o.removing, removalPendingMessage: "REMOVING", hasParkedWrite: () => o.parked,
         findIndexById: (id) => { for (let i = 0; i < ctx.products.length; ++i) if (ctx.products[i].productId === id) return i; return -1; },
         _clone: () => ctx.products.map((p) => Object.assign({}, p)),
         Gateway: { recordMutation: (...a) => log.mutations.push(plain(a)) },
         StockBatchStore: { batches: [{ productId: "p1", batchId: "b1" }, { productId: "p2", batchId: "b2" }] },
     };
     vm.createContext(ctx);
-    for (const f of ["restockHoldMessage", "adjustHoldMessage", "updateRefusal", "deleteProduct"]) vm.runInContext(extractFunction("model/InventoryStore.qml", f), ctx);
+    for (const f of ["restockHoldMessage", "adjustHoldMessage", "removalHoldMessage", "updateRefusal", "deleteProduct"]) vm.runInContext(extractFunction("model/InventoryStore.qml", f), ctx);
     return { ctx, log, o };
 }
 

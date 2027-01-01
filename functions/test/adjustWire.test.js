@@ -96,6 +96,8 @@ function world(options) {
     const outbox = storeContext("model/OutboxStore.qml", ["hasQueuedOperationFor"], { items: [] });
     outbox.parked = new Set();      // "entity/id" of a stuck write
     outbox.hasParkedForEntity = (e, id) => outbox.parked.has(e + "/" + id);
+    Object.assign(inventory, storeContext("model/InventoryStore.qml", ["hasQueuedRemoval"], { OutboxStore: outbox }));
+    inventory.removalPendingMessage = "REMOVING";
 
     const dm = {
         console: { warn: (...a) => log.warned = a.join(" "), log() {} }, Date, Math, AdjustPlan: AJ, AdjustFlow: AF,
@@ -292,6 +294,18 @@ test("W-6 a parked write on any record the plan touches: refused, nothing sent",
     w.outbox.parked.add("inventory/PRD-002");   // not touched by a Tomato-only return
     ui(w, returnOne(w));
     assert.equal(w.log.requests.length, 1);
+});
+
+test("W-6b S2e-2: a stock removal still queued for a product the edit touches: refused; another product's removal is not", () => {
+    const removal = (id) => ({ requestId: "removeStock:1-a", opType: "removeStock", ops: [{ entity: "inventory", entityId: id }] });
+    const w = world();
+    w.outbox.items.push(removal("PRD-001"));
+    ui(w, returnOne(w));
+    assertRefused(w, "REMOVING");
+    const other = world();
+    other.outbox.items.push(removal("PRD-002"));    // not touched by a Tomato-only return
+    ui(other, returnOne(other));
+    assert.equal(other.log.requests.length, 1);
 });
 
 test("W-7 no change: no request, says so, no orderUpdated", () => {
@@ -647,7 +661,7 @@ test("W-34 a sale of a product whose order edit is still queued is refused with 
         const ctx = {
             OrdersStore: { getById: () => ({ orderId: "ORD-009", status: "pending", products: [{ productId, name: "N" }] }) },
             InventoryStore: { hasQueuedAdjust: w.inventory.hasQueuedAdjust, hasParkedWrite: () => false, hasUnsyncedEdit: () => false,
-                hasQueuedRestock: () => false, adjustPendingSaleMessage: "WAIT" },
+                hasQueuedRestock: () => false, hasQueuedRemoval: () => false, adjustPendingSaleMessage: "WAIT" },
             _resolveInventory: (l) => ({ productId: l.productId }), _completeAttempt: () => { ctx.attempted = true; },
             _completingOrderIds: {}, stockErrorMsg: ""
         };

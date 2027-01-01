@@ -201,7 +201,7 @@ BottomSheet {
     property var _buildScope: null
     readonly property var _pickerHooks: ({
         hasPendingMint: function(id) { return StockBatchStore.hasPendingMint(id) },
-        hasQueuedRestock: function(id) { return InventoryStore.hasQueuedRestock(id) },
+        hasQueuedRestock: function(id) { return InventoryStore.hasQueuedStockChange(id) },
         unsyncedState: function(id) { return InventoryStore.syncStateOf(id) },
         hasPrice: function(p) { return NP.priceOf(p) !== null },
         beginBuild: function() { const lines = dlg._pickerLinesNow(), ctx = dlg._pickerCtx(); dlg._buildLines = lines; dlg._buildCtx = ctx; dlg._buildScope = Edit.scopeOf(lines, ctx) },

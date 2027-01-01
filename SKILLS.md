@@ -5900,3 +5900,31 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 3. Check the ids written inside a document, not only the document id. Clients key on the inner one.
 4. Tamper one field per case, and assert the refusal reason and zero writes.
 5. Type-check every field you feed your own arithmetic. If the reader converts (`Number(x)`) and the checker does not, the two can disagree about the same stored bytes (PR #251 review, 312).
+
+## Skill 220: One gate for a dangerous ledger kind, on every door, and merge a moving `main` before calling a role rule done
+
+**Where it came from:** P1 S2e-2a, `removeStock`. Gating only the new operation would have left `recordDelta` accepting `theft` rows from any role.
+
+**Rules:**
+1. When a new operation is the intended writer of a sensitive value, gate the VALUE (here the movement kind) in the shared write check, not only the new operation type.
+2. List the legitimate senders of that value first (`grep` the phone code). Here: only the damaged-return `write_off` inside `adjustOrder`, which is exempt by name.
+3. Test each refused door with a request that is legal in every other way, so the refusal can only come from the new rule. A staff `completeOrder` with no order op is refused for a different reason.
+4. A coverage number that contradicts the tests is a measurement fault until shown otherwise: look for a test that recompiles the file.
+
+## Skill 221: A new sheet has two registries, and a text replace must prove its anchors
+
+**Where it came from:** P1 S2e-2c, `RemoveStockDialog`.
+
+**Rules:**
+1. A new dialog in `Main.qml` goes in `_allDialogs()` (Back and workspace change close it) and, if it is an edit form, sets `holdsRefresh` and joins `FORMS` in `refreshWiring.test.js`. Both are guarded in `.github/scripts/__tests__`, so run that folder too, not only `functions`.
+2. A new `SpinBox` joins the list in `pickerS5e3cAudit.test.js` and pins `palette.text`.
+3. When a script replaces the text between two markers, check the end marker comes after the start marker: an empty slice passed to `str.replace` inserts the new text between every character.
+
+## Skill 222: A new queued operation joins every hold and every list that draws its result
+
+**Where it came from:** PR #250 review. `removeStock` was held for sale, restock, edit and delete, but not in the order pickers or the completed-order edit, and the dashboard drew its feed row with no icon.
+
+**Rules:**
+1. Before calling a hold done, `grep` the sibling operation's guard (`hasQueuedRestock`, `hasQueuedAdjust`) and decide every hit, including hooks passed into dialogs.
+2. A new activity kind: `grep` an older kind (`product_restocked`) across `qml/` and handle every hit. Pin the surfaces in a test.
+3. A refusal that says "try again" must be true on its own: if a failed load causes it, start the load again.

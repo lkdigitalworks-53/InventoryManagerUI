@@ -100,14 +100,14 @@ function check(f) {
   if (!/Qt\.application\.state === Qt\.ApplicationActive\) \{[\s\S]*?AuthService\.onAppResumed\(\)[\s\S]*?dataModel\.requestRefresh\("resume"\)/.test(f.main)) v.push('Main: resume hook');
   if (!/readonly property bool anyHeld: _held !== null/.test(f.lock)) v.push('LockManager.anyHeld');
   if (!/function isSessionOpen\(\) \{ return _sessionOpen\(\) \}/.test(f.auth) || !/function tokenNeedsRefresh\(\) \{ return _tokenExpiring\(\) \}/.test(f.auth)) v.push('AuthService readers');
-  // edit forms hold the refresh (L4-D10): counter, base sheet hook, the nine opt-in forms and nobody else, sign-out reset, close trigger
+  // edit forms hold the refresh (L4-D10): counter, base sheet hook, the ten opt-in forms and nobody else, sign-out reset, close trigger
   if (!/readonly property bool anyEditing: editHolds > 0/.test(f.lock) || !/function holdForEdit\(\) \{ editHolds\+\+ \}/.test(f.lock) || !/function releaseEdit\(\) \{ if \(editHolds > 0\) editHolds-- \}/.test(f.lock) || !/function resetEditHolds\(\) \{ editHolds = 0 \}/.test(f.lock)) v.push('LockManager edit-hold counter');
   const sh = f.sheet;
   if (!/property bool holdsRefresh: false/.test(sh) || !/if \(on === _holding\) return/.test(sh)) v.push('BottomSheet: holdsRefresh / idempotent hold');
   if (!/aboutToShow\.connect\(function\(\) \{ root\._setHold\(root\.holdsRefresh\) \}\)/.test(sh) || !/closed\.connect\(function\(\) \{ root\._setHold\(false\) \}\)/.test(sh)) v.push('BottomSheet: hold not taken on show / released on close');
   if (!/Component\.onDestruction: _setHold\(false\)/.test(sh)) v.push('BottomSheet: no release on destruction');
   if (!/LockManager\.holdForEdit\(\)/.test(sh) || !/LockManager\.releaseEdit\(\)/.test(sh)) v.push('BottomSheet: does not call the counter');
-  const FORMS = ['AddProductDialog', 'EditProductDialog', 'NewOrderDialog', 'OrderDetailDialog', 'RestockDialog', 'AddStaffDialog', 'StaffDetailDialog', 'ImportPreviewDialog', 'ConfirmReturnSheet'].map(n => n + '.qml');
+  const FORMS = ['AddProductDialog', 'EditProductDialog', 'NewOrderDialog', 'OrderDetailDialog', 'RestockDialog', 'RemoveStockDialog', 'AddStaffDialog', 'StaffDetailDialog', 'ImportPreviewDialog', 'ConfirmReturnSheet'].map(n => n + '.qml');
   for (const n of Object.keys(f.pages)) {
     const has = /^\s*holdsRefresh:\s*true/m.test(f.pages[n]);
     if (FORMS.includes(n) && !has) v.push(n + ': edit form does not hold the refresh');
@@ -176,7 +176,7 @@ const MUT = [
 for (const [name, fn] of MUT) test('wiring mutant killed: ' + name, () => { const f = snapshot(); fn(f); assert.ok(check(f).length > 0, 'not noticed'); });
 
 test('wiring mutant killed: an edit form loses its holdsRefresh opt-in', () => {
-  for (const n of ['AddProductDialog.qml', 'EditProductDialog.qml', 'NewOrderDialog.qml', 'OrderDetailDialog.qml', 'RestockDialog.qml', 'AddStaffDialog.qml', 'StaffDetailDialog.qml', 'ImportPreviewDialog.qml', 'ConfirmReturnSheet.qml']) {
+  for (const n of ['AddProductDialog.qml', 'EditProductDialog.qml', 'NewOrderDialog.qml', 'OrderDetailDialog.qml', 'RestockDialog.qml', 'RemoveStockDialog.qml', 'AddStaffDialog.qml', 'StaffDetailDialog.qml', 'ImportPreviewDialog.qml', 'ConfirmReturnSheet.qml']) {
     const f = snapshot(); assert.ok(/holdsRefresh: true/.test(f.pages[n]), 'anchor ' + n);
     f.pages[n] = f.pages[n].replace(/holdsRefresh: true/, 'holdsRefresh: false'); assert.ok(check(f).length > 0, n);
   }

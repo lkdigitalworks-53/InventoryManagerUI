@@ -29,7 +29,7 @@ Item {
     signal showNotificationsRequested()
     // Activity click — caller routes to the right page + opens the right
     // dialog. kind: "order" | "product_added" | "product_updated"
-    // | "product_restocked" | "staff_added" | "staff_updated"
+    // | "product_restocked" | "stock_removed" | "staff_added" | "staff_updated"
     signal activityItemClicked(string kind, string entityId)
     signal seeAllActivityRequested()
 
@@ -471,6 +471,7 @@ Item {
                                     if (k === "product_added") return "product-added"
                                     if (k === "product_updated") return "product-updated"
                                     if (k === "product_restocked") return "restocked"
+                                    if (k === "stock_removed") return "warn"
                                     if (k === "staff_added") return "staff-added"
                                     if (k === "staff_updated") return "staff-updated"
                                     if (k === "import") return "import"
@@ -483,6 +484,7 @@ Item {
                                     if (k === "product_added") return Constants.grad4
                                     if (k === "product_updated") return Constants.grad2
                                     if (k === "product_restocked") return Constants.grad4
+                                    if (k === "stock_removed") return Constants.gradWarm
                                     if (k === "staff_added") return Constants.grad3
                                     if (k === "staff_updated") return Constants.grad2
                                     if (k === "import") return Constants.grad2

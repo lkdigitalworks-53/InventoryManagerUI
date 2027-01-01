@@ -35,6 +35,8 @@ var _BUG_CODES = {
     "invalid-adjustment": true,
     // RV1: the structure of the reopen operation (operationLogic.js checkReopenOrder)
     "invalid-reopen": true,
+    // P1 S2e-2a: the structure of the stock-removal operation (operationLogic.js checkRemoveStock)
+    "invalid-removal": true,
     // delta / movement / mutation validators (functions/lib/gatewayLogic.js, movementLogic.js): a request
     // the client built wrongly. functions/test/failureCauseCodes.test.js fails when the server gains a
     // code that is neither a person-facing cause below nor listed here.
@@ -168,6 +170,31 @@ function forAdjustOrder(rejection, name) {
         return forAccess()
     case "mint-exhausted":
         return _bug(code)
+    }
+    return forRejection(rejection, name)
+}
+
+// Same as forRejection, for a rejected REMOVE STOCK operation (P1 S2e-2b). A rejection writes nothing, except that
+// role-not-allowed runs before the replay check, so it must not claim that. `name` = the product ("" when unknown).
+function forRemoveStock(rejection, name) {
+    var code = (rejection && typeof rejection === "object") ? _str(rejection.error) : ""
+    var who = _str(name)
+    var lead = who ? who + ": " : ""
+    switch (code) {
+    case "insufficient-quantity":
+        return { kind: "stock", text: lead + "the stock changed before this could be saved. Nothing was removed. Check the stock and try again" }
+    case "not-found":
+        return { kind: "missing", text: lead + "the product or a stock batch was deleted on another device. Nothing was removed" }
+    case "conflict":
+        return { kind: "conflict", text: "Another device changed this at the same time. Nothing was removed. Try again" }
+    case "request-id-in-use":
+        return { kind: "duplicate", text: "This request was already used for a different change. Try again" }
+    case "role-not-allowed":
+        return { kind: "role", text: lead + "your role no longer allows removing stock. Check the stock, then ask an owner or admin" }
+    case "no-tenant-context":
+        return forAccess()
+    case "operation-too-large":
+        return { kind: "limit", text: "Too many stock batches for one step. Nothing was removed. Remove fewer units at a time" }
     }
     return forRejection(rejection, name)
 }

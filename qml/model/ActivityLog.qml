@@ -5,7 +5,7 @@ import QtQuick
 // recent-activity card and the notifications sheet read from it.
 //
 // Each entry: { id, kind, title, subtitle, entityId, timestamp, read, dismissed, actorUid }
-//   kind: "order" | "product_added" | "product_updated" | "product_restocked"
+//   kind: "order" | "product_added" | "product_updated" | "product_restocked" | "stock_removed"
 //         | "low_stock" | "staff_added" | "staff_updated" | "import"
 //   actorUid: the account that performed the action (defaults to the current
 //             account at record time). Used to suppress self-notifications.

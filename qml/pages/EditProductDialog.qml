@@ -25,6 +25,8 @@ BottomSheet {
     // declared inside this BottomSheet's body opens off-screen. Main opens the
     // shared sheet on request and routes its result back via the functions below.
     signal photoPickRequested(bool hasExistingPhoto)
+    // Main closes this sheet and opens RemoveStockDialog (P1 S2e-2c).
+    signal removeStockRequested(string productId)
 
     property string productId: ""
     property bool editMode: false
@@ -534,6 +536,14 @@ BottomSheet {
             visible: !root.editMode
             spacing: dp(Constants.space2)
 
+            DangerButton {
+                Layout.fillWidth: true
+                readonly property var _product: { InventoryStore.revision; return InventoryStore.getById(root.productId) }
+                visible: AuthStore.canManageInventory && !!_product && _product.stock > 0
+                text: qsTr("Remove stock: lost, damaged, gift")
+                onClicked: root.removeStockRequested(root.productId)
+            }
+
             Rectangle {
                 Layout.fillWidth: true
                 radius: dp(Constants.radius)
@@ -746,7 +756,16 @@ BottomSheet {
             readonly property bool stockGoesDown: root.editMode && !isNaN(parseInt(stockField.text))
                                                   && parseInt(stockField.text) < (InventoryStore.getById(root.productId) ? InventoryStore.getById(root.productId).stock : 0)
             label: stockGoesDown ? qsTr("Reason for the stock decrease (required)") : qsTr("Reason for this change (optional)")
-            placeholderText: stockGoesDown ? qsTr("e.g. damaged, lost, recount") : qsTr("e.g. damaged stock, recount, price correction")
+            placeholderText: stockGoesDown ? qsTr("e.g. counted short") : qsTr("e.g. recount, price correction")
+        }
+        // S2e-2 Q4: this field is for correcting a count. Real losses belong in Remove stock, which records what happened.
+        Text {
+            Layout.fillWidth: true
+            visible: reasonField.stockGoesDown
+            text: qsTr("Lost, stolen, damaged or given away? Cancel and use Remove stock instead.")
+            color: Constants.textSecondary
+            font.pixelSize: sp(Constants.fsSmall)
+            wrapMode: Text.WordWrap
         }
 
         Text {

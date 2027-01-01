@@ -114,7 +114,7 @@ App {
     // change below, so a new dialog added here is covered by both.
     function _allDialogs() {
         return [signOutSheet, stuckWritesSheet, photoSourceSheet, addProductDlg, editProductDlg,
-                newOrderDlg, orderDetail, restockDlg, addStaffDlg, inviteMemberDlg,
+                newOrderDlg, orderDetail, restockDlg, removeStockDlg, addStaffDlg, inviteMemberDlg,
                 memberMgmtDlg, staffDetailDlg, profileDlg, manageCategoriesDlg,
                 manageChannelsDlg, notificationsSheet, filterSheet, exportSheet,
                 forgotPasswordDlg, confirmDlg, stockErrorDlg, actionBlockedDlg,
@@ -667,6 +667,9 @@ App {
                         onViewProductClicked: function(pid) { editProductDlg.openFor(pid, false) }
                         onEditProductClicked: function(pid) { editProductDlg.openFor(pid, true) }
                         onDeleteProductClicked: function(pid) {
+                            // P1 F2: say why before asking to confirm (DataModel repeats the check).
+                            var blocked = InventoryStore.deleteRefusal(pid)
+                            if (blocked !== "") { Toast.show(blocked); return }
                             var p = InventoryStore.getById(pid)
                             var nm = p ? p.name : pid
                             var stockQty = (typeof StockBatchStore !== "undefined" && StockBatchStore)
@@ -939,6 +942,12 @@ App {
             logic.updateProduct(pid, fields, reason)
         }
         onPhotoPickRequested: function(hasExisting) { photoSourceSheet.openFor(editProductDlg, hasExisting) }
+        onRemoveStockRequested: function(pid) {
+            var blocked = InventoryStore.removeStockRefusal(pid)
+            if (blocked !== "") { Toast.show(blocked); return }
+            editProductDlg.close()
+            removeStockDlg.openFor(pid)
+        }
     }
 
     // Shared photo-source sheet, hoisted to the App root so it isn't trapped in
@@ -1041,6 +1050,7 @@ App {
         } else if (kind === "product_added"
                 || kind === "product_updated"
                 || kind === "product_restocked"
+                || kind === "stock_removed"
                 || kind === "low_stock") {
             // Staff can't open product detail anywhere — block the route entirely.
             if (!AuthStore.canOpenProductDetail) return
@@ -1164,6 +1174,7 @@ App {
         }
     }
     RestockDialog { id: restockDlg }
+    RemoveStockDialog { id: removeStockDlg }
 
     // ── Profile overlay ─────────────────────────────────────────────────────
     // Slides over the tab content as a full-screen page. Reusable across tabs.

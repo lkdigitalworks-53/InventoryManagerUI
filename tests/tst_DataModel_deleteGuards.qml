@@ -112,6 +112,7 @@ TestCase {
         AuthStore.role = "owner"
         InventoryStore.products = [_product()]
         OrdersStore.orders = [_order("completed")]
+        InventoryStore.products = [Object.assign(_product(), { stock: 0 })]   // P1 F2: stock is cleared first
 
         testLogic.deleteProduct("SKU-1")
 
@@ -120,11 +121,40 @@ TestCase {
         compare(prodDelSpy.signalArguments[0][0], "SKU-1")
     }
 
+    // S2e-2: a removal still on its way holds the product: hidden from the order pickers, not deletable.
+    function test_queuedRemoval_holdsTheProduct() {
+        InventoryStore.products = [Object.assign(_product(), { stock: 0 })]
+        var before = OutboxStore.items
+        OutboxStore.items = [{ requestId: "removeStock:1-a", opType: "removeStock",
+                               ops: [{ entity: "inventory", entityId: "SKU-1" }] }]
+        var held = InventoryStore.hasQueuedStockChange("SKU-1")
+        var other = InventoryStore.hasQueuedStockChange("SKU-2")
+        var refusal = InventoryStore.deleteRefusal("SKU-1")
+        OutboxStore.items = before
+
+        verify(held)
+        verify(!other)
+        compare(refusal, InventoryStore.removalPendingMessage)
+        verify(!InventoryStore.hasQueuedStockChange("SKU-1"), "released once the outbox is clear")
+    }
+
     // ── product delete: success path ────────────────────────────────────────
+
+    function test_deleteProduct_refused_while_it_has_stock() {
+        AuthStore.role = "owner"
+        InventoryStore.products = [_product()]
+
+        testLogic.deleteProduct("SKU-1")
+
+        compare(InventoryStore.products.length, 1, "goods must leave by a sale or a named removal first")
+        compare(errorSpy.count, 1)
+        compare(errorSpy.signalArguments[0][1], InventoryStore.stockNotZeroMessage)
+        compare(prodDelSpy.count, 0)
+    }
 
     function test_deleteProduct_succeeds_for_owner_with_no_open_orders() {
         AuthStore.role = "owner"
-        InventoryStore.products = [_product()]
+        InventoryStore.products = [Object.assign(_product(), { stock: 0 })]
 
         testLogic.deleteProduct("SKU-1")
 

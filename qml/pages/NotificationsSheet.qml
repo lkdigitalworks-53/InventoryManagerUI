@@ -175,6 +175,7 @@ BottomSheet {
                                     if (k === "product_added") return "product-added"
                                     if (k === "product_updated") return "product-updated"
                                     if (k === "product_restocked") return "restocked"
+                                    if (k === "stock_removed") return "warn"
                                     if (k === "staff_added") return "staff-added"
                                     if (k === "staff_updated") return "staff-updated"
                                     if (k === "low_stock") return "warn"
@@ -185,6 +186,7 @@ BottomSheet {
                                     if (k === "product_added") return Constants.grad4
                                     if (k === "product_updated") return Constants.grad2
                                     if (k === "product_restocked") return Constants.grad4
+                                    if (k === "stock_removed") return Constants.gradWarm
                                     if (k === "staff_added") return Constants.grad3
                                     if (k === "staff_updated") return Constants.grad2
                                     if (k === "low_stock") return Constants.grad3

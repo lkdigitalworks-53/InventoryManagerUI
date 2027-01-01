@@ -171,6 +171,8 @@ TestCase {
     }
 
     function test_dataModel_delete_without_a_park_still_emits_productDeleted() {
+        // P1 F2: only a product with no stock left can be deleted
+        InventoryStore.products = InventoryStore.products.map(function(x) { return Object.assign({}, x, { stock: 0 }) })
         testLogic.deleteProduct("SKU-1")
         compare(errorSpy.count, 0)
         compare(delSpy.count, 1)

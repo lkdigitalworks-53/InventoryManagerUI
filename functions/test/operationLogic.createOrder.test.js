@@ -145,7 +145,7 @@ test("V-8 mint rules hold: duplicate bind name, bad bind name, unknown counter, 
 test("V-9 no feed row: the activity entity is not available to createOrder (a new order writes none today; D-NO-4)", () => {
     const act = create("activity", "act-{{ord}}", { id: "act-{{ord}}", kind: "product_added", title: "t", subtitle: "", entityId: "{{ord}}", read: false, dismissed: false });
     assert.equal(invalid(body(orderOps().concat([act]))).error, "unsupported-entity");
-    assert.deepEqual(OL.OPERATION_ONLY_ENTITIES.activity.opTypes, ["restock", "addProduct"], "createOrder is not in the feed's op type list");
+    assert.deepEqual(OL.OPERATION_ONLY_ENTITIES.activity.opTypes, ["restock", "addProduct", "removeStock"], "createOrder is not in the feed's op type list");
 });
 
 test("V-10 an order delete or a product delete cannot ride in a createOrder (the product delete is refused for every op type)", () => {
@@ -436,6 +436,6 @@ test("G-2 source pins: the order counter, the op type list and the feed's op typ
     const reg = fs.readFileSync(path.join(__dirname, "..", "lib", "counterRegistry.js"), "utf8");
     assert.match(reg, /order: \{\s*entity: "order",\s*collection: "orders",\s*counterName: function \(\) \{ return "orders"; \},\s*prefix: function \(\) \{ return "ORD-"; \}/);
     const ol = fs.readFileSync(path.join(__dirname, "..", "lib", "operationLogic.js"), "utf8");
-    assert.match(ol, /const OP_TYPES = \["completeOrder", "restock", "addProduct", "createOrder", "adjustOrder", "reopenOrder"\];/);   // AO1 appended adjustOrder, RV1 reopenOrder
-    assert.match(ol, /const ACTIVITY_KIND_BY_OPTYPE = \{ restock: "product_restocked", addProduct: "product_added" \};/);
+    assert.match(ol, /const OP_TYPES = \["completeOrder", "restock", "addProduct", "createOrder", "adjustOrder", "reopenOrder", "removeStock"\];/);   // AO1 appended adjustOrder, RV1 reopenOrder
+    assert.match(ol, /const ACTIVITY_KIND_BY_OPTYPE = \{ restock: "product_restocked", addProduct: "product_added", removeStock: "stock_removed" \};/);
 });

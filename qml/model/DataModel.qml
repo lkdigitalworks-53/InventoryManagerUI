@@ -355,7 +355,7 @@ Item {
                     + "). Complete or cancel them first.")
                 return
             }
-            var refusal = InventoryStore.deleteProduct(productId)
+            var refusal = InventoryStore.deleteRefusal(productId) || InventoryStore.deleteProduct(productId)
             if (refusal) {
                 dispatcher.errorOccurred("inventory", refusal)
                 return
@@ -690,6 +690,7 @@ Item {
             else if (opType === "restock") InventoryStore.onRestockApplied(requestId, results, replay)
             // AP3a: an add confirmed after its caller left (slow link, relaunch, replay).
             else if (opType === "addProduct") InventoryStore.onAddProductApplied(requestId, results, replay)
+            else if (opType === "removeStock") InventoryStore.onRemoveStockApplied(requestId, results, replay)
             // AO3b: an order edit confirmed after its caller left (queued, slow link, relaunch).
             else if (opType === "adjustOrder") dataModel._onAdjustApplied(requestId, results, replay)
             // NO3a: an order confirmed after its caller left (queued, slow link, relaunch). A replay adds nothing (the list is re-read).
@@ -707,6 +708,11 @@ Item {
                 var addFailure = InventoryStore.onAddProductRejected(requestId, rejection)
                 if (addFailure.length > 0 && dispatcher && typeof dispatcher.errorOccurred === "function")
                     dispatcher.errorOccurred("inventory", addFailure)
+            }
+            else if (opType === "removeStock") {
+                var removalFailure = InventoryStore.onRemoveStockRejected(requestId, rejection)
+                if (removalFailure.length > 0 && dispatcher && typeof dispatcher.errorOccurred === "function")
+                    dispatcher.errorOccurred("inventory", removalFailure)
             }
             else if (opType === "adjustOrder") {
                 var adjustFailure = dataModel._onAdjustRejected(requestId, rejection)
@@ -902,6 +908,7 @@ Item {
         var unsyncedNames = []
         var restockNames = []
         var adjustNames = []
+        var removalNames = []
         var parkedSeen = {}
         var checkLines = o.products || []
         for (var pi = 0; pi < checkLines.length; ++pi) {
@@ -918,18 +925,24 @@ Item {
                 // is not what the server will hold. Same family as the unsynced-edit refusal.
                 parkedSeen[parkedInv.productId] = true
                 restockNames.push(checkLines[pi].name)
+            } else if (InventoryStore.hasQueuedRemoval(parkedInv.productId)) {
+                // S2e-2: a removal still on its way has not moved local stock or batches.
+                parkedSeen[parkedInv.productId] = true
+                removalNames.push(checkLines[pi].name)
             } else if (InventoryStore.hasQueuedAdjust(parkedInv.productId)) {
                 // AO3b, owner 2026-12-07: same family. A queued order edit has not moved local stock or batches yet.
                 parkedSeen[parkedInv.productId] = true
                 adjustNames.push(checkLines[pi].name)
             }
         }
-        if (parkedNames.length > 0 || unsyncedNames.length > 0 || restockNames.length > 0 || adjustNames.length > 0) {
+        if (parkedNames.length > 0 || unsyncedNames.length > 0 || restockNames.length > 0 || adjustNames.length > 0
+                || removalNames.length > 0) {
             var msgs = []
             if (parkedNames.length > 0) msgs.push(parkedNames.join(", ") + ": " + InventoryStore.parkedWriteMessage)
             if (unsyncedNames.length > 0) msgs.push(unsyncedNames.join(", ") + ": " + InventoryStore.unsyncedEditMessage)
             if (restockNames.length > 0) msgs.push(restockNames.join(", ") + ": " + InventoryStore.restockPendingSaleMessage)
             if (adjustNames.length > 0) msgs.push(adjustNames.join(", ") + ": " + InventoryStore.adjustPendingSaleMessage)
+            if (removalNames.length > 0) msgs.push(removalNames.join(", ") + ": " + InventoryStore.removalPendingMessage)
             dataModel.stockErrorMsg = msgs.join("; ")
             if (callback) callback(false)
             return
@@ -1413,8 +1426,14 @@ Item {
         }
         if (plan.noop) { finish(true, "noop", ""); return }
         var records = AdjustFlow.opRecords(plan.ops)
-        for (var r = 0; r < records.length; ++r)
+        for (var r = 0; r < records.length; ++r) {
             if (OutboxStore.hasParkedForEntity(records[r].entity, records[r].entityId)) { refuse(AdjustFlow.PARKED_TEXT); return }
+            // S2e-2: a removal still on its way has not moved local stock or batches, so this plan was built on old ones.
+            if (records[r].entity === "inventory" && InventoryStore.hasQueuedRemoval(records[r].entityId)) {
+                refuse(InventoryStore.removalPendingMessage)
+                return
+            }
+        }
 
         var entry = { orderId: orderId, ops: plan.ops, notRestocked: plan.notRestocked, waiting: true, settled: false }
         _adjusts[plan.key] = entry

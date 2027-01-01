@@ -1,5 +1,7 @@
 "use strict";
 
+const { VALUE_KINDS } = require("./movementLogic");   // the six removal kinds (loss .. gift)
+
 // THE server role table, and the rules that turn a request into "which capability does this write need".
 //
 // TABLE is a copy of qml/helper/RolePolicy.js (the phone's table); functions/test/serverRolePolicy.test.js fails if the
@@ -76,7 +78,8 @@ const OP_TYPE_CAPABILITY = Object.freeze({
     addProduct: "manageInventory",
     restock: "restock",
     adjustOrder: "adjustOrders",
-    reopenOrder: "adjustOrders"
+    reopenOrder: "adjustOrders",
+    removeStock: "manageInventory"
 });
 
 // A quantity as the stored number: a number, or a non-empty numeric string; anything else is NaN (no value is being written).
@@ -209,8 +212,16 @@ function transactionWriteDenied(role, ownStaffIds, item, via, orderId) {
     return null;
 }
 
+// P1 S2e-2a D8: recording goods as lost, stolen, destroyed, written off, given away or sampled writes their value off for
+// good, so it needs the right to edit a product, on EVERY door (recordDelta and any operation type).
+function recordsRemoval(item) {
+    return Array.isArray(item.movements) && item.movements.some((m) => isObject(m) && VALUE_KINDS.indexOf(m.kind) >= 0);
+}
+
 // null when `role` may make this write, else the name of the missing capability (for the log; the client only sees 403).
 // Items without a `kind` are mutations (the batch and the single endpoint do not carry one).
+// opts.opType: the operation the item belongs to. adjustOrder is exempt from the removal rule (P1 S2e-2a D8): its one such
+// kind is the damaged-return write_off, paired with a sales_return (checkAdjustOrder), gated by adjustOrders.
 function writeDenied(role, item, opts) {
     if (!isObject(item)) return "invalid-write";
     const kind = item.kind === "delta" ? "delta" : "mutation";
@@ -236,6 +247,7 @@ function writeDenied(role, item, opts) {
         }
     }
     if (raisesStock(Object.assign({}, item, { kind: kind })) && !canRaiseStock(role)) return "raiseStock";
+    if (!(opts && opts.opType === "adjustOrder") && recordsRemoval(item) && !can(role, "manageInventory")) return "manageInventory";
     // RA2b-2 (261, 256): such a role touches stock only as part of a sale.
     if (has(DELTA_FIELDS, item.entity) && !canRaiseStock(role) && !(opts && opts.inCompletion)) return "stockOutsideSale";
     return null;
@@ -258,7 +270,7 @@ function operationDenied(role, opType, ops, ownStaffIds) {
     const via = opType === "completeOrder" || opType === "createOrder" ? opType : "mutation";
     for (const op of list) {
         if (isObject(op) && op.kind === "mint") continue;
-        const denied = writeDenied(role, op, { noSeller: true, inCompletion: opType === "completeOrder" });   // a non-object entry is "invalid-write": validated ops are objects, so junk is refused, not skipped
+        const denied = writeDenied(role, op, { noSeller: true, opType: opType, inCompletion: opType === "completeOrder" });   // a non-object entry is "invalid-write": validated ops are objects, so junk is refused, not skipped
         if (denied) return denied;
         if (!isObject(op) || op.kind === "delta") continue;
         const orderDenied = orderWriteDenied(role, ownStaffIds, op, via);

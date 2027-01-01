@@ -227,3 +227,6 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 217: A "may not raise" gate must read every input that shapes the stored number, and a new refusal must be classified on the phone
 - 218: A "reverse" operation is checked against what the original holds, not only for shape
 - 219: To check on the server what a client sends, test against the client's real builder, and check after compare-and-set
+- 220: One gate for a dangerous ledger kind, on every door, and merge a moving `main` before calling a role rule done
+- 221: A new sheet has two registries, and a text replace must prove its anchors
+- 222: A new queued operation joins every hold and every list that draws its result
