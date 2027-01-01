@@ -443,7 +443,7 @@ function checkRemoveStock(ops) {
         const keys = Object.keys(op.deltas);
         const floor = has(op.floors, field) ? op.floors[field] : undefined;
         if (keys.length !== 1 || keys[0] !== field || !(op.deltas[field] < -eps) || has(op.clamps, field)
-            || typeof floor !== "number" || !isFinite(floor) || floor < 0) return 0;
+            || !(floor >= 0)) return 0;   // no floor or a negative one; non-numbers are already refused by validateDeltaRequest
         return -op.deltas[field];
     };
     let units = 0, fromBatches = 0;

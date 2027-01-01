@@ -295,7 +295,7 @@ TestCase {
                      "movements-require-stock-delta",
                      "invalid-kind-hint", "kind-hint-with-movements", "kind-hint-not-supported",
                      "invalid-adjustment",   // AO1 shape check (PR #225 sweep)
-                     "invalid-reopen", "invalid-removal"]       // RV1 shape check (PR #248 review)
+                     "invalid-removal", "invalid-reopen"]      // P1 S2e-2a shape check
         return codes.map(function(c) { return { tag: c, code: c } })
     }
 

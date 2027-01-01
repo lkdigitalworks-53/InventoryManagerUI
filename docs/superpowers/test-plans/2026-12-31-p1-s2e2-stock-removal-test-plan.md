@@ -18,7 +18,7 @@ Branch `feat/2026-12-31-p1-s2e2a-remove-stock-server-op`, PR #250. Design: `../s
 | E2E | `recordOperation.e2e.test.js` `S2e-2a:` cases; `tst_InventoryE2E` real store removal | CI |
 | Firestore/Storage rules | no rule change | n/a |
 
-Mutants: 15 hand breaks of the server rules, all caught (script not committed). Coverage: `rolePolicy.js` 100% (see KNOWN-ISSUES 304); no uncovered branch in the new server code. QML coverage is not measured. The sheet's layout is not tested by anything automated: section 2 is the only check.
+Mutants: 15 hand breaks of the server rules, all caught (script not committed). Coverage: `rolePolicy.js` 100% (see KNOWN-ISSUES 316); no uncovered branch in the new server code. QML coverage is not measured. The sheet's layout is not tested by anything automated: section 2 is the only check.
 
 ## 2. On a device (deploy functions FIRST, then build)
 Setup: a product "Tomato", stock 10, cost 30. Sign in as owner.
@@ -58,5 +58,4 @@ Setup: a product "Tomato", stock 10, cost 30. Sign in as owner.
 19. Tap Remove repeatedly; rotate; press Back during the busy overlay; toggle airplane mode mid-send. Expected: one removal at most, no stuck overlay, register balances.
 
 ## 3. Known gaps
-KNOWN-ISSUES 303-309.
-KNOWN-ISSUES 309-312, 314-317.
+KNOWN-ISSUES 315-318, 320-323.

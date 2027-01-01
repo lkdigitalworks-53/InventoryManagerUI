@@ -219,9 +219,9 @@ function recordsRemoval(item) {
 }
 
 // null when `role` may make this write, else the name of the missing capability (for the log; the client only sees 403).
-// opts.bulk: the item arrived through recordMutationsBatch. Items without a `kind` are mutations (the batch and the single
-// endpoint do not carry one). opts.opType: the operation the item belongs to. adjustOrder is exempt from the removal rule:
-// its one such kind is the damaged-return write_off, paired with a sales_return (checkAdjustOrder), gated by adjustOrders.
+// Items without a `kind` are mutations (the batch and the single endpoint do not carry one).
+// opts.opType: the operation the item belongs to. adjustOrder is exempt from the removal rule (P1 S2e-2a D8): its one such
+// kind is the damaged-return write_off, paired with a sales_return (checkAdjustOrder), gated by adjustOrders.
 function writeDenied(role, item, opts) {
     if (!isObject(item)) return "invalid-write";
     const kind = item.kind === "delta" ? "delta" : "mutation";

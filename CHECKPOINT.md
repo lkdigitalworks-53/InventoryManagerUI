@@ -7,7 +7,7 @@
 **Skills used:** brainstorming, ponytail, qt-qml, qt-ui-design.
 
 **Merged during the session:** #247 RA2b-1, merged into this branch with both role rules kept.
-**Also merged during the session:** #248 RV1 (`reopenOrder`), merged in; my KNOWN-ISSUES are now 309-315 and Skills 219-220.
+**Also merged during the session:** #248 RV1 (`reopenOrder`), merged in; my KNOWN-ISSUES are now 315-321 and Skills 220-221.
 
 ## Steps
 - [x] 1. Read status. Next P1 slice = S2e-2 pickers (recommended in PR #246's checkpoint).
@@ -29,13 +29,17 @@ Q1 owner/admin only. Q2 refused offline. Q3 "Remove stock" on the product detail
 ## Resume notes (final, S2e-2 complete)
 - Built 2a-2d. Node: functions 3024, CI scripts 1264, all pass. Test plan: `docs/superpowers/test-plans/2026-12-31-p1-s2e2-stock-removal-test-plan.md`.
 - CI green at `f95ac4e` (Functions, QML, Rules, E2E). Left: owner review, functions deploy, then app build and the device steps.
-- Open for the owner: KNOWN-ISSUES 312 (staff see removal notes) and 314 (delete block is phone only).
+- Open for the owner: KNOWN-ISSUES 318 (staff see removal notes) and 320 (delete block is phone only).
 - #247 and #248 are merged into this branch. main checkpoint before this: `docs/superpowers/specs/2026-12-31-pr248-merged-prev-CHECKPOINT.md`.
 
 ## PR #250 deep review (2027-01-01)
 Scope: `origin/main...d7d2ae6` (level with main, CI green at start). Same branch, no parallel agents, inline review.
 - [x] R1. Read server diff, client diff, connected code. Baseline functions 3050, CI scripts 1264.
-- [x] R2. Findings: (A) Dashboard recent activity has no icon/colour for `stock_removed`; (B) a queued removal was not held in the order pickers (KI 313);
+- [x] R2. Findings: (A) Dashboard recent activity has no icon/colour for `stock_removed`; (B) a queued removal was not held in the order pickers (KI 319);
   (C) a completed-order edit could be planned on stock a queued removal had not yet moved; (D) a failed stock-batch load left "Remove stock" saying "loading" until app resume.
 - [x] R3. Tests first (15 red), then A-D fixed. functions 3053, CI scripts 1264.
-- [ ] R4. Docs, push, CI green.
+- [x] R4. Docs written and pushed.
+- [x] R5. Rebased onto `main` @ `a1cbfbc` (#251 RA2b-2). This checkpoint kept; main's is in `docs/superpowers/specs/2026-12-31-pr251-merged-prev-CHECKPOINT.md`.
+  Clash renumbering: this PR's KNOWN-ISSUES are 315-323, Skills 220-222. Role rules combined in `writeDenied` (removal rule, then staff `stockOutsideSale`), RS-20 pins both.
+  The rebase is linear, so the two old merge commits are gone; the last commit restores what they held. Old head: `6bac4d4`.
+- [ ] R6. CI green on the rebased head. Deploy functions before the app build.

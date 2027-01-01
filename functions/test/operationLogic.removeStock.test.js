@@ -70,7 +70,7 @@ test("RS-03 the product decrease: increase, zero, tiny, clamp, missing or negati
     bad([stock(3, { clamps: { stock: 0 } })], 0, "a clamp");
     bad([stock(3, { floors: {} })], 0, "no floor");
     bad([stock(3, { floors: { stock: -10 } })], 0, "a negative floor");
-    bad([stock(3, { floors: { stock: "0" } })], 0, "a floor that is not a number");
+    refused([stock(3, { floors: { stock: "0" } })], "invalid-delta-bound", 0, "a floor that is not a number (RA2b rule, earlier)");
     bad([stock(3, { deltas: { stock: -3, minStock: -1 } })], 0, "a second field");
 });
 
@@ -234,13 +234,16 @@ test("RS-18 removeStock needs manageInventory: owner and admin only, fail closed
 });
 
 test("RS-19 D8: a removal kind is refused on every other door without manageInventory", () => {
+    // the seller's own order completing: legal in every way, so only the removal rule is left to refuse the delta before it
+    const order = { kind: "mutation", entity: "order", entityId: "O1", action: "update", before: { orderId: "O1", staffId: "s1", status: "pending" },
+        after: { orderId: "O1", staffId: "s1", status: "completed" } };
     for (const k of KINDS) {
         const delta = { kind: "delta", entity: "inventory", entityId: "PRD-001", deltas: { stock: -1 }, movements: [move(k, 1)] };
         for (const role of ["owner", "admin"]) assert.equal(RP.writeDenied(role, delta), null, role + " " + k);
         for (const role of ["manager", "staff", "junk"]) {
             assert.equal(RP.writeDenied(role, delta), "manageInventory", role + " " + k);
             for (const t of ["completeOrder", "createOrder", "brandNew"])
-                assert.equal(RP.operationDenied(role, t, [delta]), "manageInventory", role + " " + k + " " + t);
+                assert.equal(RP.operationDenied(role, t, [delta, order], ["s1"]), t === "brandNew" && role !== "manager" ? "orderOp" : "manageInventory", role + " " + k + " " + t);
         }
     }
 });
@@ -248,8 +251,11 @@ test("RS-19 D8: a removal kind is refused on every other door without manageInve
 test("RS-20 what stays open: a sale, a derived row, a return, and a manager's damaged-return write_off inside adjustOrder", () => {
     const d = (movements) => ({ kind: "delta", entity: "inventory", entityId: "p", deltas: { stock: -1 }, movements });
     for (const role of ["owner", "admin", "manager", "staff"]) {
-        for (const m of [undefined, [], [move("sale", 1)], [null]])
-            assert.equal(RP.writeDenied(role, d(m)), null, role + " " + JSON.stringify(m));
+        for (const m of [undefined, [], [move("sale", 1)], [null]]) {
+            // RA2b-2: staff touch stock only as part of a completion; the removal rule adds nothing to these rows
+            assert.equal(RP.writeDenied(role, d(m), { inCompletion: true }), null, role + " " + JSON.stringify(m));
+            assert.equal(RP.writeDenied(role, d(m)), role === "staff" ? "stockOutsideSale" : null, role + " " + JSON.stringify(m));
+        }
     }
     const pair = [{ kind: "delta", entity: "inventory", entityId: "p", deltas: { stock: 0 }, movements: [{ kind: "sales_return", qty: 1 }, move("write_off", 1)] }];
     assert.equal(RP.operationDenied("manager", "adjustOrder", pair), null);
