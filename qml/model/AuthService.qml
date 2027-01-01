@@ -774,13 +774,14 @@ QtObject {
         // OWN users/ doc) — that was the perpetual "Failed to update user
         // profile for invite". The Admin SDK adds the tenant to the invitee's
         // tenants[] and writes the member doc atomically.
-        Gateway.provisionMember({
+        const request = {
             uid: safeUid,
             email: safeEmail,
             displayName: safeName,
             role: safeRole,
             staffId: link.skip ? "" : staffId   // RA2c: the server stamps the profile in the member's transaction
-        }, function(ok, data) {
+        }
+        const answer = function(ok, data) {
             if (!ok || !data || !data.ok) {
                 var reason = data && data.error ? data.error : "unknown"
                 // Inviting needs the server-side function. Until it's deployed,
@@ -799,7 +800,14 @@ QtObject {
             memberOperationSucceeded("Member invited")
             _contextSynced = true
             tenantContextReady(AuthStore.tenantId, AuthStore.role)
-        })
+        }
+        const send = function(saved) {
+            if (saved) Gateway.provisionMember(request, answer)
+            else answer(false, { ok: false, error: "profile-not-saved" })
+        }
+        // RA2c: the server judges the stored profile, so writes still queued for it (an unlink, an edit) must land first.
+        if (Gateway.provisioningAvailable && !link.skip) Gateway.whenSaved("staff", staffId, send)
+        else send(true)
     }
 
     // RA1b: the four ways to change which staff profile a login belongs to (Team members, "Staff profile links"). All are staff
@@ -910,7 +918,7 @@ QtObject {
             }
         }
 
-        FirebaseService.get("tenants/" + AuthStore.tenantId + "/members/" + uid, function(ok, member) {
+        const write = function() { FirebaseService.get("tenants/" + AuthStore.tenantId + "/members/" + uid, function(ok, member) {
             if (!ok || !member) {
                 memberOperationFailed("Member not found")
                 finish(false)
@@ -938,6 +946,23 @@ QtObject {
                 memberOperationSucceeded("Role updated")
                 finish(true)
             })
+        }) }
+
+        const held = role === "staff" ? StaffLinkPolicy.profileOf(StaffStore.staff, uid) : null
+        if (!held) {
+            write()
+            return
+        }
+        // RA2c: the link may still be queued, and the server may refuse it (another device took the login). Wait for the
+        // answer first: a refusal takes the link off this phone, and a staff login with no profile can do nothing.
+        Gateway.whenSaved("staff", held.staffId, function(saved) {
+            if (saved && StaffLinkPolicy.profileOf(StaffStore.staff, uid)) {
+                write()
+                return
+            }
+            memberOperationFailed(saved ? StaffLinkPolicy.ROLE_NEEDS_PROFILE_NOTICE
+                : "A change to that staff profile has not reached the server, so the role was not changed. Check your connection and try again.")
+            finish(false)
         })
     }
 
@@ -1082,6 +1107,11 @@ QtObject {
                     memberOperationSucceeded("Staff added. " + _provisionErrorMessage(reason))
                     return
                 }
+                // "Try again" would be a dead end here (no login exists to invite) or a second profile, so say what works.
+                if (reason === "profile-not-saved") {
+                    memberOperationFailed("No login was created: the new staff profile has not reached the server. When you are online, delete that profile and add the person again.")
+                    return
+                }
                 memberOperationFailed("Failed to create staff credentials: " + _provisionErrorMessage(reason))
                 return
             }
@@ -1093,7 +1123,7 @@ QtObject {
         }
         const send = function(saved) {
             if (saved) Gateway.provisionMember(request, answer)
-            else answer(false, { ok: false, error: "staff-not-found" })
+            else answer(false, { ok: false, error: "profile-not-saved" })
         }
         // RA2c: the server reads the new profile, so its create must have landed first.
         if (Gateway.provisioningAvailable && staffId) Gateway.whenSaved("staff", staffId, send)
@@ -1119,7 +1149,9 @@ QtObject {
         case "staff-profile-required":
             return "pick the staff profile this login belongs to."
         case "staff-not-found":
-            return "the staff profile has not reached the server yet. Check your connection and try again."
+            return "the staff profile is not on the server. Check the Staff list and try again."
+        case "profile-not-saved":
+            return "a change to that staff profile has not reached the server yet. Check your connection and try again."
         case "staff-link-taken":
             return "that login or staff profile is already linked. Check Team members, Staff profile links."
         case "invalid-staff-id":

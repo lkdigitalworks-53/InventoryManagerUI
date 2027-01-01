@@ -5951,3 +5951,15 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 4. An item's key list must hold each key once. `_claim` treats a repeat as "behind an earlier item", and the write is never sent.
 
 **The check:** `cd functions && node --test test/staffLinkRule.test.js test/staffLinkClient.test.js`.
+
+## Skill 224: When the server can now refuse a queued write, nothing that depends on it may go out first
+
+**Why:** PR #253 review: "make staff" queued the profile link and wrote the role at once. The new server rule could refuse the link, leaving a staff login with no profile. Invite had the same gap with queued writes on the chosen profile.
+
+**Rules:**
+1. Adding a server refusal to a queued write changes every caller that assumed it would land. Grep them and look at what each does next.
+2. A direct call that depends on a queued write waits for it (`Gateway.whenSaved`) and then re-reads local state, which the refusal handler has already corrected.
+3. Any waiter must end silently on `clear()` (sign-out).
+4. A re-read that fixes an optimistic copy must not be skippable because another read is running.
+
+**The check:** `cd functions && node --test test/staffLink*.test.js`.

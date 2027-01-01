@@ -235,7 +235,7 @@ const MUTANTS = [
   ['auth', '        _lastResumeMs = 0\n        _profileSeq++', '        _profileSeq++', 'auth-signout-windows'],
   ['auth', '        _lastRecheckMs = 0   // the next account starts with no spacing window left by the last one\n', '', 'auth-signout-windows'],
   ['auth', '                        _contextSynced = true\n                        tenantContextReady(', '                        tenantContextReady(', 'auth-synced-before-emit'],
-  ['auth', '            _contextSynced = true\n            tenantContextReady(AuthStore.tenantId, AuthStore.role)\n        })', '            tenantContextReady(AuthStore.tenantId, AuthStore.role)\n        })', 'auth-synced-before-emit'],
+  ['auth', '            _contextSynced = true\n            tenantContextReady(AuthStore.tenantId, AuthStore.role)\n        }', '            tenantContextReady(AuthStore.tenantId, AuthStore.role)\n        }', 'auth-synced-before-emit'],
   ['auth', '    property bool _contextSynced: false', '    property bool _contextSynced: true', 'auth-declarations'],
   ['auth', 'accessBlock.length > 0, tenantId, out, _contextSynced)', 'accessBlock.length > 0, tenantId, out)', 'auth-full-is-open'],
   ['auth', 'import "../helper/SessionRecheck.js" as SessionRecheck\n', '', 'auth-import'],

@@ -1577,6 +1577,10 @@ Also open for reopen: the single-record endpoints still accept `completed` -> `p
 
 326. **OPEN, LOW (RA2c):** app builds from before RA2c send Change as two independent writes with no ordering per login. The new server refuses the link if it arrives first; the login is then left unlinked (visible, fixed with Link to profile). Update phones with the functions deploy.
 
-327. **OPEN, LOW (RA2c, by reading):** after a refused move the phone re-reads the roster with `refreshFromFirebase`. If the roster is still paging, the re-read is skipped and the screen shows the move until the next refresh; the server is unchanged. A re-read also hides other staff edits still queued, until the next refresh (the discard path already behaves so).
+327. **OPEN, LOW (RA2c, by reading; the skipped re-read half is FIXED in the PR #253 review):** the re-read after a refused move also replaces other staff edits that are still queued, until the next refresh (the discard path already behaves so). The server is unchanged and the queued edits are still sent.
 
 328. **OPEN, LOW, RA3:** Add Staff with a login waits up to `awaitTimeoutMs` for the profile to reach the server, then gives up. The profile stays and there is no button to create the login for it later (Invite needs an existing user ID). RA3 should add one or say what to do.
+
+329. **OPEN, LOW (PR #253 review):** "role -> staff", Invite and Add Staff can wait up to 15 s for queued writes with nothing on screen saying so. A busy state on the members sheet would fix it; do it with RA3, which makes Invite and Add Staff reachable.
+
+330. **OPEN, LOW (older than RA2c, by reading):** `updateMemberRole` and the other member actions report "Member not found" when the read fails because the phone is offline. Say "you are offline" instead.

@@ -82,13 +82,14 @@ test("OBL-5 a queued move holds both profiles and the login", () => {
 // ── StaffStore ────────────────────────────────────────────────────────────────────────────────────────────────
 
 function staffStore(staff) {
-    const calls = { refresh: 0, toast: [], forgot: [] };
+    const calls = { refresh: 0, cancelled: 0, toast: [], forgot: [] };
     const ctx = {
         staff: staff, calls,
         refreshFromFirebase: (guard) => { calls.refresh++; assert.equal(guard(), true); return true; },
+        loadingMore: false, _resetPending: false, _cancelRefresh: () => { calls.cancelled++; },
         Toast: { show: (m) => calls.toast.push(m) }, qsTr: (s) => s, _forgetRemoved: (id) => calls.forgot.push(id)
     };
-    for (const fn of ["onStaffLinkRejected", "_onMutationConflicted", "adoptAppUid", "findIndexById", "_clone"])
+    for (const fn of ["onStaffLinkRejected", "_rereadRoster", "_onMutationConflicted", "adoptAppUid", "findIndexById", "_clone"])
         vm.runInNewContext(extractFunction("model/StaffStore.qml", fn), ctx);
     return ctx;
 }
@@ -134,13 +135,24 @@ test("SSR-3 adoptAppUid sets the server's link locally and ignores an unknown pr
     assert.equal(c.staff[0].appUid, "u1");
 });
 
+test("SSR-4 a refusal during a load or a refresh still ends with a fresh read of the roster", () => {
+    const loading = staffStore([]);
+    loading.loadingMore = true;
+    loading.onStaffLinkRejected({ error: "staff-link-taken" });
+    assert.equal(loading._resetPending, true, "the running load restarts when its page returns");
+    assert.equal(loading.calls.refresh, 0);
+    const refreshing = staffStore([]);
+    refreshing.onStaffLinkRejected({ error: "conflict" });
+    assert.deepEqual([refreshing.calls.cancelled, refreshing.calls.refresh], [1, 1], "an older refresh (whose guard may refuse) is replaced");
+});
+
 // ── Gateway.whenSaved ─────────────────────────────────────────────────────────────────────────────────────────
 
 function gateway(pendingAnswers) {
     const log = { done: [], timers: [], drains: 0 };
     const answers = pendingAnswers.slice();
     const ctx = {
-        log, awaitTimeoutMs: 1000, root: {},
+        log, awaitTimeoutMs: 1000, _clearSeq: 0, root: {},
         OutboxStore: { hasPendingForEntity: () => answers.length > 1 ? answers.shift() : answers[0] },
         drainNow: () => { log.drains++; },
         Qt: { createQmlObject: () => {
@@ -183,6 +195,17 @@ test("WS-3 never leaves: done(false) after awaitTimeoutMs, not before", () => {
     t.tick();
     assert.deepEqual(g.log.done, [false]);
     assert.ok(t.stopped && t.destroyed);
+});
+
+test("WS-4 a sign-out during the wait: the caller is never answered and the timer is cleaned up", () => {
+    const g = gateway([true, false]);
+    g.whenSaved("staff", "S1", (ok) => g.log.done.push(ok));
+    g._clearSeq++;   // what clear() does
+    const t = g.log.timers[0];
+    t.tick();
+    assert.deepEqual(g.log.done, []);
+    assert.ok(t.stopped && t.destroyed);
+    assert.match(extractFunction("model/Gateway.qml", "clear"), /_clearSeq\+\+/);
 });
 
 // ── DescribeItem ──────────────────────────────────────────────────────────────────────────────────────────────

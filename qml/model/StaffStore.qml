@@ -359,9 +359,9 @@ QtObject {
         Gateway.recordMutation("staff", staffId, "update", before, arr[idx])
     }
 
-    // RA1b: tie a login to a staff profile by hand (Invite staff, Team members > Link to profile). Unlike setAppUid, which
-    // the new-staff provisioning path calls on a profile it just made, this refuses a profile that already holds a link,
-    // a login already linked elsewhere, and a roster that has not fully loaded (StaffLinkPolicy.checkLink). Returns that result.
+    // RA1b: tie a login to a staff profile by hand (Team members > Link to profile). The guarded way into setAppUid: it
+    // refuses a profile that already holds a link, a login already linked elsewhere, and a roster that has not fully
+    // loaded (StaffLinkPolicy.checkLink). Returns that result.
     function linkAppUid(staffId, appUid) {
         const r = StaffLinkPolicy.checkLink(staff, listComplete, staffId, appUid)
         if (r.ok && !r.already) setAppUid(staffId, appUid)
@@ -411,10 +411,18 @@ QtObject {
         staff = arr
     }
 
+    // RA2c: drop an optimistic copy the server refused. A refresh already out may be refused by its guard, and a load
+    // already out may have read the page before: both are replaced, or the screen keeps the refused link.
+    function _rereadRoster() {
+        _cancelRefresh()
+        if (loadingMore) _resetPending = true
+        else refreshFromFirebase(function() { return true })
+    }
+
     // RA2c: the server refused a queued move. Nothing changed there, so re-read to drop the optimistic copy.
     // Returns the message to show, "" for none.
     function onStaffLinkRejected(rejection) {
-        refreshFromFirebase(function() { return true })
+        _rereadRoster()
         const error = rejection ? rejection.error : ""
         if (rejection && rejection.discarded === true) return ""
         if (error === "role-not-allowed") return "Only owner/admin can link a login to a staff profile."
@@ -467,7 +475,7 @@ QtObject {
             arr.splice(idx, 1)
         }
         staff = arr
-        if (loginRefused) refreshFromFirebase(function() { return true })
+        if (loginRefused) _rereadRoster()
         // A rejected delete restored the live record: the local tombstone
         // no longer describes reality (isRemoved() would already ignore it,
         // but drop it so nextStaffId doesn't treat a live id as burned).

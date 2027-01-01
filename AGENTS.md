@@ -1145,4 +1145,5 @@ env.
 - `recordOperation` type `staffLink` (gate `manageStaff`): one or two staff updates changing only `appUid`. The phone's Change uses it (`StaffStore.relinkAppUid`).
 - `provisionMember` takes `staffId` (required for role `staff`) and stamps it in the member's transaction, also on the "unchanged" repeat. This settles the S2f-7 `appUid` caveat above. The phone mirrors it with `StaffStore.adoptAppUid` and writes nothing itself.
 - Outbox: `_loginKeys` orders staff writes per login; each key once per item (Skill 223).
-- Open: KNOWN-ISSUES 324-328 (324 and 328 belong to RA3).
+- A write that depends on a queued staff write waits for it: `Gateway.whenSaved` in `updateMemberRole` (role staff), Invite and Add Staff (Skill 224). Refused links re-read through `StaffStore._rereadRoster`.
+- Open: KNOWN-ISSUES 324-330 (324, 328 and 329 belong to RA3).

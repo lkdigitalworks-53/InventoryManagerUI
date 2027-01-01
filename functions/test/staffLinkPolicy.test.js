@@ -286,6 +286,28 @@ test("INV-10 an empty role defaults to staff and so also needs a profile", () =>
     assert.equal(c.calls.provision.length, 0);
 });
 
+test("INV-11 with provisioning on, the invite waits for the profile's queued writes before the server judges it", () => {
+    const c = inviteCtx({ reply: { ok: true, data: { ok: true } } });
+    const order = [];
+    c.Gateway.provisioningAvailable = true;
+    c.Gateway.whenSaved = (entity, id, done) => { order.push("wait " + entity + " " + id); done(true); order.push("sent " + c.calls.provision.length); };
+    c.inviteMemberToCurrentTenant("u1", "", "", "staff", "STF-001");
+    assert.deepEqual(order, ["wait staff STF-001", "sent 1"]);
+    assert.equal(c.calls.ok.length, 1);
+});
+
+test("INV-12 a profile whose writes never land: nothing is sent and the owner is told; a non-staff invite never waits", () => {
+    const c = inviteCtx();
+    c.Gateway.provisioningAvailable = true;
+    c.Gateway.whenSaved = (entity, id, done) => done(false);
+    c.inviteMemberToCurrentTenant("u1", "", "", "staff", "STF-001");
+    assert.equal(c.calls.provision.length + c.calls.link.length + c.calls.ok.length, 0);
+    assert.deepEqual(plain(c.calls.failed), ["Failed to invite member: ERR(profile-not-saved)"]);
+    c.Gateway.whenSaved = () => assert.fail("a manager invite names no profile");
+    c.inviteMemberToCurrentTenant("u2", "", "", "manager", "");
+    assert.equal(c.calls.provision.length, 1);
+});
+
 // ── AuthService.linkMemberToStaffProfile ────────────────────────────────────────────────────────────────────────
 const LINK_SRC = extractFunction("model/AuthService.qml", "linkMemberToStaffProfile");
 const GUARD_SRC = extractFunction("model/AuthService.qml", "_linkGuardError");
@@ -464,7 +486,7 @@ test("WIRE-10 AuthService checks the invite BEFORE the network call, names the p
     const net = body.indexOf("Gateway.provisionMember(");
     assert.ok(pre > 0 && pre < net);
     assert.ok(body.includes('staffId: link.skip ? "" : staffId'));
-    assert.ok(body.indexOf("StaffStore.adoptAppUid(staffId, safeUid)") > net);
+    assert.ok(body.indexOf("StaffStore.adoptAppUid(staffId, safeUid)") > body.indexOf("!data.ok"), "only a successful answer mirrors the link");
     assert.ok(!body.includes("linkAppUid("));
 });
 

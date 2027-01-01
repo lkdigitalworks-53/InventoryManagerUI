@@ -182,7 +182,7 @@ function svc(over) {
         },
         Gateway: {
             provisioningAvailable: over.available === true,
-            whenSaved: (entity, id, done) => { calls.events.push("wait " + id); done(over.saved !== false); },
+            whenSaved: (entity, id, done) => { calls.events.push("wait " + id); if (over.duringWait) over.duringWait(store, id); done(over.saved !== false); },
             provisionMember: (body, cb) => {
                 calls.provision.push(plain(body));
                 const reply = over.provisionReply || { ok: true, uid: "uid-new", created: true };
@@ -301,7 +301,7 @@ test("UL-05 unlink, then link to the same or another profile, is a clean round t
 test("MS-01 making a member staff links FIRST, then writes the role", () => {
     const c = svc();
     c.makeMemberStaff("uid-mgr", "STF-001");
-    assert.deepEqual(plain(c.calls.events), ["link STF-001", "role staff"]);
+    assert.deepEqual(plain(c.calls.events), ["link STF-001", "wait STF-001", "role staff"]);
     assert.deepEqual(plain(c.calls.ok), ["Role updated"]);
     assert.equal(c.calls.failed.length, 0);
 });
@@ -309,7 +309,7 @@ test("MS-01 making a member staff links FIRST, then writes the role", () => {
 test("MS-02 if the role write fails the link it just made is undone", () => {
     const c = svc({ putOk: false });
     c.makeMemberStaff("uid-mgr", "STF-001");
-    assert.deepEqual(plain(c.calls.events), ["link STF-001", "role staff", "unlink STF-001"]);
+    assert.deepEqual(plain(c.calls.events), ["link STF-001", "wait STF-001", "role staff", "unlink STF-001"]);
     assert.equal(c.store.staff.find((p) => p.staffId === "STF-001").appUid, undefined);
     assert.deepEqual(plain(c.calls.failed), ["Failed to update role"]);
 });
@@ -341,7 +341,7 @@ test("MS-05 not owner/admin or a stranger: nothing is linked or written", () => 
 test("MS-06 the owner's own row cannot be turned into staff (the role write is refused for an owner)", () => {
     const c = svc({ members: [{ uid: "uid-mgr", role: "owner" }], member: { role: "owner" } });
     c.makeMemberStaff("uid-mgr", "STF-001");
-    assert.deepEqual(plain(c.calls.events), ["link STF-001", "unlink STF-001"]);
+    assert.deepEqual(plain(c.calls.events), ["link STF-001", "wait STF-001", "unlink STF-001"]);
     assert.ok(c.calls.failed.includes("Owner role cannot be modified"));
 });
 
@@ -442,7 +442,8 @@ test("PV-03b Add Staff whose profile never reaches the server does not provision
     c.provisionStaffCredentials("N", "n@x.com", "secret1", "", "Sales", "staff", "STF-001");
     assert.equal(c.calls.provision.length, 0);
     assert.equal(c.calls.ok.length, 0);
-    assert.deepEqual(plain(c.calls.failed), ["Failed to create staff credentials: ERR(staff-not-found)"]);
+    assert.equal(c.calls.failed.length, 1);
+    assert.match(c.calls.failed[0], /delete that profile and add the person again/);
 });
 
 test("PV-04 Add Staff with no staffId or no uid in the reply still reports success and links nothing", () => {
@@ -460,6 +461,34 @@ test("PV-05 Add Staff: a failed provision never touches the roster", () => {
     c.provisionStaffCredentials("N", "n@x.com", "secret1", "", "Sales", "staff", "STF-001");
     assert.equal(c.calls.events.length, 0);
     assert.equal(c.calls.failed.length, 1);
+});
+
+test("MS-07 the server refuses the queued link: the role is NOT changed (no staff login without a profile)", () => {
+    const refuse = (store, id) => { delete store.staff.find((p) => p.staffId === id).appUid; };   // what the conflict handler does
+    const c = svc({ duringWait: refuse });
+    c.makeMemberStaff("uid-mgr", "STF-001");
+    assert.equal(c.calls.put.length + c.calls.fb.length, 0);
+    assert.deepEqual(plain(c.calls.failed), [P.ROLE_NEEDS_PROFILE_NOTICE]);
+    assert.equal(c.calls.ok.length, 0);
+});
+
+test("MS-08 the link cannot reach the server: the role is not changed, the new link is undone, and the owner is told", () => {
+    const c = svc({ saved: false });
+    c.makeMemberStaff("uid-mgr", "STF-001");
+    assert.equal(c.calls.put.length + c.calls.fb.length, 0);
+    assert.deepEqual(plain(c.calls.events), ["link STF-001", "wait STF-001", "unlink STF-001"]);
+    assert.match(c.calls.failed[0], /role was not changed/);
+});
+
+test("UR-07 the role picker waits for the held profile too; manager and admin do not wait", () => {
+    const c = svc();
+    c.updateMemberRole("uid-ravi", "staff");
+    assert.deepEqual(plain(c.calls.events), ["wait STF-002", "role staff"]);
+    for (const role of ["manager", "admin"]) {
+        const m = svc();
+        m.updateMemberRole("uid-ravi", role);
+        assert.deepEqual(plain(m.calls.events), ["role " + role]);
+    }
 });
 
 // ── source pins ────────────────────────────────────────────────────────────────────────────────────────────────
