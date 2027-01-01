@@ -101,6 +101,7 @@ TestCase {
             { tag: "status", over: { status: "completed" }, reason: "bad-status" },
             { tag: "time", over: { now: "now" }, reason: "bad-time" },
             { tag: "changes", over: { changes: { total: 1 } }, reason: "bad-changes" },
+            { tag: "changes-status", over: { changes: { status: "cancelled" } }, reason: "bad-changes" },
             { tag: "reason", over: { reason: "no" }, reason: "reason-required" },
             { tag: "invisible", over: { reason: "\u200b\u200b\u200b" }, reason: "reason-required" },
             { tag: "ledger", over: { ledgerComplete: false }, reason: "ledger-incomplete" },

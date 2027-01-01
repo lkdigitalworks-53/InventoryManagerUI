@@ -223,7 +223,11 @@ test("H-4 an adjusted order (price cut, part return, exchange at a newer tax rat
     assertNetZero(rows(db));
     assert.equal(db.store[T + "inventory/PRD-001"].stock, 25);
     assert.equal(db.store[T + "inventory/PRD-002"].stock, 11);
-    assert.deepEqual(db.store[T + "orders/" + OID].adjustments, w.order.adjustments);
+    const o = db.store[T + "orders/" + OID];
+    assert.deepEqual(o.adjustments, w.order.adjustments);
+    // a pending order shows what its lines say, not the completed order's booked ledger tax
+    assert.equal(o.tax, store.totals(o.products).tax);
+    assert.notEqual(o.tax, w.order.tax);
     // evidence for design 7.3: option A (allocate the current lines) leaves a residue on this same order
     const a = plain(OM.allocate(w.order)).perLine;
     const fromLines = w.ledger.concat(a.map((l, i) => ({ kind: "return", orderId: OID, net: -l.net, tax: -l.tax, txId: "a" + i })));
@@ -370,6 +374,35 @@ test("E-9 rows of other orders and non-money rows are ignored", () => {
     near(plan(w).txDocs[0].net, -100);
 });
 
+test("E-10 sparse stored data (no name, channel, staff, epoch, history, lineage or ledger money) plans and is accepted", async () => {
+    const w = world();
+    for (const k of ["orderChannel", "staffId", "completionEpoch", "adjustments"]) delete w.order[k];
+    delete w.order.products[1].name;
+    delete w.order.products[1].consumption;
+    delete w.inventory["PRD-002"];
+    w.batches = { "PRD-001": [{ batchId: "B1" }, { batchId: "B2", qtyRemaining: 8 }] };
+    w.ledger = [{ txId: "s1", kind: "sale", orderId: OID, productId: "PRD-001", quantity: 5 },
+        { txId: "s2", kind: "sale", orderId: OID, productId: "PRD-002", quantity: 2 },
+        { txId: "p1", kind: "price_adjust", orderId: OID }];
+    const p = plan(w);
+    assert.equal(p.ok, true, JSON.stringify(p));
+    assert.deepEqual(p.notRestocked, ["PRD-002"]);
+    assert.deepEqual([p.txDocs[1].productName, p.txDocs[1].orderChannel, p.txDocs[1].staffId, p.txDocs[1].consumption], ["", "", "", []]);
+    assert.deepEqual(p.txDocs.map((t) => [t.net, t.tax, t.discountShare]), [[0, 0, 0], [0, 0, 0]]);
+    assert.equal(p.predicted.batches.B1, 3);
+    const db = dbOf(w);
+    db.store[T + "stock_batches/B1"].qtyRemaining = 0;
+    await apply(db, p);
+});
+
+test("E-11 money split over several lines of one product adds up to the ledger EXACTLY (the last line takes the remainder)", () => {
+    const w = world({ lines: [1, 2, 3, 4, 5, 6].map(() => line({ price: 1, quantity: 1, taxable: false, consumption: [] })) });
+    w.ledger = [{ txId: "s", kind: "sale", orderId: OID, productId: "PRD-001", quantity: 6, net: 1 }];
+    const p = plan(w);
+    assert.equal(p.ok, true, JSON.stringify(p));
+    assert.equal(p.txDocs.reduce((sum, t) => sum + t.net, 0), -1);
+});
+
 // ---------------------------------------------------------------------------- refusals
 
 test("N-1 every refusal has its own reason and builds nothing", () => {
@@ -384,7 +417,8 @@ test("N-1 every refusal has its own reason and builds nothing", () => {
         ["not-completed", { order: ord((o) => { o.status = "pending"; }) }],
         ["bad-status", { status: "completed" }], ["bad-status", { status: "cancelled" }], ["bad-status", { status: undefined }],
         ["bad-time", { now: "today" }], ["bad-time", { date: "20/06/2026" }],
-        ["bad-changes", { changes: { total: 1 } }], ["bad-changes", { changes: { customer: 5 } }], ["bad-changes", { changes: "x" }],
+        ["bad-changes", { changes: { total: 1 } }], ["bad-changes", { changes: { status: "cancelled" } }], ["bad-changes", { changes: { products: "x" } }],
+        ["bad-changes", { changes: { customer: 5 } }], ["bad-changes", { changes: "x" }],
         ["reason-required", { reason: undefined }], ["reason-required", { reason: "no" }], ["reason-required", { reason: "   ok   " }],
         ["reason-required", { reason: "\u200b\u200b\u200b" }],
         ["text-too-long", { reason: "x".repeat(501) }], ["text-too-long", { reason: "{".repeat(300) }],
