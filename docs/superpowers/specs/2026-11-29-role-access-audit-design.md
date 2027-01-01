@@ -269,3 +269,20 @@ Scope: the last write gaps of RA2: KNOWN-ISSUES 255 (supplier half), 256, 261, 2
 **Added in the PR #251 review (2026-12-31).** Line `taxable`, `taxPercent`, `discountType`, `discountValue` must have the types the phone's `_normalizeOrder` writes; each sale row's `date` and `orderChannel` equal the order's; the order's `items` equals its units; `adjustments` equals the stored history (KNOWN-ISSUES 312). Not done on purpose: comparing a line's tax rate with the product's (an order keeps the rate it was made with).
 
 **Built:** `functions/lib/completionCheck.js`, called from `operationLogic.applyOperation` through `params.verify`; the supplier and stock rules are in `rolePolicy.js`. Skill 219.
+
+## RA2c design (2027-01-01)
+Status: DRAFT, waiting for Q-RC-1..4.
+
+Scope: KNOWN-ISSUES 229 (invite then link is two writes), 233 (Change is two writes), "read scope".
+
+**What is true today (read from source).**
+- Change profile = two separate outbox writes (clear old, set new). A lost second write leaves the login unlinked.
+- The server never checks "one login on one profile". Each staff write only compare-and-sets its own document, so two devices can put one login on two profiles; RA2b-1 then refuses every order write of that login (D-RB-3).
+- `provisionMember` takes no `staffId`. Every phone path to it is dormant (`Gateway.provisioningAvailable = false`).
+- Staff documents are gateway-write-only in `firestore.rules`, so a server check cannot be bypassed by a direct write.
+
+**Proposed.**
+1. Server invariant: a write that puts a login (`appUid`) on a staff profile is refused when the profile holds another login or another profile holds this one. Checked inside the same transaction, on `recordMutation`, `recordOperation` and `provisionMember`; the import batch may not change `appUid` at all.
+2. New operation type `staffLink` (one or two staff updates that differ only in `appUid`). The phone's Change sends it: both documents change or neither.
+3. Outbox: writes that touch the same login are sent in queue order (an unlink always lands before the next link).
+4. `provisionMember` takes `staffId` (required for role `staff`) and stamps it in the member's own transaction, with an audit row.
