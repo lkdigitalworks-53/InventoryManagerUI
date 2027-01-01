@@ -28,9 +28,12 @@ const TENANT = "home-tenant";
 const ACTOR = "actor-uid";
 const TARGET = "target-uid";
 const MEMBER = (uid, tenant) => "tenants/" + (tenant || TENANT) + "/members/" + uid;
+// RA2c: a staff invite names a staff profile; these tests are about the member doc, so one free profile is always there.
+const PROFILE = "tenants/" + TENANT + "/staff/STF-001";
 
 function reset() {
-    mockState.docs = {};
+    mockState.docs = { [PROFILE]: { staffId: "STF-001", name: "Asha" } };
+    mockState.collections = {};
     mockState.setCalls = [];
     mockState.logWarnings.length = 0;
     mockState.runTransactionError = null;
@@ -43,7 +46,7 @@ function reset() {
 async function provision(actorRole, body) {
     seedHappyPathAuth(mockState, { uid: ACTOR, tenantId: TENANT, role: actorRole });
     const res = mockRes();
-    await handlers.provisionMember(mockReq({ body: Object.assign({ env: "test", uid: TARGET, role: "staff" }, body || {}) }), res);
+    await handlers.provisionMember(mockReq({ body: Object.assign({ env: "test", uid: TARGET, role: "staff", staffId: "STF-001" }, body || {}) }), res);
     return res;
 }
 
@@ -144,7 +147,7 @@ test("control: a brand-new email creates the Auth account and the member", async
     mockState.createUser = async () => ({ uid: "fresh-uid" });
     seedHappyPathAuth(mockState, { uid: ACTOR, tenantId: TENANT, role: "admin" });
     const res = mockRes();
-    await handlers.provisionMember(mockReq({ body: { env: "test", email: "fresh@example.com", password: "s3cret!", role: "staff" } }), res);
+    await handlers.provisionMember(mockReq({ body: { env: "test", email: "fresh@example.com", password: "s3cret!", role: "staff", staffId: "STF-001" } }), res);
     assert.equal(res.statusCode, 200);
     assert.deepEqual(jsonBody(res), { ok: true, uid: "fresh-uid", created: true });
     assert.equal(mockState.docs[MEMBER("fresh-uid")].role, "staff");
@@ -167,6 +170,7 @@ test("an exact repeat (same role, member already active) answers 200 with NO wri
 test("an unknown role string is normalised to staff BEFORE the comparison", async () => {
     reset();
     seedMember(TARGET, { uid: TARGET, role: "staff", status: "active" });
+    mockState.docs[PROFILE].appUid = TARGET;
     assert.equal((await provision("owner", { role: "superadmin" })).statusCode, 200, "staff vs staff = repeat");
     reset();
     seedMember(TARGET, { uid: TARGET, role: "admin", status: "active" });
@@ -205,7 +209,7 @@ test("by email: an existing Auth account that is already a member is refused and
     seedMember(TARGET, { uid: TARGET, role: "manager", status: "active" });
     seedHappyPathAuth(mockState, { uid: ACTOR, tenantId: TENANT, role: "owner" });
     const res = mockRes();
-    await handlers.provisionMember(mockReq({ body: { env: "test", email: "x@example.com", password: "s3cret!", role: "staff" } }), res);
+    await handlers.provisionMember(mockReq({ body: { env: "test", email: "x@example.com", password: "s3cret!", role: "staff", staffId: "STF-001" } }), res);
     assert.equal(res.statusCode, 409);
     assert.equal(mockState.docs[MEMBER(TARGET)].role, "manager");
 });
@@ -249,7 +253,7 @@ test("read order: the target's member doc is read first; users/{target} is read 
             }
         });
         const res = mockRes();
-        await handlers.provisionMember(mockReq({ body: { env: "test", uid: TARGET, role: "staff" } }), res);
+        await handlers.provisionMember(mockReq({ body: { env: "test", uid: TARGET, role: "staff", staffId: "STF-001" } }), res);
         assert.ok(reads.indexOf(MEMBER(TARGET)) >= 0, "member doc read");
         assert.equal(reads.indexOf("users/" + TARGET) >= 0, expectUsersRead, JSON.stringify(seed));
     }
@@ -285,7 +289,8 @@ test("matrix: 2 callers x 13 target states x 3 requested roles; every outcome an
             for (const want of ["admin", "manager", "staff"]) {
                 reset();
                 seedHappyPathAuth(mockState, { uid: ACTOR, tenantId: TENANT, role: actor });
-                if (state) { seedMember(TARGET, Object.assign({}, state)); if (state.status === undefined) delete mockState.docs[MEMBER(TARGET)].status; }
+                // an existing member's profile is already stamped (the "retry of a successful call" shape)
+                if (state) { seedMember(TARGET, Object.assign({}, state)); mockState.docs[PROFILE].appUid = TARGET; if (state.status === undefined) delete mockState.docs[MEMBER(TARGET)].status; }
                 const before = state ? snapshot(MEMBER(TARGET)) : null;
                 mockState.setCalls = [];
                 const res = await provision(actor, { role: want });

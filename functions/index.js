@@ -28,6 +28,7 @@ const GatewayLogic = require("./lib/gatewayLogic");
 const BatchMutationLogic = require("./lib/batchMutationLogic");
 const OperationLogic = require("./lib/operationLogic");
 const LockLogic = require("./lib/lockLogic");
+const StaffLinkRule = require("./lib/staffLinkRule");
 const MemberProvisionLogic = require("./lib/memberProvisionLogic");
 const PhotoValidation = require("./lib/photoValidation");
 const PhotoCleanup = require("./lib/photoCleanup");
@@ -836,6 +837,8 @@ exports.provisionMember = functions.onRequest(
         const targetUid = String(body.uid || "").trim();
         let role = String(body.role || "staff");
         if (["admin", "manager", "staff"].indexOf(role) < 0) role = "staff";
+        // RA2c: the staff profile to stamp with the new login, in the member's own transaction.
+        const staffId = String(body.staffId || "").trim();
 
         if (!canAssignRole(ctx.role, role)) {
             send(res, 403, { ok: false, error: "role-not-allowed" });
@@ -843,6 +846,14 @@ exports.provisionMember = functions.onRequest(
         }
         if (!email && !targetUid) {
             send(res, 400, { ok: false, error: "email-or-uid-required" });
+            return;
+        }
+        if (role === "staff" && !staffId) {
+            send(res, 400, { ok: false, error: "staff-profile-required" });
+            return;
+        }
+        if (staffId && !PhotoValidation.isSafePathSegment(staffId)) {
+            send(res, 400, { ok: false, error: "invalid-staff-id" });
             return;
         }
 
@@ -894,7 +905,36 @@ exports.provisionMember = functions.onRequest(
                 const memberSnap = await txn.get(memberRef);
                 const decision = MemberProvisionLogic.decideProvision(
                     memberSnap.exists ? (memberSnap.data() || {}) : null, role);
-                if (decision.action !== "create") return decision;
+                if (decision.action === "refuse") return decision;
+
+                // RA2c: judge the staff profile before any write, so a refusal leaves no member behind. It runs on "unchanged"
+                // too: a retry finds the profile stamped (no write), and an existing member with a free profile is linked, as
+                // Add Staff has always done. The member doc itself is still never changed.
+                let stampProfile = () => {};
+                if (staffId) {
+                    const staffRef = db.doc("tenants/" + ctx.tenantId + "/staff/" + staffId);
+                    const staffSnap = await txn.get(staffRef);
+                    if (!staffSnap.exists) return { action: "staff", status: 404, error: "staff-not-found" };
+                    const before = staffSnap.data() || {};
+                    const after = Object.assign({}, before, { appUid: uid });
+                    if (await StaffLinkRule.linkViolation([{ staffId: staffId, before: before, after: after }],
+                            StaffLinkRule.holdersIn(db, txn, ctx.tenantId)) !== null)
+                        return { action: "staff", status: 409, error: "staff-link-taken" };
+                    if (StaffLinkRule.takesLogin(before, after)) stampProfile = () => {
+                        // Same audit shape as a phone's staff write. The id cannot collide with a client's ("req-..." or "{opType}:...").
+                        const entryId = "provision~" + uid + "~" + Date.now();
+                        txn.set(staffRef, after, { merge: false });
+                        txn.set(db.doc("tenants/" + ctx.tenantId + "/audit_log/" + entryId), {
+                            entryId: entryId, tenantId: ctx.tenantId, actorUid: decoded.uid, actorRole: ctx.role,
+                            action: "update", entity: "staff", entityId: staffId, before: before, after: after,
+                            serverTimestamp: FieldValue.serverTimestamp(), clientTimestamp: null, requestId: entryId
+                        });
+                    };
+                }
+                if (decision.action !== "create") {   // "unchanged"
+                    stampProfile();
+                    return decision;
+                }
 
                 const userSnap = await txn.get(userRef);
                 const existing = userSnap.exists ? (userSnap.data() || {}) : {};
@@ -932,8 +972,13 @@ exports.provisionMember = functions.onRequest(
                     invitedBy: decoded.uid,
                     status: "active"
                 }, { merge: true });
+                stampProfile();
                 return decision;
             });
+            if (verdict.action === "staff") {
+                send(res, verdict.status, { ok: false, error: verdict.error });
+                return;
+            }
             if (verdict.action === "refuse") {
                 // One structured warning per refusal (who asked, about whom, why). The caller only
                 // learns `member-exists`: it already knows the uid or email it sent.

@@ -37,6 +37,9 @@ var _BUG_CODES = {
     "invalid-reopen": true,
     // P1 S2e-2a: the structure of the stock-removal operation (operationLogic.js checkRemoveStock)
     "invalid-removal": true,
+    // RA2c: the staff-link operation (operationLogic.js checkStaffLink). "staff-link-taken" is person-facing only for that
+    // operation (StaffStore words it itself); any other write getting it back is an app problem.
+    "invalid-staff-link": true, "staff-link-taken": true,
     // delta / movement / mutation validators (functions/lib/gatewayLogic.js, movementLogic.js): a request
     // the client built wrongly. functions/test/failureCauseCodes.test.js fails when the server gains a
     // code that is neither a person-facing cause below nor listed here.

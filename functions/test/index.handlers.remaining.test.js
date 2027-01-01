@@ -220,7 +220,7 @@ test("releaseLock: LockLogic.releaseLock throwing -> 500 release-failed", async 
 function validProvisionBody(overrides) {
     return Object.assign({
         env: "test", email: "newhire@example.com", displayName: "New Hire",
-        password: "s3cret!", role: "staff"
+        password: "s3cret!", role: "staff", staffId: "STF-001"
     }, overrides || {});
 }
 
@@ -229,6 +229,9 @@ function resetProvisionAuthMocks() {
     mockState.getUser = async () => { throw Object.assign(new Error("no such user"), { code: "auth/user-not-found" }); };
     mockState.createUser = async () => { throw new Error("mockState.createUser not configured for this test"); };
     mockState.setCalls.length = 0;
+    // RA2c: a staff invite names a staff profile (the link itself is covered in index.handlers.staffLink.test.js)
+    mockState.docs["tenants/test-tenant/staff/STF-001"] = { staffId: "STF-001", name: "New Hire" };
+    mockState.collections = {};
 }
 
 test("provisionMember: brand-new account via email -> 200 created:true, writes users/ and members/ docs", async () => {
