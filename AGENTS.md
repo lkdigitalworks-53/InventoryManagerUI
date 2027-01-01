@@ -1147,3 +1147,5 @@ env.
 - Outbox: `_loginKeys` orders staff writes per login; each key once per item (Skill 224).
 - A write that depends on a queued staff write waits for it: `Gateway.whenSaved` in `updateMemberRole` (role staff), Invite and Add Staff (Skill 225). Refused links re-read through `StaffStore._rereadRoster`.
 - Open: KNOWN-ISSUES 331-337 (331, 335 and 336 belong to RA3).
+
+- Edit Product writes the stock box only through `_showStock` and saves through `_stockToSave`, so a count that moved while the form was open is never written back. Skill 226.

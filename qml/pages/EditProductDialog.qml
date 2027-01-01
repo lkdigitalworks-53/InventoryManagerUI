@@ -54,7 +54,26 @@ BottomSheet {
     property string _lockState: "pending" // "pending" | "granted" | "denied" | "no-access" | "error"
     property var _lockHolder: null
 
+    // The stock the form's stock box was last filled with (see _stockToSave).
+    property real _openStock: 0
+    function _showStock(count) {
+        _openStock = count
+        stockField.text = String(count)
+    }
+    // A removal, sale or restock can land after the form was filled, and saving the old number would put those units
+    // back. -> the stock to save, or null when the person changed a count that has moved since (the box is refreshed).
+    function _stockToSave(typed) {
+        var p = InventoryStore.getById(root.productId)
+        var now = p ? (p.stock || 0) : _openStock
+        if (now === _openStock) return typed
+        if (typed === _openStock) return now
+        _showStock(now)
+        return null
+    }
+
     function _enterEditMode() {
+        var fresh = InventoryStore.getById(productId)
+        if (fresh) _showStock(fresh.stock || 0)
         editMode = true
         reasonField.text = ""
         _lockState = "pending"
@@ -142,7 +161,7 @@ BottomSheet {
             sellField.text = (p.sellingPrice !== undefined && p.sellingPrice !== null)
                 ? String(p.sellingPrice)
                 : (p.price !== undefined ? String(p.price) : "0")
-            stockField.text = (p.stock !== undefined) ? String(p.stock) : "0"
+            _showStock(p.stock || 0)
             minStockField.text = (p.minStock !== undefined) ? String(p.minStock) : "0"
             taxableCombo.currentIndex = p.taxable ? 1 : 0
             taxPercentField.text = (p.taxPercent !== undefined && p.taxPercent !== null) ? String(p.taxPercent) : "0"
@@ -1102,6 +1121,11 @@ BottomSheet {
             errorLabel.text = errs.join(" · ")
             return
         }
+        var stockToSave = _stockToSave(stk)
+        if (stockToSave === null) {
+            errorLabel.text = qsTr("Stock changed to %1 while this was open. Check it, then save again").arg(stockField.text)
+            return
+        }
         var fields = {
             name: nameField.text.trim(),
             sku: skuField.text.trim(),
@@ -1113,7 +1137,7 @@ BottomSheet {
             taxable: taxable,
             taxPercent: taxable ? taxPercent : 0,
             size: sizeField.text.trim(),
-            stock: stk,
+            stock: stockToSave,
             minStock: ms
         }
         // Over the Firestore 1 MiB doc limit: stay open so the edit is not lost, and say why.

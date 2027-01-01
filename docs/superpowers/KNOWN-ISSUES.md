@@ -1584,3 +1584,10 @@ Also open for reopen: the single-record endpoints still accept `completed` -> `p
 336. **OPEN, LOW (PR #253 review):** "role -> staff", Invite and Add Staff can wait up to 15 s for queued writes with nothing on screen saying so. A busy state on the members sheet would fix it; do it with RA3, which makes Invite and Add Staff reachable.
 
 337. **OPEN, LOW (older than RA2c, by reading):** `updateMemberRole` and the other member actions report "Member not found" when the read fails because the phone is offline. Say "you are offline" instead.
+
+## P1 S2e-2 second review (2027-01-01): numbers 338-342
+338. **FIXED (second review of #250). Was: Edit Product kept the stock it opened with**, so a Save after a removal (or a sale or restock) had landed wrote the old number back; for a removal that is an increase, which needs no reason, so the recorded loss was silently undone as an `adjustment`. The form now re-reads on Edit and refuses a changed count that moved underneath it.
+339. **OPEN, LOW (older than S2e-2):** the other Edit Product fields (name, price, minimum stock) are still the values from when the form was filled; a change from elsewhere in between is overwritten. The edit lock covers people who take it, not server-confirmed operations.
+340. **OPEN, LOW (older than S2e-2):** a sheet that is busy when sign-out drops the pending answer stays open and busy over the login page (`RestockDialog`, `AddProductDialog`, `RemoveStockDialog`). `RemoveStockDialog` recovers on its next open; the others and the sign-out case need `Gateway.clear` to answer its waiters or `onSignedOut` to close the sheets.
+341. **OPEN, LOW, owner decision (F2):** a product added by mistake with stock can only be deleted after its count is brought to 0, by Edit Product (`adjustment`, reason required). The refusal now says so; before, it pointed only at Remove stock, which books a loss.
+342. **OPEN, LOW (cleanup, from the repo audit):** `qml/model/AnalysisService.qml` has no reference in app code, and about 35 functions have no app caller (some are test-only). Text scan only: check each before deleting.

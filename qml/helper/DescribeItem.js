@@ -78,9 +78,33 @@ function _restockDetail(ops) {
             name = _text(op.after.productName)
         }
     }
-    var who = name || id
+    return _qtyLabel(qty, name || id)
+}
+
+function _qtyLabel(qty, who) {
     if (!who) return ""
     return qty > 0 ? qty + " \u00d7 " + who : who
+}
+
+// A removal's label. Its first ops are batch decreases, whose ids mean nothing to a person; the name is on the feed row
+// (RemoveStockPlan.build: "Stock removed: <name>"), else the product id.
+var _REMOVED_TITLE = "Stock removed: "
+function _removalDetail(ops) {
+    var qty = 0
+    var id = ""
+    var name = ""
+    for (var i = 0; i < ops.length; ++i) {
+        var op = ops[i]
+        if (!op || typeof op !== "object") continue
+        if (op.entity === "inventory" && op.deltas && typeof op.deltas === "object") {
+            id = _text(op.entityId)
+            if (typeof op.deltas.stock === "number") qty = -op.deltas.stock
+        } else if (op.entity === "activity" && op.after && typeof op.after === "object") {
+            var title = _text(op.after.title)
+            if (title.indexOf(_REMOVED_TITLE) === 0) name = title.substring(_REMOVED_TITLE.length)
+        }
+    }
+    return _qtyLabel(qty, name || id)
 }
 
 // An add's label: the typed product name (from the product doc; its first ops are server-side mints), else "".
@@ -103,7 +127,7 @@ function describe(item) {
             detail: item.opType === "restock" ? _restockDetail(item.ops)
                   : item.opType === "addProduct" ? _addProductDetail(item.ops)
                   : item.opType === "staffLink" ? _nameOf((item.ops[item.ops.length - 1] || {}).after)   // the new profile
-                  : _opDetail(item.ops)
+                  : item.opType === "removeStock" ? _removalDetail(item.ops) : _opDetail(item.ops)
         }
     }
 

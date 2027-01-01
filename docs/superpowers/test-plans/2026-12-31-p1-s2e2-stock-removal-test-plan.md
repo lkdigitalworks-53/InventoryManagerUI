@@ -34,7 +34,7 @@ Setup: a product "Tomato", stock 10, cost 30. Sign in as owner.
 6. Remove with no kind; with an empty or 2-letter reason; quantity 0, 99, 1.5 or blank: a message each time, nothing changes.
 7. Airplane mode, tap the button: "Connect to the internet to remove stock", no sheet.
 8. Sign in as manager, then staff: no button.
-9. Delete Tomato while it has stock: "This product still has stock...". No confirm box.
+9. Delete Tomato while it has stock: "Still has stock. Use Remove stock for a real loss, or Edit...". No confirm box.
 
 **Edge**
 10. Remove all units: stock 0, button disappears, delete now works.
