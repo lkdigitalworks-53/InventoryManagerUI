@@ -1191,7 +1191,7 @@ QtObject {
 
     // P1 F2 (CA-13): goods must leave through a sale or a named removal, never by deleting the record that holds them.
     // "" = the person may delete. Checked where the person asks (DataModel, Main), after the sync holds.
-    readonly property string stockNotZeroMessage: qsTr("This product still has stock. Remove the stock first, then delete it")
+    readonly property string stockNotZeroMessage: qsTr("Still has stock. Use Remove stock for a real loss, or Edit to fix a wrong count, then delete")
     function deleteRefusal(productId) {
         var held = (hasParkedWrite(productId) ? parkedWriteMessage : "") || restockHoldMessage(productId)
                 || adjustHoldMessage(productId) || removalHoldMessage(productId)

@@ -40,6 +40,7 @@ BottomSheet {
         qtyField.from = 1
         qtyField.value = 1
         reasonField.text = ""
+        busy = false   // opens only from a closed sheet: a busy left by an answer that never came (sign-out) is stale
         dlg.open()
     }
 
