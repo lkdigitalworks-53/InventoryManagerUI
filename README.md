@@ -247,7 +247,7 @@ in `.github/scripts/` (`parse-junit.js`, `resolve-job-url.js`, `build-summary.js
 `post-ci-comment.js`, `skills-index.js`), unit/functional tested independently of any real GitHub Actions run — see
 `SKILLS.md` Skill 56, `SKILLS-INDEX.md` (generated from SKILLS.md; `node .github/scripts/skills-index.js --write`) and `docs/superpowers/test-plans/2026-09-02-pr-ci-status-comment-test-plan.md`.
 
-**Update 2026-12-30 (atomic ops RV1, reopening a completed order as one operation, server only):** the server now accepts a `reopenOrder` operation, so the stock, batches, reversing history rows and the order status can change together or not at all. The app does not use it yet: reopening behaves as before until the next slices.
+**Update 2026-12-30 (atomic ops RV1, reopening a completed order as one operation, server only):** the server now accepts a `reopenOrder` operation, so the stock, batches, reversing history rows and the order status can change together or not at all. The app does not use it yet: reopening behaves as before until the next slices. **Update 2027-01-01 (RV2):** the phone side that prepares this operation is written and tested (`qml/helper/ReopenPlan.js`) but not yet connected to any screen.
 
 **Update 2026-08-29:** all 8 `functions/index.js` HTTPS handlers now have handler-level test
 coverage (auth, request wiring, response-building — not just the `lib/` pure-logic layer the table

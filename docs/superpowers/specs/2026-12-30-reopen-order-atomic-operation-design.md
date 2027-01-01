@@ -102,3 +102,11 @@ remaining lines, so the order still nets to zero. If no line holds units, there 
 - Under a supplier filter, a price-adjust slice and the return's lineage split can differ by supplier. The sum over
   suppliers is zero.
 - The typed reason is not stored when no units are left (section 6).
+
+### 7.6 Notes for RV3 (wiring)
+- Pass `OrdersStore.serverImageOf` as `order`, as the adjust path does.
+- Pass only `customer`, `email`, `phone`, `orderChannel`, `staffId` as `changes`. The dialog also sends `status`,
+  `products` and `items`; any of these in `changes` is refused (`bad-changes`).
+- Every refusal in 7.4 needs a plain message (`FailureCause.forReopenOrder`), and `notRestocked` names shown.
+- `stockComplete` = `InventoryStore.listComplete && !StockBatchStore.hasMore`; `ledgerComplete` = `!TransactionStore.hasMore`.
+- Add the reason field, refuse offline (Q-RV-1), delete `_reverseCompletedOrder`, turn guard RV-18 into a wiring guard.

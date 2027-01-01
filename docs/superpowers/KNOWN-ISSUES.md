@@ -1554,3 +1554,11 @@ Also open for reopen: the single-record endpoints still accept `completed` -> `p
 321. **OPEN, LOW (S2e-2):** no undo for a removal. Stock found again can only be added back by Restock (which books a new receipt) or Edit Product (an adjustment).
 322. **OPEN, LOW:** the feed kind to icon / colour maps are copied in `DashboardPage`, `ActivityPage` and `NotificationsSheet`. The dashboard missed `stock_removed` (fixed in the PR #250 review; test RD-5 pins that kind). Move to one helper before the next new kind.
 323. **OPEN, LOW (older than S2e-2):** the server adds a delta to the stored value without checking its type, so a quantity stored as text is concatenated (`"5"` and `-3` give `"5-3"`). A removal's product write is refused by the movement sum check; batch writes and deltas without movements are not. The app skips non-number batches and never writes text.
+
+324. **OPEN, LOW (found by the RV2 monkey): reports drop a `sale` or `return` row that has no `consumption` lineage.** `RealisedMath.byDimension` distributes a row's money over its lineage, so an empty one counts nowhere. A line with PARTIAL lineage can then be out of balance after a part return (the sale spread over the covered units, the return of the uncovered unit invisible). The app's completion records full lineage (repair batches), so this needs older or imported data. Fix in `RealisedMath` and its server mirror.
+
+325. **OPEN, LOW (found by reading, RV2): reopening an imported order can credit the wrong stock.** `completeImportedOrder` clamps the deduction on a shortfall, so a later reopen (old path and `ReopenPlan`) gives back more than was taken. A line matched to a product by NAME only has stock deducted, but no `productId`, so a reopen gives nothing back.
+
+326. **OPEN, LOW (RV2 review): a repair batch is created with `unitCost` 0 although the lineage knows the cost.** `AdjustPlan` and `ReopenPlan`. Units restored this way show too much profit when sold again.
+
+327. **OPEN, unassessed (seen on push, 2027-01-01): GitHub Dependabot reports 22 vulnerabilities on the default branch (3 critical, 10 high).** Needs its own slice.

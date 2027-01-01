@@ -5928,3 +5928,14 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 1. Before calling a hold done, `grep` the sibling operation's guard (`hasQueuedRestock`, `hasQueuedAdjust`) and decide every hit, including hooks passed into dialogs.
 2. A new activity kind: `grep` an older kind (`product_restocked`) across `qml/` and handle every hit. Pin the surfaces in a test.
 3. A refusal that says "try again" must be true on its own: if a failed load causes it, start the load again.
+
+## Skill 223: To undo something in a ledger, negate what the ledger holds, and check it agrees with the record first
+
+**Why:** RV2 reverses a completed order. Recomputing the money from the order lines left a residue whenever the ledger had booked something the lines cannot reproduce (a newer tax rate on exchanged units, an old first-line reversal). The next order total is summed from the whole ledger, so a residue does not stay in the reports: it moves into the order.
+
+**Rules:**
+1. Reverse `sum(ledger rows)` per key, and use the current record only to split it.
+2. Before trusting the ledger, check a quantity both sides know (units per product). Disagreement = refuse and write nothing.
+3. Prove it with the real report code AND raw sums. Reports round per row; raw money must be zero exactly.
+4. Feed a monkey with records made by the real planners, not hand-built ones, and make its generator write only shapes the app writes. A shape it does not write can fail for an unrelated, pre-existing reason (KNOWN-ISSUES 315): record it, do not bend the assertion.
+
