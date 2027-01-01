@@ -1144,6 +1144,6 @@ env.
 - One rule, `functions/lib/staffLinkRule.js`: a write may not put a login on a profile that holds another, or that another profile holds. Applied by `recordMutation` (answers 409 conflict), `recordOperation` (`staff-link-taken`), the import batch (refused outright) and `provisionMember`. Any new writer of `staff.appUid` must use it.
 - `recordOperation` type `staffLink` (gate `manageStaff`): one or two staff updates changing only `appUid`. The phone's Change uses it (`StaffStore.relinkAppUid`).
 - `provisionMember` takes `staffId` (required for role `staff`) and stamps it in the member's transaction, also on the "unchanged" repeat. This settles the S2f-7 `appUid` caveat above. The phone mirrors it with `StaffStore.adoptAppUid` and writes nothing itself.
-- Outbox: `_loginKeys` orders staff writes per login; each key once per item (Skill 223).
-- A write that depends on a queued staff write waits for it: `Gateway.whenSaved` in `updateMemberRole` (role staff), Invite and Add Staff (Skill 224). Refused links re-read through `StaffStore._rereadRoster`.
-- Open: KNOWN-ISSUES 324-330 (324, 328 and 329 belong to RA3).
+- Outbox: `_loginKeys` orders staff writes per login; each key once per item (Skill 224).
+- A write that depends on a queued staff write waits for it: `Gateway.whenSaved` in `updateMemberRole` (role staff), Invite and Add Staff (Skill 225). Refused links re-read through `StaffStore._rereadRoster`.
+- Open: KNOWN-ISSUES 331-337 (331, 335 and 336 belong to RA3).

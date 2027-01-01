@@ -3,7 +3,7 @@
 **Branch:** `feat/2027-01-01-ra2c-atomic-staff-link` (from `main` @ `a1cbfbc`, #251 merged). One PR.
 **Ask:** owner says #251 is merged, deployed, device tested. Take the next role-access slice: done / open / next, design, owner decisions, implement, document out-of-scope findings, push often, done/next at the end. Caveman FULL, ponytail, robustness first.
 **Rules (owner):** branch work; push without asking; do not build or run the app; no Qt install (CI runs QML); commit messages carry `lkdwtaher@gmail.com`.
-**Previous checkpoint:** `docs/superpowers/specs/2027-01-01-pr251-merged-prev-CHECKPOINT.md`; main's at the rebase: `docs/superpowers/specs/2027-01-01-pr250-merged-prev-CHECKPOINT.md`.
+**Previous checkpoint:** `docs/superpowers/specs/2027-01-01-pr251-merged-prev-CHECKPOINT.md`; main's at the rebases: `docs/superpowers/specs/2027-01-01-pr250-merged-CHECKPOINT.md`, `docs/superpowers/specs/2027-01-01-pr252-merged-prev-CHECKPOINT.md`.
 **Resume:** clone, check out the branch, read this file and "RA2c design" in `docs/superpowers/specs/2026-11-29-role-access-audit-design.md`. Do the first unchecked step.
 
 ## Status of the arc
@@ -27,3 +27,4 @@ Inline review, no parallel agents. Caveman FULL. Commit suffix: `(committer lkdi
 - [x] R4. Tests first (14 red), then A-E fixed. functions 3116, CI scripts 1264.
 - [x] R5. Docs, KNOWN-ISSUES 329-330, Skill 224, test plan steps 11-13.
 - [x] R6. Pushed; CI green at `4b926b4` (Functions, QML, Rules, E2E). Left: owner review, merge (deploys functions after approval), app build, device steps. Then RA3.
+- [x] R7. `main` moved (#252 RV2, which took KNOWN-ISSUES 324-330 and Skill 223): rebased again. Now this PR's KNOWN-ISSUES are **331-337** and its Skills **224-225**; older numbers above and in commit messages are the pre-rebase ones. Push, CI.

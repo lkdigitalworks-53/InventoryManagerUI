@@ -1569,18 +1569,18 @@ Also open for reopen: the single-record endpoints still accept `completed` -> `p
 
 330. **OPEN, LOW (older than RV2, RV2 review): channel and staff edited on a completed order split the reports.** `AdjustPlan` and `_reverseCompletedOrder` stamp return rows with the order's CURRENT channel and staff, so the return lands in another channel or person than the sale. `ReopenPlan` reads the newest sale row (fixed in the PR #252 review). It still cannot split one product whose rows sit under two channels (edit the channel, then add units), and `price_adjust` rows keep the channel they were written under.
 
-## RA2c (2027-01-01): atomic staff link (numbers 324-328)
+## RA2c (2027-01-01): atomic staff link (numbers 331-337)
 
-324. **OPEN, LOW, RA3 (read from source, not run):** `provisionMember` creates the Auth account before its transaction. If the transaction then refuses the profile (`staff-not-found`, `staff-link-taken`), an account with no member doc is left. A retry with the same email reuses it. Dormant until provisioning is on.
+331. **OPEN, LOW, RA3 (read from source, not run):** `provisionMember` creates the Auth account before its transaction. If the transaction then refuses the profile (`staff-not-found`, `staff-link-taken`), an account with no member doc is left. A retry with the same email reuses it. Dormant until provisioning is on.
 
-325. **OPEN, LOW, by design (D-RC-4):** making a member staff is still link-then-role (two writes). The only half state is a linked manager, which is harmless and visible.
+332. **OPEN, LOW, by design (D-RC-4):** making a member staff is still link-then-role (two writes). The only half state is a linked manager, which is harmless and visible.
 
-326. **OPEN, LOW (RA2c):** app builds from before RA2c send Change as two independent writes with no ordering per login. The new server refuses the link if it arrives first; the login is then left unlinked (visible, fixed with Link to profile). Update phones with the functions deploy.
+333. **OPEN, LOW (RA2c):** app builds from before RA2c send Change as two independent writes with no ordering per login. The new server refuses the link if it arrives first; the login is then left unlinked (visible, fixed with Link to profile). Update phones with the functions deploy.
 
-327. **OPEN, LOW (RA2c, by reading; the skipped re-read half is FIXED in the PR #253 review):** the re-read after a refused move also replaces other staff edits that are still queued, until the next refresh (the discard path already behaves so). The server is unchanged and the queued edits are still sent.
+334. **OPEN, LOW (RA2c, by reading; the skipped re-read half is FIXED in the PR #253 review):** the re-read after a refused move also replaces other staff edits that are still queued, until the next refresh (the discard path already behaves so). The server is unchanged and the queued edits are still sent.
 
-328. **OPEN, LOW, RA3:** Add Staff with a login waits up to `awaitTimeoutMs` for the profile to reach the server, then gives up. The profile stays and there is no button to create the login for it later (Invite needs an existing user ID). RA3 should add one or say what to do.
+335. **OPEN, LOW, RA3:** Add Staff with a login waits up to `awaitTimeoutMs` for the profile to reach the server, then gives up. The profile stays and there is no button to create the login for it later (Invite needs an existing user ID). RA3 should add one or say what to do.
 
-329. **OPEN, LOW (PR #253 review):** "role -> staff", Invite and Add Staff can wait up to 15 s for queued writes with nothing on screen saying so. A busy state on the members sheet would fix it; do it with RA3, which makes Invite and Add Staff reachable.
+336. **OPEN, LOW (PR #253 review):** "role -> staff", Invite and Add Staff can wait up to 15 s for queued writes with nothing on screen saying so. A busy state on the members sheet would fix it; do it with RA3, which makes Invite and Add Staff reachable.
 
-330. **OPEN, LOW (older than RA2c, by reading):** `updateMemberRole` and the other member actions report "Member not found" when the read fails because the phone is offline. Say "you are offline" instead.
+337. **OPEN, LOW (older than RA2c, by reading):** `updateMemberRole` and the other member actions report "Member not found" when the read fails because the phone is offline. Say "you are offline" instead.

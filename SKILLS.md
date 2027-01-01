@@ -5940,7 +5940,7 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 4. Feed a monkey with records made by the real planners, not hand-built ones, and make its generator write only shapes the app writes. A shape it does not write can fail for an unrelated, pre-existing reason (KNOWN-ISSUES 324): record it, do not bend the assertion.
 5. A reversal copies every report KEY from the row it reverses (category, channel, staff), not from the current record: the record can be edited after the booking.
 
-## Skill 223: A "unique across documents" rule lives in the server transaction, and the phone's queue must order writes by the unique value, not only by document
+## Skill 224: A "unique across documents" rule lives in the server transaction, and the phone's queue must order writes by the unique value, not only by document
 
 **Why:** RA2c: compare-and-set guards one document. Two devices could put one login on two staff profiles, and a phone moving a login sent "free" and "take" as independent writes that could arrive in either order.
 
@@ -5952,7 +5952,7 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 
 **The check:** `cd functions && node --test test/staffLinkRule.test.js test/staffLinkClient.test.js`.
 
-## Skill 224: When the server can now refuse a queued write, nothing that depends on it may go out first
+## Skill 225: When the server can now refuse a queued write, nothing that depends on it may go out first
 
 **Why:** PR #253 review: "make staff" queued the profile link and wrote the role at once. The new server rule could refuse the link, leaving a staff login with no profile. Invite had the same gap with queued writes on the chosen profile.
 
