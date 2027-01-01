@@ -13,7 +13,7 @@
 - [x] 4. `ReopenPlan.js` + `reopenOrderKey`; `AJ.readResults`, `SM.visibleLength` shared. Node 3052/3052.
 - [x] 5. QML cases, coverage (100% lines/functions), 37/37 mutants, emulator e2e case. Node 3054/3054.
 - [x] 6. Docs: test plan, KNOWN-ISSUES 315-318, STATUS 33, Skill 220, AGENTS, README. PR #252.
-- [ ] 7. CI green on PR #252.
+- [x] 7. CI green on PR #252 (`a4e3a24`): 6991/6991 (QML 3658, Functions 3054, Rules 129, E2E 150), mergeable.
 
 ## Next
 Owner: review PR #252. Open decisions: (1) money source, design 7.3 (built: ledger); (2) KNOWN-ISSUES 308 server fix before RV3 or later.
