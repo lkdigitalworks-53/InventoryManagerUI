@@ -12,9 +12,18 @@
 - [x] 3. Tests first (Node against the real server code), red before the helper existed.
 - [x] 4. `ReopenPlan.js` + `reopenOrderKey`; `AJ.readResults`, `SM.visibleLength` shared. Node 3052/3052.
 - [x] 5. QML cases, coverage (100% lines/functions), 37/37 mutants, emulator e2e case. Node 3054/3054.
-- [x] 6. Docs: test plan, KNOWN-ISSUES 315-318, STATUS 33, Skill 220, AGENTS, README. PR #252.
+- [x] 6. Docs: test plan, KNOWN-ISSUES 324-327, STATUS 33, Skill 223, AGENTS, README. PR #252.
 - [x] 7. CI green on PR #252 (`a4e3a24`): 6991/6991 (QML 3658, Functions 3054, Rules 129, E2E 150), mergeable.
 
 ## Next
 Owner: review and merge PR #252. No open decisions (design 7.7, answered 2027-01-01).
 Then **RV3** (design 7.6), RV4 device pass, `completeImportedOrder`, step 4.
+
+## PR #252 deep review (2027-01-01, new session)
+Commits carry tsadmin@gmail.com from here (owner's current instruction).
+- [x] R0. Rebased on `main` @ `c11e7ec` (#250), pushed. Conflicts: CHECKPOINT (ours), OperationKeys and docs (kept both). #250 took Skill 220-222 and issues 315-323, so RV2's are now Skill 223 and issues 324-327. Commit subjects still show the old numbers. #250's checkpoint: `docs/superpowers/specs/2027-01-01-pr250-merged-CHECKPOINT.md`.
+- [ ] R1. Correctness review of `ReopenPlan.js`, `AdjustPlan.js`/`StockMovements.js` diff, keys, against server `checkReopenOrder`.
+- [ ] R2. QML lint and QML rules (tests file, helper).
+- [ ] R3. Ponytail audit of the PR's code and tests.
+- [ ] R4. Fixes, test first.
+- [ ] R5. Test plan, docs, skills. Push. CI green.
