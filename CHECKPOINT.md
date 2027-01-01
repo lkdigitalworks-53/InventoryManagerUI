@@ -43,3 +43,11 @@ Scope: `origin/main...d7d2ae6` (level with main, CI green at start). Same branch
   Clash renumbering: this PR's KNOWN-ISSUES are 315-323, Skills 220-222. Role rules combined in `writeDenied` (removal rule, then staff `stockOutsideSale`), RS-20 pins both.
   The rebase is linear, so the two old merge commits are gone; the last commit restores what they held. Old head: `6bac4d4`.
 - [x] R6. CI green on `f6d0448` (Functions, QML, Rules, E2E); PR mergeable, clean. Left: owner review, merge. Deploy functions before the app build.
+
+## PR #250 second deep review (2027-01-01, new session)
+Scope: `origin/main...8ff0910` (level with main). Same branch, inline review, no parallel agents.
+- [x] S1. Read server diff, client diff, connected code; QML linter on the diff (style rows only, qmllint not installed).
+- [ ] S2. Findings: (E) Edit Product keeps the stock it opened with, so a Save after a removal (or sale, restock) landed puts the
+  units back as an `adjustment`; (F) stuck-sync row names a removal by its first batch id; (G) the delete refusal tells a
+  person with a wrong count to record a loss; (H) the Remove stock sheet can reopen still busy. Tests first, then fix.
+- [ ] S3. Docs, push, CI.
