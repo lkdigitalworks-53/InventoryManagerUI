@@ -77,9 +77,10 @@ function build(input) {
     ops.push({ kind: "delta", entity: "inventory", entityId: inp.productId, deltas: { stock: -inp.qty },
                floors: { stock: 0 }, clamps: {}, movements: [SM.make(inp.kind, -inp.qty, reason)] })
     var actId = "act-" + inp.key.substring(12)
+    // No reason in the feed row (KNOWN-ISSUES 318): every member reads activity_log, and audit_log copies this row.
+    // A theft note stays on the movement above, which only owner, admin and manager can read.
     var row = { id: actId, kind: "stock_removed", title: "Stock removed: " + _clip(name, 150),
-                subtitle: info.label + " · -" + inp.qty + " · now " + TOK_STOCK + " in stock"
-                          + (reason ? " · " + _clip(reason, 500) : ""),
+                subtitle: info.label + " · -" + inp.qty + " · now " + TOK_STOCK + " in stock",
                 entityId: inp.productId, read: false, dismissed: false }
     if (DocLimits.exceedsDoc(row)) return _refuse("too-large")
     ops.push({ kind: "mutation", entity: "activity", entityId: actId, action: "create", before: null, after: row })

@@ -46,7 +46,7 @@ test("RP-02 oldest batches first, only as many as needed; the feed row names the
     const p = build();
     assert.deepEqual(takes(p), [["B1", 2], ["B2", 1]]);
     assert.deepEqual(p.ops.map((o) => o.entity), ["stock_batch", "stock_batch", "inventory", "activity"]);
-    assert.equal(p.ops[3].after.subtitle, "Stolen · -3 · now {{$stock}} in stock · missing from shelf");
+    assert.equal(p.ops[3].after.subtitle, "Stolen · -3 · now {{$stock}} in stock");
     assert.deepEqual(takes(build({ qty: 1 })), [["B1", 1]]);
 });
 
@@ -148,3 +148,34 @@ test("RP-12 rejection texts and the stuck-write label", () => {
     assert.ok(FC.forRemoveStock(null, "").text.length > 0);
     assert.equal(DI.describe({ opType: "removeStock", ops: build().ops }).title, "Stock removal");
 });
+
+// KNOWN-ISSUES 318: every member can read activity_log and audit_log; only owner, admin and manager can read
+// stock_movements. So the reason (a theft note) may reach the movement row and nothing else.
+const MARK = "SECRET-7f3a";
+const holding = (docs) => docs.filter((d) => JSON.stringify(d).indexOf(MARK) >= 0);
+
+test("RP-09 the reason is on the movement and nowhere in the feed row, for every kind and any wording", () => {
+    for (const k of ML.VALUE_KINDS) {
+        for (const reason of [MARK, "  " + MARK + " · took it  ", MARK + " \u{1F625}\nsecond line", MARK + "x".repeat(450)]) {
+            const plan = build({ kind: k, reason: reason });
+            assert.equal(plan.ok, true, k + " " + plan.reason);
+            const row = plan.ops.find((o) => o.entity === "activity").after;
+            assert.deepEqual(holding([row]), [], k);
+            assert.equal(holding(plan.ops.map((o) => o.movements || [])).length, 1, k);
+        }
+    }
+});
+
+test("RP-10 through the real server: only stock_movements holds the reason (not audit_log, activity_log or a working doc)", async () => {
+    for (const k of ML.VALUE_KINDS) {
+        const store = db();
+        const out = await send(store, build({ kind: k, reason: MARK }));
+        assert.equal(out.ok, true, JSON.stringify(out));
+        const paths = holding(store.writes).map((w) => w.path);
+        assert.equal(paths.length, 1, k + " " + paths.join());
+        assert.match(paths[0], /\/stock_movements\//);
+        assert.ok(store.writes.some((w) => w.path.indexOf("/audit_log/") >= 0), "the audit entries were written");
+        assert.deepEqual(holding([out.results]), [], "the answer that reflect() reads");
+    }
+});
+

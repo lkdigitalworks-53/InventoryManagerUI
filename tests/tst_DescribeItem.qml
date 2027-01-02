@@ -295,4 +295,17 @@ TestCase {
         compare(d.detail, "Asha")
         compare(DI.describe({ opType: "adjustOrder", ops: [] }).title, "Order edit")
     }
+
+    // ── remove stock (P1 S2e-2) ────────────────────────────────────────────
+
+    function test_removeStock_label_names_the_quantity_and_product_not_a_batch_id() {
+        var ops = [{ kind: "delta", entity: "stock_batch", entityId: "BAT-1", deltas: { qtyRemaining: -3 } },
+                   { kind: "delta", entity: "inventory", entityId: "p1", deltas: { stock: -3 } },
+                   { kind: "mutation", entity: "activity", entityId: "act-x", after: { title: "Stock removed: Tomato" } }]
+        var d = DI.describe({ opType: "removeStock", ops: ops })
+        compare(d.title, "Stock removal")
+        compare(d.detail, "3 \u00d7 Tomato")
+        compare(DI.describe({ opType: "removeStock", ops: ops.slice(0, 2) }).detail, "3 \u00d7 p1")
+        compare(DI.describe({ opType: "removeStock", ops: [] }).detail, "")
+    }
 }

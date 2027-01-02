@@ -5963,3 +5963,21 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 4. A re-read that fixes an optimistic copy must not be skippable because another read is running.
 
 **The check:** `cd functions && node --test test/staffLink*.test.js`.
+
+## Skill 226: A form holds a snapshot; check it still holds before saving it
+
+**Where it came from:** second review of PR #250. Edit Product filled the stock box when it opened. A removal confirmed afterwards, and Save wrote the old count back, undoing a recorded loss.
+
+**Rules:**
+1. A field that a server-confirmed operation can change is re-read when editing starts, and compared again at Save: untouched = keep the store's value; touched and moved underneath = refuse and show the new value.
+2. A "held while queued" guard ends when the answer lands. Ask what a screen opened BEFORE that still holds.
+3. Before pushing a fix to an open PR, check the PR is still open: a merge mid-session leaves the commit stranded.
+
+## Skill 227: To hide a field from a role, follow every copy of it
+
+**Where it came from:** KNOWN-ISSUES 318. "Staff can read the theft note in the feed" was first answered with "lock the feed by rule". `audit_log` held the same row and every member could read it.
+
+**Rules:**
+1. Before proposing a fix, list every document the value is written to (ledger, feed, audit copy, operation answer) and who may read each.
+2. Not writing the value somewhere is cheaper and safer than a rule to hide it; say what is lost (here: no screen shows the reason).
+3. Prove it with a marker string through the real server code: only the allowed collection may contain it.

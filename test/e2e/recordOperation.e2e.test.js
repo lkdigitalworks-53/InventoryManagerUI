@@ -1859,3 +1859,24 @@ test("staffLink moves a login atomically, and no write path can put it on a seco
     assert.equal(single.body.conflict, true);
     assert.equal((await read("staff/opE2E-s3")).appUid, undefined);
 });
+
+// KNOWN-ISSUES 318: the planner the app runs, sent to the real endpoint. Members read audit_log and activity_log.
+test("S2e-2: a planned removal keeps its reason on the movement row only", async () => {
+    const { load, plain } = require("../../functions/test/testSupport/qmlHelpers");
+    const plan = plain(load("RemoveStockPlan.js").build({ key: "removeStock:opE2E-rm5", productId: "opE2E-rm-why", productName: "RM why",
+        stock: 5, batches: [], kind: "theft", qty: 1, reason: "SECRET-e2e-note" }));
+    assert.equal(plan.ok, true, JSON.stringify(plan));
+    const act = "activity_log/" + plan.ops[plan.ops.length - 1].entityId;
+    createdPaths.add(T + act);
+    await seed("inventory/opE2E-rm-why", { productId: "opE2E-rm-why", name: "RM why", stock: 5, price: 30 });
+    const r = await post(rmOp(plan.key, plan.ops));
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.doesNotMatch(JSON.stringify(await read(act)), /SECRET-e2e-note/);
+    const audits = (await db.collection(T + "audit_log").listDocuments()).filter((d) => d.id.startsWith(plan.key));
+    assert.ok(audits.length > 1, "marker and per-op entries");
+    for (const ref of audits) assert.doesNotMatch(JSON.stringify((await ref.get()).data()), /SECRET-e2e-note/, ref.id);
+    const rows = await rmRows("opE2E-rm-why");
+    assert.deepEqual(rows.map((x) => x.reason), ["SECRET-e2e-note"]);
+    for (const d of (await db.collection(T + "stock_movements").where("productId", "==", "opE2E-rm-why").get()).docs) await d.ref.delete();
+});
+

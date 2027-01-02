@@ -25,7 +25,7 @@ CGST Rule 56(2) wants these six events shown in the stock account; 17(5)(h) bloc
 - D2 Exactly one movement on it: `loss`, `theft`, `destroyed`, `write_off`, `free_sample` or `gift`, qty = the delta. Reason rule and cost stamp are the existing S2e-1 ones.
 - D3 Zero or more `stock_batch` deltas: only `qtyRemaining`, negative, floor >= 0, no clamp, each batch once, together no more than the units removed. Fewer is allowed (batches can lag stock: older data).
 - D4 Each drained batch must belong to the removed product (checked inside the transaction).
-- D5 At most one feed row, kind `stock_removed`. Nothing else: no order, ledger transaction, mint or record mutation.
+- D5 At most one feed row, kind `stock_removed` (amended 2027-01-01, KNOWN-ISSUES 318: the row carries no reason). Nothing else: no order, ledger transaction, mint or record mutation.
 - D6 One product and one kind per operation. A mixed event is two operations.
 - D7 Role: `manageInventory` (owner, admin), the same people who can lower stock in Edit Product today.
 - D8 The six kinds are refused from anyone without `manageInventory` on every other path (`recordDelta`, other operations). One exception: `adjustOrder` (its `write_off` is the damaged-return pair, gated by `adjustOrders`).
