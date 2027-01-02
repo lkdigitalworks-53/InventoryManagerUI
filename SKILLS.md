@@ -5981,3 +5981,14 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 1. Before proposing a fix, list every document the value is written to (ledger, feed, audit copy, operation answer) and who may read each.
 2. Not writing the value somewhere is cheaper and safer than a rule to hide it; say what is lost (here: no screen shows the reason).
 3. Prove it with a marker string through the real server code: only the allowed collection may contain it.
+
+## Skill 228: An export is a second renderer: refuse what it cannot show
+
+Found building the stock register spreadsheet (P1 S4c-1).
+
+1. A sum check is not enough. A server quantity that has no column (a sale that adds stock) left every row
+   balanced and vanished from the sheet. Require every non-zero quantity to map to a column, then check the sum.
+2. QXlsx `write()` treats a string starting `=` as a formula and `http://`, `mailto:`, `file://` as links. User text
+   must be made inert before it reaches a cell.
+3. A new export does not get its own writer path. It goes through `exportSheet` in `Main.qml`; the IE1 guards,
+   IB-10 and the IconActionButton label table (S5E3-26/27) fail until it does, and they are right.

@@ -9,7 +9,7 @@
 
 - [x] 1. PR #254 merged, deployed, device tested (owner). Next P1 slice picked: S4c + F6.
 - [x] 2. Design + this checkpoint.
-- [ ] 3. Tests first (Node + QML) for `qml/helper/StockRegisterExport.js` and the F6 net supplies line.
-- [ ] 4. Helper, page button, Main wiring, row line.
-- [ ] 5. Test plan, KNOWN-ISSUES, Skill, AGENTS, README, ROLE-ACCESS.
-- [ ] 6. Push, PR, CI green.
+- [x] 3. Tests first (Node + QML) for `qml/helper/StockRegisterExport.js` and the F6 net supplies line.
+- [x] 4. Helper, page button, Main wiring, row line.
+- [x] 5. Test plan, KNOWN-ISSUES, Skill, AGENTS, README, ROLE-ACCESS.
+- [ ] 6. PR #256 opened. CI green: pending. (Node: functions 3195/3195, scripts 1264/1264.)
