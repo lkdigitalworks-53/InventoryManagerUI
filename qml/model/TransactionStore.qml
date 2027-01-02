@@ -644,7 +644,7 @@ QtObject {
             rNet = 0 - book.net; rTax = 0 - book.tax; rDisc = 0 - book.discountShare
         }
         // channel and staff of the sale being reversed: both can be edited on a completed order
-        var booked = firstSaleEvent(order.orderId, line.productId) || order
+        var booked = OrderMath.newestHeldSale(book) || firstSaleEvent(order.orderId, line.productId) || order
         var doc = {
             txId: _nextId("r"),
             kind: "return",

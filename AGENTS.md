@@ -1126,8 +1126,13 @@ env.
 - Return-row money = negated ledger sums per product (Skill 223), NOT a recompute of the lines. Do not "simplify" it back.
 - Return rows take channel and staff from the newest sale row, not the order (H-9, H-10). The same holds for return and
   `price_adjust` rows in `AdjustPlan` and for `recordReturn` (CH-1 to CH-4). New sale rows take the order.
-- Return money comes from what was booked, newest units first (`OrderMath.bookedUnits` / `takeNewest`, BK-1 to BK-9). Do
-  not price a return from the order line unless the ledger does not hold the units.
+- Return money comes from what was booked (`OrderMath.bookedUnits` / `returnMoney`, BK-1 to BK-9, MX-1, MX-2, RM-1): an
+  equal share of the product's booked balance, tax split by each unit's own rate, newest units first. Never keep price or
+  discount per lot: a discount row covers the units of one save unevenly. Do not price a return from the order line unless
+  the ledger does not hold the units. Channel and staff come from the newest units still held (CH-5, H-11).
+- Every sale row is booked GROSS; the discount of added units (a new line too) is its own `price_adjust` row (DX-1 to DX-3).
+  After any saved edit the product's ledger net equals the line net and `refundAmount` equals the ledger total before minus
+  after (BK-9 asserts both).
 - Shares `AdjustPlan.readResults`, `_stampedCategory`, `_writeBudget`, `_hasBraces`, and `StockMovements.visibleLength`. A change there changes reopen too.
 
 ## Reopen order operation (RV1, 2026-12-30, server only, dormant)

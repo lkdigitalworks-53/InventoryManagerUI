@@ -96,6 +96,30 @@ TestCase {
         fuzzyCompare(p.refundAmount, 47.2, 0.001)
     }
 
+    // 5 Tomato at 10 % off, 5 more added, 5 returned: the discount row of the added units must not be spread over the old ones
+    function test_discountedUnitsAddedThenReturnedRefundWhatTheyCost() {
+        var order = _order()
+        order.products[0].quantity = 10
+        order.products[0].discountType = "percent"
+        order.products[0].discountValue = 10
+        var ledger = [{ txId: "d", kind: "price_adjust", orderId: "ORD-001", productId: "PRD-001", total: -10, tax: -0.5, reason: "discount", timestamp: "2026-06-19T00:00:00.000Z" },
+                      { txId: "a", kind: "sale", orderId: "ORD-001", productId: "PRD-001", quantity: 5, net: 100, tax: 5, timestamp: "2026-06-19T00:00:00.000Z" },
+                      { txId: "o", kind: "sale", orderId: "ORD-001", productId: "PRD-001", quantity: 5, net: 90, tax: 4.5, timestamp: "2026-06-18T00:00:00.000Z" }]
+        var lines = _copy(order.products)
+        lines[0].quantity = 5
+        var p = _build(null, { order: order, newLines: lines, ledger: ledger })
+        verify(p.ok, JSON.stringify(p))
+        fuzzyCompare(p.refundAmount, 94.5, 0.001)
+    }
+
+    function test_discountedLineAddedToACompletedOrderBooksItsDiscount() {
+        var p = _build(function(l) { l.push({ productId: "PRD-003", name: "Rice", price: 100, quantity: 1, taxable: true, taxPercent: 12, discountType: "flat", discountValue: 20 }) })
+        verify(p.ok, JSON.stringify(p))
+        compare(p.txDocs.length, 2)
+        compare(p.txDocs[1].total, -20)
+        fuzzyCompare(p.refundAmount, -89.6, 0.001)
+    }
+
     function test_return_restock_restores_the_newest_batch_and_credits_stock() {
         var p = _build(function(l) { l[0].quantity = 3 })
         verify(p.ok)

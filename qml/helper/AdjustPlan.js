@@ -81,6 +81,13 @@ function _firstSaleEvent(entries, orderId, productId) {
     return null
 }
 
+// The SALE being reversed or corrected names channel and staff: both can be edited on a completed order, and the reports must
+// net to zero under each. Newest units still out first; else the newest sale row.
+// shortcut: one row per product, so units under two channels follow the newer; split the row if reports need it.
+function _bookedSale(entries, orderId, productId) {
+    return OM.newestHeldSale(OM.bookedUnits(productId ? entries : [], orderId, productId)) || _firstSaleEvent(entries, orderId, productId)
+}
+
 // Same as TransactionStore._stampedCategoryFor, with the live product's category as the fallback.
 function _stampedCategory(entries, inventory, productId, orderId) {
     if (!productId) return ""
@@ -318,23 +325,11 @@ function build(input) {
                 addStockDelta(d.productId, 0, [SM.make("sales_return", d.returnedQty, "Return - order " + orderId),
                                                SM.make("write_off", -d.returnedQty, "Returned damaged - order " + orderId)])
             }
-            // The refund is what was BOOKED for these units, newest first (KNOWN-ISSUES 329). Units the ledger does not hold (an
-            // older order, or a line with no product id) are priced from the line.
-            var rl = allocByPid[d.productId]
-            var book = OM.bookedUnits(d.productId ? ledger : [], orderId, d.productId)
-            var got
-            if (book.hasSale && book.qty === d.returnedQty && d.oldQty === d.returnedQty) {
-                got = book          // the last units: clear the whole balance, whatever older builds left in it
-            } else {
-                got = OM.takeNewest(book.lots, d.returnedQty)
-                var f = rl && rl.qty > 0 ? (d.returnedQty - got.qty) / rl.qty : 0
-                if (f > 0) { got.net += rl.net * f; got.tax += rl.tax * f; got.discountShare += rl.discountShare * f }
-            }
+            // The refund is what was BOOKED for these units (KNOWN-ISSUES 329, OrderMath.returnMoney).
+            var got = OM.returnMoney(OM.bookedUnits(d.productId ? ledger : [], orderId, d.productId), allocByPid[d.productId], d.oldQty, d.returnedQty)
             var rNet = 0 - got.net, rTax = 0 - got.tax, rDisc = 0 - got.discountShare
             var rid = nextTx("r")
-            // The SALE being reversed names channel and staff: both can be edited on a completed order, and the reports
-            // must net to zero under each.
-            var booked = _firstSaleEvent(ledger, orderId, d.productId) || order
+            var booked = _bookedSale(ledger, orderId, d.productId) || order
             txDocs.push({
                 txId: rid, kind: "return", timestamp: now, date: inp.date,
                 productId: d.productId || "", productName: d.name || "",
@@ -382,7 +377,7 @@ function build(input) {
                 consumption: cons.slice()
             })
             addedConsByPid[d.productId] = cons
-            refundAmount -= d.addedQty * d.newPrice
+            refundAmount -= sa.net + sa.tax
         }
 
         // price change on the surviving units: a revenue correction, quantity 0
@@ -417,26 +412,31 @@ function build(input) {
         enriched.push(copy)
     }
 
-    // ---- per-line discount change on the surviving and added units ----
+    // ---- per-line discount: a change on surviving units, and the discount of added units (their sale row is booked gross) ----
     var newByKey = {}
     for (var nb = 0; nb < newLines.length; ++nb) newByKey[_lineKey(newLines[nb])] = newLines[nb]
-    for (var di = 0; di < oldLines.length; ++di) {
-        var ol2 = oldLines[di]
+    var wasByKey = {}
+    for (var wb = 0; wb < oldLines.length; ++wb) wasByKey[_lineKey(oldLines[wb])] = true
+    var discLines = oldLines.concat(newLines.filter(function(l) { return !_has(wasByKey, _lineKey(l)) }))
+    for (var di = 0; di < discLines.length; ++di) {
+        var ol2 = discLines[di]
         var nl2 = _has(newByKey, _lineKey(ol2)) ? newByKey[_lineKey(ol2)] : null
         if (!nl2) continue
-        var oldQ2 = ol2.quantity || 0
+        var oldQ2 = _has(wasByKey, _lineKey(ol2)) ? (ol2.quantity || 0) : 0
         var newQ2 = nl2.quantity || 0
-        if (oldQ2 <= 0 || newQ2 <= 0) continue
-        var oldPerUnitDisc = _lineDiscAmt(ol2) / oldQ2
+        if (newQ2 <= 0) continue
+        var oldDisc = oldQ2 > 0 ? _lineDiscAmt(ol2) : 0
+        var oldPerUnitDisc = oldQ2 > 0 ? oldDisc / oldQ2 : 0
         var newPerUnitDisc = _lineDiscAmt(nl2) / newQ2
         var survQ = Math.min(oldQ2, newQ2)
         var addedQ2 = Math.max(0, newQ2 - oldQ2)
         var discDelta = survQ * (newPerUnitDisc - oldPerUnitDisc) + addedQ2 * newPerUnitDisc
         if (Math.abs(discDelta) < 0.005) continue      // C-AO-1: under half a cent changes the lines but writes no row
         var discTaxRate = (nl2.taxable && nl2.taxPercent > 0) ? nl2.taxPercent : 0
-        var dadj = _priceAdjustDoc(nextTx("pa"), order, orderId, ledger, inp.inventory, now, inp.date,
+        // a line with no units before is not on the old order: its supplier lineage is on the edited lines
+        var dadj = _priceAdjustDoc(nextTx("pa"), oldQ2 > 0 ? order : Object.assign({}, order, { products: enriched }), orderId, ledger, inp.inventory, now, inp.date,
                                    { productId: ol2.productId || "", name: ol2.name }, 1, discDelta, "discount",
-                                   (note ? note + " · " : "") + "discount " + _money(_lineDiscAmt(ol2)) + "->" + _money(_lineDiscAmt(nl2)) + " on " + ol2.name,
+                                   (note ? note + " · " : "") + "discount " + _money(oldDisc) + "->" + _money(_lineDiscAmt(nl2)) + " on " + ol2.name,
                                    discTaxRate)
         txDocs.push(dadj)
         refundAmount += -(dadj.revenueDelta + dadj.tax)
@@ -510,7 +510,7 @@ function _priceAdjustDoc(txId, order, orderId, ledger, inventory, now, date, lin
     var rate = (typeof taxRate === "number" && taxRate > 0) ? taxRate : 0
     var taxDelta = revenueDelta * (rate / 100)
     var slices = line.productId ? OM.spreadLineDeltaBySupplier(order, line.productId, revenueDelta) : OM.spreadOrderDelta(order, revenueDelta, "supplierId", null)
-    var booked = _firstSaleEvent(ledger, orderId, line.productId) || order   // corrects the booked sale, so its channel and staff
+    var booked = _bookedSale(ledger, orderId, line.productId) || order   // corrects booked units, so their channel and staff
     return {
         txId: txId, kind: "price_adjust", timestamp: now, date: date,
         productId: line.productId || "", productName: line.name || "",

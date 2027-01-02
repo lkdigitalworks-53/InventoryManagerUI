@@ -1,21 +1,21 @@
-# CHECKPOINT: KNOWN-ISSUES 329 + 330, return rows follow what was booked
+# CHECKPOINT: PR #255, return rows follow what was booked (KNOWN-ISSUES 329, 330, 345-348)
 
-Branch `fix/2027-01-01-return-rows-channel-staff` from `main` @ `17390e2` (#252). Previous: `docs/superpowers/specs/2027-01-01-pr252-merged-CHECKPOINT.md`.
+Branch `fix/2027-01-01-return-rows-channel-staff`. Previous: `docs/superpowers/specs/2027-01-02-pr253-merged-prev-CHECKPOINT.md` (main's, RA2c),
+`docs/superpowers/specs/2027-01-01-pr252-merged-CHECKPOINT.md`.
+**Resume:** clone, check out the branch, read this file. Do the first unchecked step.
 
-## Done
-- [x] Tests red first (CH-1..CH-4), then the fix in `AdjustPlan.js` (return and `price_adjust` rows) and `TransactionStore.recordReturn` (old reopen path, live until RV3). Added-unit sale rows keep the order's current values.
-- [x] Node `functions/` 3093/3093, scripts 1264/1264. Four mutants of the fix lines all caught.
-- [x] QML cases in `tst_AdjustPlan.qml` and `tst_TransactionStore_categoryStamp.qml` (NOT run: CI only).
-- [x] KNOWN-ISSUES, AGENTS, Skill 223, test plan.
+## Built (first session)
+- [x] 330 and 329 (owner: option A, newest first), tests, docs, PR #255, CI green on `0c2df77`.
 
-## 329 (owner: option A, newest first)
-- [x] BK-1..BK-9 red first; `OrderMath.bookedUnits` / `takeNewest`; used by `AdjustPlan` (money and refund) and `recordReturn`.
-- [x] Node 3102/3102, scripts 1264/1264, 11/11 mutants. `tst_AdjustPlan.qml` and `tst_OrderMath.qml` bodies run in a Node shim.
-- [x] Docs, test plan.
+## Deep review (2027-01-02), inline, no subagents
+- [x] R1. Merged `main` (#253). Kept this checkpoint; dropped the stale OPEN copy of KNOWN-ISSUES 330.
+- [x] R2. Read diff and connected code; QML linter (only the repo's `var` convention); qmllint not available here.
+- [x] R3. Reproduced: 345 (over-refund, from this PR), 346 (new discounted line charged gross, older), 347 (refund record without tax, older), channel of held units.
+- [x] R4. Fixed with tests. Node 3169/3169, `.github/scripts` 1264/1264, mutants caught, pure QML test bodies pass in a Node shim.
+- [ ] R5. Push; CI green (QML, Functions, Rules, E2E).
 
-## Next
-- [x] Pushed, PR #255 open. (An earlier "credential no longer valid" stop was the session's, not the PAT's.)
-- [ ] #253 and #254 also edit CHECKPOINT and KNOWN-ISSUES: whoever merges later rebases those two docs.
-- [x] CI green on `0c2df77`: 7068/7068 (QML 3670, Functions 3116, Rules 129, E2E 153), mergeable clean.
-- [ ] Owner: confirm the tax treatment with an accountant; decide KNOWN-ISSUES 328 before RV3.
-- [ ] RV3 (design 7.6), RV4 device pass.
+## Owner
+- [ ] Review; merge. `recordReturn` and `AdjustPlan` are phone code: needs an app build.
+- [ ] Accountant: tax treatment, and KNOWN-ISSUES 348.
+- [ ] Decide KNOWN-ISSUES 328 before RV3. Then RV3, RV4.
+- [ ] Check live data for 346 (orders undercharged on paper, i.e. ledger total higher than the order's lines).

@@ -224,7 +224,7 @@ function build(input) {
 
         var unitPrice = line.price
         // channel and staff of the SALE being reversed: both can be edited on a completed order, and the reports must net to zero
-        var booked = AJ._firstSaleEvent(ledger, orderId, productId) || order
+        var booked = AJ._bookedSale(ledger, orderId, productId) || order
         txDocs.push({
             txId: Keys.reopenTxId(nonce, n), kind: "return", timestamp: inp.now, date: inp.date,
             productId: productId, productName: line.name || "",

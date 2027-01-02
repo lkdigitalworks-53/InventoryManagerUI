@@ -2,10 +2,13 @@
 
 ## Change
 Editing channel or staff on a completed order does not move its `sale` rows. Return and `price_adjust` rows written later now
-copy channel and staff from the product's newest sale row (no sale row: from the order). New units still use the order.
+copy channel and staff from the sale row of the newest units still held (no sale row: from the order). New units still use the order.
 
-KNOWN-ISSUES 329: a return's money and the shown refund are what was booked for those units, newest first; the last units
-clear the whole balance. Units with no sale row are priced from the line.
+KNOWN-ISSUES 329: a return's money and the recorded refund are an equal share of what was booked for the product, tax by each
+unit's own rate, newest first; the last units clear the whole balance. Units with no sale row are priced from the line.
+
+Review of PR #255 added: KNOWN-ISSUES 345 (part return after a discounted add), 346 (discounted line added to a completed
+order), 347 (tax of added units in the recorded refund).
 
 ## Automated
 | Level | Where | Covers |
@@ -14,9 +17,11 @@ clear the whole balance. Units with no sale row are priced from the line.
 | Functional | CH-2 (net zero per channel and staff), CH-4 (old reopen path) | every unit returned after the edit |
 | Unit (329) | `adjustPlan.test.js` BK-1, BK-3, BK-8; `tst_AdjustPlan.qml` newest-first case | mixed tax rates; junk rows; rows of one save; rows with no time |
 | Functional (329) | BK-2, BK-4, BK-5, BK-6, BK-7 | all returned; price cut and discount; money left by older builds; older orders; old reopen path |
-| Monkey (329) | BK-9, 300 random histories | returning everything leaves under one paisa |
+| Monkey (329) | BK-9, 300 random histories | after every save: ledger = lines, recorded refund = ledger difference; returning all clears |
+| Unit (345-347) | RM-1, DX-3; `tst_AdjustPlan.qml` two cases | pricing helper edges; no discount row under half a cent |
+| Functional (345-347) | MX-1, MX-2, DX-1, DX-2, B-6, CH-5, H-11 | percent and flat discount with added units; new discounted line through the real server; channel after added units are returned |
+| E2E | none added | existing suites are the regression |
 | Rules | none needed | no rule or server change; CH-1 runs the plan through the real server code as owner, admin, manager |
-| E2E | none added | row contents only; existing suites are the regression |
 | Regression | D-1 to D-3 drift guards, monkey in `adjustPlan.test.js`, full Node suite | planner still equals the store builders |
 | Monkey | existing 600-edit monkey | it does not edit channel or staff; CH cases do |
 
@@ -51,6 +56,14 @@ Analysis by channel and by staff, order History.
 12. Change the discount, then return 1 -> refund is the discounted amount.
 13. Negative: offline or History still loading -> the return is refused as before. Monkey: alternate add and return ten
     times with rate changes, then remove everything -> zero.
+
+### Review cases (345 to 347)
+14. Line with 10 % discount, 5 units, completed. Add 5, Save. Return 5, Save -> total and Analysis equal 5 discounted units plus tax.
+15. Same with a flat line discount.
+16. Completed order: Add products, pick a new one, give it a discount, Save -> the order total goes up by the discounted price plus tax, History shows a Discount row.
+17. Negative: add a new product with no discount -> no Discount row. Edge: remove that line again -> totals back to the start.
+18. Edit channel, add units, Save, return those units, Save, return one more -> the last return is under the OLD channel.
+19. Multiple: two devices, the second opens the order after the first saved -> same figures. Monkey: change discount type back and forth with returns in between -> order total always equals the lines.
 
 ### Regression
 9. Without any channel edit: return, price change, discount change, exchange -> totals as before.
