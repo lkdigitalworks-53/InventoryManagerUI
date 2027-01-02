@@ -286,6 +286,7 @@ const IAB = [
     ["qml/pages/SalesPage.qml", /iconName: "export"/, [{}], ["Export analysis"], "root.exportRequested(root.buildAnalysisWorkbook())"],
     ["qml/pages/StaffPage.qml", /iconName: "staff"/, [{}], ["Manage members"], "onClicked: root.manageMembersClicked()"],
     ["qml/pages/StaffPage.qml", /iconName: "export"/, [{}], ["Export staff"], "onClicked: root.exportRequested()"],
+    ["qml/pages/StockRegisterPage.qml", /iconName: "export"/, [{}], ["Export stock register"], "root.exportRequested(payload)"],
 ];
 IAB.forEach(([file, find, states, expected, handler], i) => {
     test("S5E3-26." + String(i + 1).padStart(2, "0") + " " + file.split("/").pop() + ": IconActionButton " + JSON.stringify(expected) + " speaks, differs per state, keeps its handler", () => {
@@ -302,7 +303,7 @@ test("S5E3-27 RATCHET: every IconActionButton instance has a label (or a speakin
     for (const i of all) by[i.file] = (by[i.file] || 0) + 1;
     assert.deepEqual(by, {
         "qml/components/RefreshAction.qml": 1, "qml/pages/AddStaffDialog.qml": 1, "qml/pages/DashboardPage.qml": 2, "qml/pages/InventoryPage.qml": 2,
-        "qml/pages/OrdersPage.qml": 3, "qml/pages/SalesPage.qml": 2, "qml/pages/StaffPage.qml": 2,
+        "qml/pages/OrdersPage.qml": 3, "qml/pages/SalesPage.qml": 2, "qml/pages/StaffPage.qml": 2, "qml/pages/StockRegisterPage.qml": 1,
     }, "a new IconActionButton: give it `label: qsTr(...)` and add it to the IAB table");
     const bare = all.filter((i) => !i.labelled && !i.ignored);
     assert.deepEqual(bare.map((i) => i.file + ":" + i.line), [], "unnamed IconActionButton: pass label: qsTr(...) (S5e3a-D4 recipe)");

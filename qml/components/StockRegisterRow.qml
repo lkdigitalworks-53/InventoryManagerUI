@@ -154,12 +154,21 @@ Item {
                             color: Constants.textSecondary
                             font.pixelSize: sp(Constants.fsSmall)
                         }
+                        // A derived line (net supplies) has one figure, not In and Out.
                         Text {
+                            visible: !!modelData.netText
+                            text: modelData.netText || ""
+                            color: Constants.textPrimary
+                            font.pixelSize: sp(Constants.fsSmall)
+                        }
+                        Text {
+                            visible: !modelData.netText
                             text: qsTr("In %1").arg(modelData.inText)
                             color: Constants.textPrimary
                             font.pixelSize: sp(Constants.fsSmall)
                         }
                         Text {
+                            visible: !modelData.netText
                             text: qsTr("Out %1").arg(modelData.outText)
                             color: Constants.textPrimary
                             font.pixelSize: sp(Constants.fsSmall)

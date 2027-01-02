@@ -36,7 +36,7 @@ Who enforces what: **UI** = `AuthStore` flags bound in `Main.qml`; **Client** = 
 | Link, change or unlink a login's staff profile (staff invite must pick a free profile; Team members "Staff profile links"); change a role to staff (needs a linked profile) | yes | yes | no | no | UI + `AuthService` (`inviteMembers`) + Server (RA2a: staff-doc writes; RA2c: one login per profile, `staffLink` operation, invite stamps in the member's transaction) |
 | Roles a member may hand out | admin, manager, staff | manager, staff | none | none | Client + Server + Rules |
 | Change / remove a member | any non-owner | manager, staff only | no | no | Client + Rules (judged on target's CURRENT role) |
-| Import and export spreadsheets (any data) | yes | yes | yes | **no** (owner ruling 2026-11-30) | UI + Client (buttons, sheets, picked file) + Server (RA2a: the import batch endpoint needs `importExport`). RA2b-1 (owner, 2026-12-09): **importing PRODUCTS is owner and admin only**; a manager exports products and imports orders |
+| Import and export spreadsheets (any data, including the stock register) | yes | yes | yes | **no** (owner ruling 2026-11-30) | UI + Client (buttons, sheets, picked file) + Server (RA2a: the import batch endpoint needs `importExport`). RA2b-1 (owner, 2026-12-09): **importing PRODUCTS is owner and admin only**; a manager exports products and imports orders |
 | Stock register (ledger) | yes | yes | yes | no | UI + Server + Rules (the model for the rest) |
 | Rename workspace | yes | no | no | no | UI + Rules |
 | Leave workspace | no (would orphan it) | yes | yes | yes | UI + Rules |

@@ -83,11 +83,12 @@ test('IE1-1 the flag asks the one role table, which allows owner, admin and mana
     [true, true, true, false, false, false, false]);
 });
 
-test('IE1-2 the scan finds every import and export button (6 today: Inventory 2, Orders 2, Sales 1, Staff 1)', () => {
+test('IE1-2 the scan finds every import and export button (7 today: Inventory 2, Orders 2, Sales 1, Staff 1, Stock register 1)', () => {
   const by = {};
   for (const b of buttons) by[b.file] = (by[b.file] || 0) + 1;
   assert.deepEqual(by, {
     'qml/pages/InventoryPage.qml': 2, 'qml/pages/OrdersPage.qml': 2, 'qml/pages/SalesPage.qml': 1, 'qml/pages/StaffPage.qml': 1,
+    'qml/pages/StockRegisterPage.qml': 1,
   }, 'a new import/export button needs the same binding and a line here');
 });
 
@@ -112,7 +113,7 @@ test('IE1-4 every page with such a button declares canImportExport defaulting to
 
 test('IE1-5 Main.qml passes AuthStore.canImportExport to all four pages', () => {
   const main = blank(rd('qml/Main.qml'));
-  for (const page of ['OrdersPage', 'InventoryPage', 'SalesPage', 'StaffPage']) {
+  for (const page of ['OrdersPage', 'InventoryPage', 'SalesPage', 'StaffPage', 'StockRegisterPage']) {
     const at = main.search(new RegExp('\\b' + page + '\\s*\\{'));
     assert.ok(at >= 0, page + ' not instantiated in Main.qml');
     const body = main.slice(at, close(main, main.indexOf('{', at)));
@@ -139,7 +140,7 @@ test('IE1-6 the one export choke point (exportSheet.onFormatSelected) refuses fi
   assert.match(guard, /\breturn\b/, 'the guard must return');
   assert.doesNotMatch(guard, /_export|XlsxService/, 'the guard must not export');
   // every export builder is reached only from there
-  for (const fn of ['_exportProducts', '_exportOrders', '_exportSalesReport', '_exportStaff']) {
+  for (const fn of ['_exportProducts', '_exportOrders', '_exportSalesReport', '_exportStaff', '_exportStockRegister']) {
     const calls = (blank(rd('qml/Main.qml')).match(new RegExp('\\b' + fn + '\\s*\\(', 'g')) || []).length;
     assert.equal(calls, 2, fn + ': its definition plus the one call in onFormatSelected');
   }
@@ -176,7 +177,7 @@ function codeSites(re) {
 test('IE1-8 spreadsheet files are written and read only behind the two choke points', () => {
   assert.deepEqual(codeSites(/\bXlsxService\.write\w*\s*\(/g), [
     'qml/Main.qml:_exportOrders', 'qml/Main.qml:_exportProducts', 'qml/Main.qml:_exportSalesReport',
-    'qml/Main.qml:_exportSalesReport', 'qml/Main.qml:_exportStaff',
+    'qml/Main.qml:_exportSalesReport', 'qml/Main.qml:_exportStaff', 'qml/Main.qml:_exportStockRegister',
   ], 'a new writer must go through exportSheet.onFormatSelected');
   assert.deepEqual(codeSites(/\bXlsxService\.read\w*\s*\(/g), ['qml/pages/ImportPreviewDialog.qml:_loadFile']);
   assert.deepEqual(codeSites(/\b_loadFile\s*\(/g), ['qml/pages/ImportPreviewDialog.qml:importFromUserPath']);
@@ -188,7 +189,7 @@ test('IE1-9 the sheets are opened only from the gated page signals', () => {
   // Main.qml is the only opener; each opener sits in a page's onImportRequested / onExportRequested handler.
   assert.deepEqual(codeSites(/\bimportDlg\.(?:pickAndStart|open)\s*\(/g), ['qml/Main.qml', 'qml/Main.qml']);
   assert.deepEqual(codeSites(/\bimportDlg\.importFromUserPath\s*\(/g).length, 1);
-  assert.equal(codeSites(/\bexportSheet\.open\s*\(/g).length, 4);
+  assert.equal(codeSites(/\bexportSheet\.open\s*\(/g).length, 5);
   // and each of those signals is emitted only by a button the scan above checks
   assert.equal(codeSites(/\b(?:import|export)Requested\s*\(/g).length, buttons.length);
   for (const b of buttons) assert.match(blank(b.block), new RegExp('\\.' + b.kind + 'Requested\\s*\\('), b.file);

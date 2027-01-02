@@ -235,3 +235,4 @@ Read THIS file at session start, not SKILLS.md (about 75k tokens). Then read the
 - 225: When the server can now refuse a queued write, nothing that depends on it may go out first
 - 226: A form holds a snapshot; check it still holds before saving it
 - 227: To hide a field from a role, follow every copy of it
+- 228: An export is a second renderer: refuse what it cannot show

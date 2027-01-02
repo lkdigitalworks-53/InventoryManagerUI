@@ -6,6 +6,7 @@ import "../components"
 import "../helper"
 import "../model"
 import "../helper/StockRegisterPage.js" as Glue
+import "../helper/StockRegisterExport.js" as Export
 
 // Stock register (CGST Rule 56(2)): opening, in, out and closing per product for a chosen period. P1 S4b-2.
 // PAINTING ONLY. Every decision lives in qml/helper/StockRegisterPage.js (this page) and StockRegisterModel.js
@@ -24,6 +25,10 @@ Item {
     id: root
 
     signal backRequested()
+    // { sheets, suggestedName }: Main opens the export sheet, then writes the file (P1 S4c-1).
+    signal exportRequested(var payload)
+    // Owner decision IE1: false until Main passes AuthStore.canImportExport.
+    property bool canImportExport: false
 
     // Main passes app.isOnline (the same value GlassHeader reads).
     property bool isOnline: true
@@ -43,6 +48,7 @@ Item {
     property var shownWin: null               // the window the shown answer is for (null unless status is ok)
     property var _body: null
     property var _warnings: []
+    property string exportText: ""            // why the last export was refused; "" otherwise
     property real _nowMs: Date.now()
 
     readonly property bool _busy: StockRegisterService.loading
@@ -63,6 +69,7 @@ Item {
         shownWin = st.win
         _body = st.body
         _warnings = Glue.warningLines(st.summary)
+        exportText = ""
         expandedId = ""
         regModel.clear()
         for (var i = 0; i < st.rows.length; ++i) regModel.append(st.rows[i])
@@ -127,6 +134,15 @@ Item {
 
     function _cancelTapped() { StockRegisterService.cancel() }
 
+    // Builds from the answer on screen: no second ledger read, so it also works offline. null = nothing to hand
+    // over; a refusal leaves its words in exportText.
+    function _buildExport() {
+        if (_busy || status !== "ok") return null
+        var r = Export.build(_body, shownWin, { showAll: showAll, role: AuthStore.role, businessName: AuthStore.tenantName })
+        exportText = r.ok ? "" : r.text
+        return r.ok ? r : null
+    }
+
     // Workspace or role changed: stop waiting, forget the memory (a register is a whole ledger in memory), start over.
     function _resetAll() {
         StockRegisterService.cancel()
@@ -167,6 +183,21 @@ Item {
             }
             onClicked: root.backRequested()
         }
+
+        actions: [
+            IconActionButton {
+                variant: "glass"
+                iconName: "export"
+                visible: root.canImportExport && root.status === "ok"
+                enabled: !root._busy
+                label: qsTr("Export stock register")
+                onClicked: {
+                    var payload = root._buildExport()
+                    if (payload) root.exportRequested(payload)
+                    else list.positionViewAtBeginning()   // the reason is in the list header
+                }
+            }
+        ]
     }
 
     ListView {
@@ -397,6 +428,20 @@ Item {
                         onToggled: root._showAllToggled(checked)
                     }
                 }
+            }
+
+            // Why an export was refused (the numbers stay on screen).
+            Text {
+                Layout.fillWidth: true
+                Layout.leftMargin: dp(Constants.space4)
+                Layout.rightMargin: dp(Constants.space4)
+                visible: text.length > 0
+                text: root.exportText
+                color: Constants.danger
+                font.pixelSize: sp(Constants.fsSmall)
+                wrapMode: Text.WordWrap
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
             }
 
             // An answer with nothing to list says why.

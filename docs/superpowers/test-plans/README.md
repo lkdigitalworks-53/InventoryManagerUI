@@ -19,6 +19,7 @@ trust a "covered" claim:
 
 ## Index, newest first
 
+- [2027-01-03 P1 S4c-1: stock register spreadsheet export](2027-01-03-p1-s4c1-register-export-test-plan.md) (automated + 18 on-device steps)
 - [2027-01-01 S2e-2 second review fixes](2027-01-01-s2e2-second-review-test-plan.md) (stale Edit Product stock, stuck-row label, delete message)
 - [2027-01-01 RV2: pure `ReopenPlan.js`](2027-01-01-rv2-reopen-plan-test-plan.md) (dormant; Node, QML, emulator E2E; 4 device regression steps)
 - [2027-01-01 RA2c: atomic staff profile link](2027-01-01-ra2c-atomic-staff-link-test-plan.md) (automated + on-device)

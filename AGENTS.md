@@ -190,6 +190,7 @@ edit/delete; client forges identity & time). The fix:
   `specs/2026-09-24-p1-server-side-stock-movements-design.md`, plans `plans/2026-09-24-p1-server-side-stock-movements-s1a.md`
   and `...-s1b.md`.
   **P1 F4b (branch `feat/2026-12-30-p1-f4b-stock-kind-question`, PR #246, Skill 215):** both create paths say what the starting stock is. Add Product: `StockKindChoice` (no default) -> `AddProductFlow` -> `InventoryStore.addProduct(..., callback, stockKind)` -> `AddProductPlan` (`stockKind` on the inventory create op). Import: one choice per file (no default; `""` = not picked, Import off; passed as `_stockKind || undefined`) -> `upsertMany(records, callback, stockKind)` -> `Gateway.recordMutations` (forwards `stockKind` per item; anything it does not copy never reaches the server). Next in the P1 arc: S2e-2 pickers or S4c print (owner picks).
+  **P1 S4c-1 (branch `feat/2027-01-03-p1-s4c1-register-export`, PR #256, Skill 228):** stock register page header has an export icon -> the one gated `exportSheet` (kind `stockRegister`) -> `XlsxService.writeAnalysisWorkbook`. Every decision is in pure `qml/helper/StockRegisterExport.js`; no C++, server or rules change. Next: S4c-2 PDF, KNOWN-ISSUES 345 (formula text in older exports).
 - **P2** Tax-identity fields: HSN (4/6/8-digit) on products; GSTIN on supplier/customer/tenant
   (client-only, run parallel to P0).
 - **P3** Legal docs & acceptance: ToS, Privacy Policy, DPA + versioned accept-record.

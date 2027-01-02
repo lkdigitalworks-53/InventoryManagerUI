@@ -1593,3 +1593,11 @@ Also open for reopen: the single-record endpoints still accept `completed` -> `p
 342. **OPEN, LOW (cleanup, from the repo audit):** `qml/model/AnalysisService.qml` has no reference in app code, and about 35 functions have no app caller (some are test-only). Text scan only: check each before deleting.
 343. **OPEN, LOW (follows 318):** no screen shows a removal's reason; the register shows quantities only. Until one does (owner, admin, manager), it is readable only in the Firebase console.
 344. **OPEN, LOW, hardening (older than S2e-2):** every member can read `audit_log`, which holds before/after copies of changed records, and no client code reads it. Restricting it needs its own block AND a carve-out in the wildcard rule (as `stock_movements` has), plus a rules test.
+
+## P1 S4c-1 register export (2027-01-03): numbers 345-350
+345. **OPEN, MEDIUM, security (older than S4c-1, found while building it):** the Products, Orders, Staff and Analysis exports pass user text straight to QXlsx, which turns a string starting `=` into a live formula and web/mail/file strings into links. A product or customer name such as `=HYPERLINK(...)`, typed or imported, runs when the owner opens the file. The register export makes its own cells inert (`safeText`). Fix for the others: one text writer in `src/XlsxService.cpp` using `writeString` (keeps the text unchanged, so Products re-import still round-trips). C++: needs a build and device check. Recommended next.
+346. **OPEN, LOW (S4c-2):** no PDF, so no "page n of N" and no fixed print layout (CA-2). Print the spreadsheet landscape meanwhile.
+347. **OPEN, LOW (P2):** the app stores no GSTIN and no business address; the register prints blank lines for both.
+348. **OPEN, LOW:** the register has no unit or HSN column (neither is held per product).
+349. **OPEN, LOW, not measured:** the spreadsheet is written on the UI thread; a very large catalogue may freeze the screen for a moment.
+350. **OPEN, HIGH to look at, not this slice:** Dependabot now reports 22 vulnerabilities on the default branch with **3 critical** (push response, 2027-01-03). Check whether they are `functions/` runtime dependencies and fix the critical ones in their own PR.
