@@ -194,6 +194,7 @@ Item {
                 onClicked: {
                     var payload = root._buildExport()
                     if (payload) root.exportRequested(payload)
+                    else list.positionViewAtBeginning()   // the reason is in the list header
                 }
             }
         ]
