@@ -12,7 +12,7 @@ Branch `fix/2027-01-01-return-rows-channel-staff`. Previous: `docs/superpowers/s
 - [x] R2. Read diff and connected code; QML linter (only the repo's `var` convention); qmllint not available here.
 - [x] R3. Reproduced: 345 (over-refund, from this PR), 346 (new discounted line charged gross, older), 347 (refund record without tax, older), channel of held units.
 - [x] R4. Fixed with tests. Node 3169/3169, `.github/scripts` 1264/1264, mutants caught, pure QML test bodies pass in a Node shim.
-- [ ] R5. Push; CI green (QML, Functions, Rules, E2E).
+- [x] R5. Pushed `5b15fb0`; CI green (QML, Functions, Rules, E2E).
 
 ## Owner
 - [ ] Review; merge. `recordReturn` and `AdjustPlan` are phone code: needs an app build.
