@@ -69,6 +69,8 @@ App {
     // Cached payload from SalesPage.exportRequested. The export sheet's
     // format-selected handler reads this when the user picks a format.
     property var _pendingAnalysisExport: null
+    // Same handoff for StockRegisterPage.exportRequested.
+    property var _pendingRegisterExport: null
 
     // Cached "create a login too" details from AddStaffDialog, consumed once
     // logic.staffAdded(id) confirms the real (server-minted) staffId — addStaff
@@ -1148,6 +1150,13 @@ App {
         // Clear once consumed so a stale payload can't leak into a future export.
         _pendingAnalysisExport = null
     }
+    function _exportStockRegister() {
+        var payload = _pendingRegisterExport
+        _pendingRegisterExport = null      // consumed once: a later export never reuses an old register
+        _deliverExport(payload ? XlsxService.writeAnalysisWorkbook(payload.sheets, payload.suggestedName) : "",
+                       qsTr("Stock register"))
+    }
+
     AddStaffDialog {
         id: addStaffDlg
         onStaffCreated: function(payload) {
@@ -1301,6 +1310,12 @@ App {
             anchors.fill: parent
             isOnline: app.isOnline
             onBackRequested: stockRegisterOverlay.close()
+            canImportExport: AuthStore.canImportExport
+            onExportRequested: function(payload) {
+                app._pendingRegisterExport = payload
+                exportSheet.kind = "stockRegister"
+                exportSheet.open()
+            }
         }
 
         Connections {
@@ -1386,6 +1401,7 @@ App {
                 case "orders":   app._exportOrders();   break
                 case "sales":    app._exportSalesReport(); break
                 case "staff":    app._exportStaff();    break
+                case "stockRegister": app._exportStockRegister(); break
             }
         }
     }

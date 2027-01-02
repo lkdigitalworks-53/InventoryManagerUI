@@ -319,6 +319,12 @@ function detailLines(product) {
     }
     for (var a = 0; a < KINDS.length; a++) if (_has(product.kinds, KINDS[a])) add(KINDS[a])
     for (var k in product.kinds) if (_has(product.kinds, k) && KINDS.indexOf(k) < 0) add(k)
+    // CA-1 refinement (F6): the figure to compare with the GST returns, only where there were returns.
+    var back = product.kinds.sales_return, sold = product.kinds.sale
+    if (_isObj(back) && _isNum(back["in"]) && back["in"] !== 0) {
+        var net = (_isObj(sold) && _isNum(sold.out) ? sold.out : 0) - back["in"]
+        out.push({ kind: "net_supplies", label: "Net supplies (sold less returns)", inText: "", outText: "", netText: fmtQty(net) })
+    }
     return out
 }
 

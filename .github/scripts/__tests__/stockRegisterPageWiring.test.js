@@ -124,8 +124,8 @@ test('SRW-13 dormancy REPLACED by the real callers (Skill 155 rule 8): exactly t
   const files = walk(REPO, []).map((f) => path.relative(REPO, f));
   const naming = (re) => files.filter((f) => re.test(noComments(rd(f)))).sort();
   assert.deepEqual(naming(/StockRegisterService/).filter((f) => f !== 'qml/model/StockRegisterService.qml' && f !== 'qml/model/qmldir'), ['qml/Main.qml', 'qml/pages/StockRegisterPage.qml']);
-  assert.deepEqual(naming(/StockRegisterModel/).filter((f) => f !== 'qml/helper/StockRegisterModel.js' && f !== 'qml/model/StockRegisterService.qml'), ['qml/Main.qml', 'qml/helper/StockRegisterPage.js', 'qml/pages/ProfilePage.qml']);
-  assert.deepEqual(naming(/StockRegisterPage/), ['qml/Main.qml', 'qml/components/StockRegisterRow.qml', 'qml/pages/StockRegisterPage.qml']);
+  assert.deepEqual(naming(/StockRegisterModel/).filter((f) => f !== 'qml/helper/StockRegisterModel.js' && f !== 'qml/model/StockRegisterService.qml'), ['qml/Main.qml', 'qml/helper/StockRegisterExport.js', 'qml/helper/StockRegisterPage.js', 'qml/pages/ProfilePage.qml']);
+  assert.deepEqual(naming(/StockRegisterPage/), ['qml/Main.qml', 'qml/components/StockRegisterRow.qml', 'qml/helper/StockRegisterExport.js', 'qml/pages/StockRegisterPage.qml']);
 });
 
 test('SRW-14 review #209 F-A/F-B: the overlay refreshes the page clock when it opens; a forced sign-out closes it', () => {

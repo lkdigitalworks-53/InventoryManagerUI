@@ -221,7 +221,7 @@ test('IB-9 the open export sheet closes itself when no longer allowed', () => {
 
 test('IB-10 picking a format: refused builds no file and says so; allowed runs exactly the chosen export', () => {
   const body = cut(SHEET, /onFormatSelected: function/).replace(/^onFormatSelected:\s*/, '');
-  const kinds = { products: '_exportProducts', orders: '_exportOrders', sales: '_exportSalesReport', staff: '_exportStaff' };
+  const kinds = { products: '_exportProducts', orders: '_exportOrders', sales: '_exportSalesReport', staff: '_exportStaff', stockRegister: '_exportStockRegister' };
   for (const who of [{ role: 'owner', accessBlock: '' }, ...REFUSED]) {
     for (const [kind, fn] of Object.entries(kinds)) {
       Object.assign(session, { accessBlock: '' }, who);
