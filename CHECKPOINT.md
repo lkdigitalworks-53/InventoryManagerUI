@@ -1,6 +1,6 @@
 # CHECKPOINT: PR #255, return rows follow what was booked (KNOWN-ISSUES 329, 330, 345-348)
 
-Branch `fix/2027-01-01-return-rows-channel-staff`. Previous: `docs/superpowers/specs/2027-01-02-pr253-merged-prev-CHECKPOINT.md` (main's, RA2c),
+Branch `fix/2027-01-01-return-rows-channel-staff`. Previous: `docs/superpowers/specs/2027-01-03-pr254-merged-prev-CHECKPOINT.md` (main's, S2e-2 second review),
 `docs/superpowers/specs/2027-01-01-pr252-merged-CHECKPOINT.md`.
 **Resume:** clone, check out the branch, read this file. Do the first unchecked step.
 
@@ -13,6 +13,8 @@ Branch `fix/2027-01-01-return-rows-channel-staff`. Previous: `docs/superpowers/s
 - [x] R3. Reproduced: 345 (over-refund, from this PR), 346 (new discounted line charged gross, older), 347 (refund record without tax, older), channel of held units.
 - [x] R4. Fixed with tests. Node 3169/3169, `.github/scripts` 1264/1264, mutants caught, pure QML test bodies pass in a Node shim.
 - [x] R5. Pushed `5b15fb0`; CI green (QML, Functions, Rules, E2E).
+
+- [x] R6. (2027-01-03) Rebased on `main` (#254); my KNOWN-ISSUES entries renumbered 338-341 -> 345-348 (main took 338-344). Pushed with lease.
 
 ## Owner
 - [ ] Review; merge. `recordReturn` and `AdjustPlan` are phone code: needs an app build.
