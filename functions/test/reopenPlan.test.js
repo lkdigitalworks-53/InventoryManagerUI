@@ -38,12 +38,12 @@ const store = {};
 }
 const txCtx = (entries, parent, invMap, pushed) => {
     const ctx = {
-        entries, OrderMath: OM, OperationKeys: Keys, Date,
+        entries, hasMore: false, OrderMath: OM, OperationKeys: Keys, Date,
         OrdersStore: { getById: () => parent }, InventoryStore: { getById: (id) => (invMap && invMap[id]) || null },
         Qt: { formatDate: () => DAY }, _nextId: (k) => "tx-" + k + "-OLD", _push: (doc) => { if (pushed) pushed.push(doc); return doc; }
     };
     vm.createContext(ctx);
-    for (const f of ["_stampedCategoryFor", "recordReturn", "buildSaleDocs"]) vm.runInContext(extractFunction("model/TransactionStore.qml", f), ctx);
+    for (const f of ["_stampedCategoryFor", "recordReturn", "buildSaleDocs", "firstSaleEvent"]) vm.runInContext(extractFunction("model/TransactionStore.qml", f), ctx);
     return ctx;
 };
 const saleDocs = (order, inventory, epoch) => plain(txCtx([], order, inventory).buildSaleDocs(order, epoch || 1, false));
@@ -233,6 +233,15 @@ test("H-10 several sale generations: the NEWEST sale row of the product names ch
     assert.deepEqual([legacy.txDocs[0].orderChannel, legacy.txDocs[0].staffId], ["Online", "S-1"]);
     const blank = plan(w, { ledger: w.ledger.map((t) => Object.assign({}, t, { orderChannel: "", staffId: undefined })) });
     assert.deepEqual([blank.txDocs[0].orderChannel, blank.txDocs[0].staffId], ["", ""], "a sale booked under no channel is reversed under no channel");
+});
+
+test("H-11 units added under a new channel and already returned: the reopen sits under the channel that sold the units still held", () => {
+    const w = world();
+    const added = { txId: "t-add", kind: "sale", orderId: OID, productId: "PRD-001", quantity: 2, net: 40, tax: 2, orderChannel: "Shop", staffId: "S-2", timestamp: "2026-07-01T00:00:00.000Z" };
+    const back = Object.assign({}, added, { txId: "t-back", kind: "return", quantity: -2, net: -40, tax: -2, timestamp: "2026-07-02T00:00:00.000Z" });
+    const p = plan(w, { ledger: [back, added].concat(w.ledger) });
+    assert.equal(p.ok, true, JSON.stringify(p));
+    assert.deepEqual([p.txDocs[0].orderChannel, p.txDocs[0].staffId], ["Online", "S-1"]);
 });
 
 test("H-4 an adjusted order (price cut, part return, exchange at a newer tax rate, discount) nets to zero; recomputing from the lines would not", async () => {

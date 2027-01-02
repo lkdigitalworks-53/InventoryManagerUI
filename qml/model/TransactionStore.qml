@@ -638,6 +638,13 @@ QtObject {
                 }
             }
         }
+        // A full reversal clears exactly what is booked (KNOWN-ISSUES 329), when the ledger holds these units and is loaded.
+        var book = OrderMath.bookedUnits(line.productId ? entries : [], order.orderId, line.productId)
+        if (book.hasSale && book.qty === returnedQty && !hasMore) {
+            rNet = 0 - book.net; rTax = 0 - book.tax; rDisc = 0 - book.discountShare
+        }
+        // channel and staff of the sale being reversed: both can be edited on a completed order
+        var booked = OrderMath.newestHeldSale(book) || firstSaleEvent(order.orderId, line.productId) || order
         var doc = {
             txId: _nextId("r"),
             kind: "return",
@@ -654,8 +661,8 @@ QtObject {
             discountShare: rDisc,
             total: -(returnedQty * unitPrice),
             orderId: order.orderId || "",
-            orderChannel: order.orderChannel || "",
-            staffId: order.staffId || "",
+            orderChannel: booked.orderChannel || "",
+            staffId: booked.staffId || "",
             consumption: Array.isArray(reversedConsumption) ? reversedConsumption.slice() : [],
             reason: reason || "",
             condition: condition || "",

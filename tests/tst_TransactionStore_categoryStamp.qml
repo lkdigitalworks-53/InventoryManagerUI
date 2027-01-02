@@ -84,6 +84,14 @@ TestCase {
         compare(ret.category, "Hardware", "reuses the ORIGINAL sale's stamped category, not a live re-lookup")
     }
 
+    function test_recordReturn_takes_channel_and_staff_from_the_sale_not_the_edited_order() {
+        TransactionStore.entries = [{ kind: "sale", orderId: "ORD-1", productId: "P1", orderChannel: "online", staffId: "ST1", quantity: 2 }]
+        TransactionStore.recordReturn({ orderId: "ORD-1", orderChannel: "shop", staffId: "ST2" },
+                                      { productId: "P1", name: "Widget", price: 60 }, 1, [], "reopened", "restock", "")
+        compare(TransactionStore.entries[0].orderChannel, "online")
+        compare(TransactionStore.entries[0].staffId, "ST1")
+    }
+
     function test_recordReturn_falls_back_to_live_product_when_no_matching_sale_in_history() {
         // No prior sale event for this order+product in the ledger (edge
         // case / pre-fix data) — falls back to a live lookup.

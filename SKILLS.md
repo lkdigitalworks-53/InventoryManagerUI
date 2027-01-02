@@ -5938,7 +5938,10 @@ When a client write cannot carry explicit ledger rows (the applied quantity is o
 2. Before trusting the ledger, check a quantity both sides know (units per product). Disagreement = refuse and write nothing.
 3. Prove it with the real report code AND raw sums. Reports round per row; raw money must be zero exactly.
 4. Feed a monkey with records made by the real planners, not hand-built ones, and make its generator write only shapes the app writes. A shape it does not write can fail for an unrelated, pre-existing reason (KNOWN-ISSUES 324): record it, do not bend the assertion.
-5. A reversal copies every report KEY from the row it reverses (category, channel, staff), not from the current record: the record can be edited after the booking.
+5. A reversal copies every report KEY from the row it reverses (category, channel, staff), not from the current record: the record can be edited after the booking. Fix every writer of that row kind (planner, edit path, old path), not only the one under review.
+6. A reversal takes its MONEY from the ledger too, never from the current line: rates, prices and discounts move after booking. Part returns take an equal share of the booked balance, tax by the newest units' rate (`OrderMath.returnMoney`); the last units clear the whole balance.
+7. A correction row spread over units (discount, price) does not belong evenly to each of them. Do not rebuild per-unit money from it; use the balance, and keep per unit only what really differs (the tax rate).
+8. A monkey that only empties the books at the end proves little. Assert after EVERY save that the ledger equals the record: PR #255 passed 300 histories while over-refunding part returns.
 
 ## Skill 224: A "unique across documents" rule lives in the server transaction, and the phone's queue must order writes by the unique value, not only by document
 
